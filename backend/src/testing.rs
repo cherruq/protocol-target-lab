@@ -377,15 +377,12 @@ pub async fn begin(manager: &Shared, instance_id: &str, request: TestRequest) ->
         bail!("no unique running target matches the applied configuration");
     }
     let source_id = docker::container_id(&resources[0])?;
-    let image_id = docker::image_id(manager.settings.image_for(&instance.protocol_id))
+    let image_id = docker::image_id(manager.settings.image_for(config.asset_id()))
         .await
         .context("client image is unavailable; import the matching protocol image")?;
     let metadata: Vec<Value> =
         serde_json::from_str(&docker::cmd(&["image", "inspect", &image_id]).await?)?;
-    let capability = format!(
-        "io.protocol-target-lab.{}-client-schema",
-        instance.protocol_id
-    );
+    let capability = format!("io.protocol-target-lab.{}-client-schema", config.asset_id());
     if metadata[0]["Config"]["Labels"][&capability].as_str() != Some("1") {
         bail!(
             "configured image has no built-in protocol client; import matching assets before testing"

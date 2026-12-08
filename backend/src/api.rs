@@ -1,9 +1,9 @@
-use crate::{docker, manager::Shared, model::ProtocolConfig};
+use crate::{docker, http_client, manager::Shared, model::ProtocolConfig};
 use anyhow::Context;
 use axum::{
     Json, Router,
     body::Body,
-    extract::{Path, State, rejection::JsonRejection},
+    extract::{DefaultBodyLimit, Path, State, rejection::JsonRejection},
     http::{StatusCode, Uri, header},
     response::{
         IntoResponse, Response, Sse,
@@ -95,6 +95,21 @@ pub fn router(manager: Shared) -> Router {
         .route("/api/instances/{id}/runtime", get(runtime_info))
         .route("/api/instances/{id}/tests", get(tests).post(start_test))
         .route("/api/instances/{id}/{action}", post(action))
+        .route("/api/clients/http-client", get(http_client_state))
+        .route(
+            "/api/clients/http-client/runs",
+            post(http_client_submit)
+                .layer(DefaultBodyLimit::max(http_client::MAX_SUBMISSION_BYTES)),
+        )
+        .route("/api/clients/http-client/runs/{id}", get(http_client_run))
+        .route(
+            "/api/clients/http-client/runs/{id}/stop",
+            post(http_client_stop),
+        )
+        .route(
+            "/api/clients/http-client/submissions/{id}",
+            get(http_client_receipt),
+        )
         .route("/api/environment", get(environment))
         .route("/api/assets", get(assets))
         .fallback(static_file)
@@ -103,26 +118,80 @@ pub fn router(manager: Shared) -> Router {
 }
 async fn protocols(State(m): State<Shared>) -> Json<Value> {
     let d = m.data.lock().await;
-    Json(json!(crate::model::PROTOCOLS.map(|protocol| {
-        let workspace=d.doc.instances.iter().find(|i|i.protocol_id==protocol);
+    let mut descriptors = Vec::from(crate::roles::WORKERS.map(|entry| {
+        let protocol = entry.asset.expect("managed worker asset");
+        let workspace=d.doc.instances.iter().find(|i|i.protocol_id==entry.id);
         let status=if d.config_error.is_some() {"unavailable"} else if d.docker_error.is_some() {"environment-unavailable"} else {workspace.map(|i|i.status.as_str()).unwrap_or("unavailable")};
         let error=d.config_error.as_deref().or(d.docker_error.as_deref()).or_else(||workspace.and_then(|i|i.runtime_error.as_deref().or(i.error.as_deref())));
-        let mut descriptor=json!({"id":protocol,"name":protocol.to_ascii_uppercase(),"implementation":match protocol {"profinet"=>"Native p-net0.2.0 DCP and simultaneous software PTCP no-FollowUp/FollowUp nodes","mpls"=>"Finite single-label MPLS/IPv4 ICMP software target with fourteen output scenarios","igmp"=>"Persistent native Linux kernel IPv4 multicast member","custom-ethernet"=>"libpcap1.10.5 kernel-filtered Ethernet fixed responder","arp-client"=>"Persistent Ethernet/IPv4 ARP, RARP and InARP active requester","vxlan"=>"stdlib IPv4 unicast VXLAN Ethernet/ARP responder with eleven target scenarios","bfd"=>"stdlib IPv4 single-hop active BFD Control with explicit target fault scenarios","iec101"=>"lib60870-C 2.4.1 native unbalanced dual-channel slave via PTY/TCP","dlt645"=>"software DL/T645-2007 meter over TCP byte stream","rtcp"=>"stdlib RFC3550 RTCPv2 SR+SDES compound receiver","rtp"=>"stdlib RFC3550v2 structural receiver; opaque payload","dns"=>"dnsmasq 2.90","mqtt"=>"Mosquitto 2.0.18 + packet-size backports","telnet"=>"telnetlib3 4.0.3","iec104"=>"c104 2.2.1 + incremental TCP framing fix","mqtt-sn"=>"Eclipse Paho MQTT-SN Gateway 1.5.1 + project capacity guard; private Mosquitto 2.0.18",_=>"controlled responder"},"version":env!("CARGO_PKG_VERSION"),"available":d.config_error.is_none(),"image":m.settings.image_for(protocol),"workspace":workspace.map(|i|i.view()),"status":status,"error":error,"session_id":m.session_id});
+        let mut descriptor=json!({"id":entry.id,"protocol":entry.protocol,"role":entry.role,"name":entry.name,"implementation":match protocol {"profinet"=>"Native p-net0.2.0 DCP and simultaneous software PTCP no-FollowUp/FollowUp nodes","mpls"=>"Finite single-label MPLS/IPv4 ICMP software target with fourteen output scenarios","igmp"=>"Persistent native Linux kernel IPv4 multicast member","custom-ethernet"=>"libpcap1.10.5 kernel-filtered Ethernet fixed responder","arp-client"=>"Persistent Ethernet/IPv4 ARP, RARP and InARP active requester","vxlan"=>"stdlib IPv4 unicast VXLAN Ethernet/ARP responder with eleven target scenarios","bfd"=>"stdlib IPv4 single-hop active BFD Control with explicit target fault scenarios","iec101"=>"lib60870-C 2.4.1 native unbalanced dual-channel slave via PTY/TCP","dlt645"=>"software DL/T645-2007 meter over TCP byte stream","rtcp"=>"stdlib RFC3550 RTCPv2 SR+SDES compound receiver","rtp"=>"stdlib RFC3550v2 structural receiver; opaque payload","dns"=>"dnsmasq 2.90","mqtt"=>"Mosquitto 2.0.18 + packet-size backports","telnet"=>"telnetlib3 4.0.3","iec104"=>"c104 2.2.1 + incremental TCP framing fix","mqtt-sn"=>"Eclipse Paho MQTT-SN Gateway 1.5.1 + project capacity guard; private Mosquitto 2.0.18",_=>"controlled responder"},"version":env!("CARGO_PKG_VERSION"),"available":d.config_error.is_none(),"image":m.settings.image_for(protocol),"workspace":workspace.map(|i|i.view()),"status":status,"error":error,"session_id":m.session_id});
         if protocol=="http" {descriptor["supported_methods"]=json!(crate::model::HTTP_METHODS);} else if protocol=="dns" {descriptor["supported_transports"]=json!(["UDP","TCP","TLS"]);} else if protocol=="mqtt" {descriptor["supported_transports"]=json!(["TCP"]);descriptor["supported_versions"]=json!(["3.1.1","5.0"]);descriptor["supported_qos"]=json!([0,1,2]);} else if protocol=="profinet" {descriptor["supported_transports"]=json!(["ETHERNET"]);descriptor["wire_profiles"]=json!(["pnet-dcp-ptcp-lab-v1"]);descriptor["supported_features"]=json!(["native DCP persistent store","three concurrent actual MAC nodes","software PTCP N/F and eleven finite FU scenarios","same-image disposable client and external tools"]);} else if protocol=="mpls" {descriptor["supported_transports"]=json!(["ETHERNET"]);descriptor["wire_profiles"]=json!(["mpls-single-label-ipv4-icmp-echo"]);descriptor["supported_features"]=json!(["single-label8847 request to plain0800 ICMP Echo reply","fourteen finite output scenarios","same-image disposable actual L2 client; short13TX may be unavailable"]);} else if protocol=="igmp" {descriptor["supported_transports"]=json!(["IGMP"]);descriptor["wire_profiles"]=json!(["linux-kernel-igmp-v2"]);descriptor["supported_features"]=json!(["persistent native kernel membership","actual General/Group Query verification","owned bridge, existing interface or owned kernel VXLAN"]);} else if protocol=="custom-ethernet" {descriptor["supported_transports"]=json!(["ETHERNET"]);descriptor["wire_profiles"]=json!(["ethernet-fixed-response"]);descriptor["supported_features"]=json!(["live libpcap cBPF kernel attach/readback","fixed payload or opaque raw response","single8021q VLAN/AUXDATA","persistent repeated response","owned software L2 or existing host interface"]);} else if protocol=="arp-client" {descriptor["supported_transports"]=json!(["ETHERNET"]);descriptor["supported_features"]=json!(["active ARP/RARP/InARP requester","four modes and fifteen legal scenario pairs","same-image inverse responder","owned software L2 or existing host interface"]);} else if protocol=="vxlan" {descriptor["supported_transports"]=json!(["UDP"]);descriptor["wire_profiles"]=json!(["vxlan-ipv4-arp"]);descriptor["supported_features"]=json!(["Ethernet/IPv4 ARP Request-to-Reply","eleven configured target scenarios","fixed peer receive port","fresh causal receive/send observation"]);} else if protocol=="bfd" {descriptor["supported_transports"]=json!(["UDP"]);descriptor["supported_features"]=json!(["single-hop TTL255/interface validation","Down/Init/Up","Poll/Final","normal/poll/quiet/wrong-your/ttl254/short target modes"]);} else if protocol=="iec101" {descriptor["supported_transports"]=json!(["TCP byte stream via software PTY"]);descriptor["supported_features"]=json!(["simultaneous single/double address channels","RESET/STATUS","CLASS2","GI ACT_CON/data/ACT_TERM","FCB duplicate handling"]);} else if protocol=="dlt645" {descriptor["supported_transports"]=json!(["TCP"]);descriptor["wire_profiles"]=json!(["dlt645-2007-tcp"]);descriptor["software_function_classes"]=json!(["11","13","14","15","16","08","17","18","19","1A","1C","1D","03 reject/fixture"]);descriptor["crypto_verified"]=json!(false);} else if protocol=="rtcp" {descriptor["supported_transports"]=json!(["UDP"]);descriptor["packet_profiles"]=json!(["sr-sdes"]);descriptor["rtcp_reply_expected"]=json!(false);} else if protocol=="rtp" {descriptor["supported_transports"]=json!(["UDP"]);descriptor["supported_features"]=json!(["RTPv2 header/CSRC/extension/padding","fresh receive observation"]);descriptor["rtp_reply_expected"]=json!(false);} else if protocol=="mqtt-sn" {descriptor["supported_transports"]=json!(["UDP"]);descriptor["validated_qos"]=json!([1]);descriptor["validated_features"]=json!(["CONNECT/reconnect","REGISTER/PUBLISH","predefined topics","multicast GWINFO","independent MQTT broker delivery"]);} else if protocol=="iec104" {descriptor["supported_transports"]=json!(["TCP"]);descriptor["supported_features"]=json!(["STARTDT","STOPDT","TESTFR","GI","READ","C_SC_NA_1 DIRECT"]);} else {descriptor["supported_transports"]=json!(["TCP"]);descriptor["supported_features"]=json!(["IAC","TTYPE","NAWS","TSPEED","XDISPLOC","NEW_ENVIRON"]);}
         descriptor
-    })))
+    }));
+    let entry = crate::roles::HTTP_CLIENT;
+    descriptors.push(
+        json!({"id":entry.id,"protocol":entry.protocol,"role":entry.role,
+        "name":entry.name,"implementation":"原生 HTTP/HTTPS 请求客户端",
+        "version":env!("CARGO_PKG_VERSION"),"available":true,"workspace":null,
+        "status":"ready","error":null,"session_id":m.session_id}),
+    );
+    Json(json!(descriptors))
 }
+
+async fn http_client_state(State(m): State<Shared>) -> Json<Value> {
+    Json(m.http_client.snapshot(&m.session_id).await)
+}
+
+async fn http_client_submit(
+    State(m): State<Shared>,
+    body: Result<Json<http_client::workspace::Submission>, JsonRejection>,
+) -> Result<(StatusCode, Json<http_client::workspace::Receipt>), http_client::workspace::Failure> {
+    let Json(submission) =
+        body.map_err(|error| http_client::workspace::Failure::malformed(error.status()))?;
+    let receipt = m.http_client.submit(&m.session_id, submission).await?;
+    Ok((StatusCode::ACCEPTED, Json(receipt)))
+}
+
+async fn http_client_run(
+    State(m): State<Shared>,
+    Path(id): Path<uuid::Uuid>,
+) -> Result<Json<http_client::workspace::Run>, http_client::workspace::Failure> {
+    m.http_client.get_run(id, &m.session_id).await.map(Json)
+}
+
+async fn http_client_stop(
+    State(m): State<Shared>,
+    Path(id): Path<uuid::Uuid>,
+) -> Result<Json<http_client::workspace::Run>, http_client::workspace::Failure> {
+    m.http_client.stop(id, &m.session_id).await.map(Json)
+}
+
+async fn http_client_receipt(
+    State(m): State<Shared>,
+    Path(id): Path<uuid::Uuid>,
+) -> Result<Json<Value>, http_client::workspace::Failure> {
+    m.http_client.receipt(id, &m.session_id).await.map(Json)
+}
+
 /// Description reads metadata and existing observations only; it never starts a worker or a test.
 async fn description(
     State(m): State<Shared>,
     Path(id): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
-    if !crate::model::PROTOCOLS.contains(&id.as_str()) {
-        return Err(ApiError(
-            StatusCode::NOT_FOUND,
-            "protocol not implemented".into(),
-        ));
+    let entry = role_entry(&id)?;
+    if entry.asset.is_none() {
+        let state = m.http_client.snapshot(&m.session_id).await;
+        return Ok(Json(json!({
+            "schema_version":1,"manager_version":env!("CARGO_PKG_VERSION"),"language":"zh-CN",
+            "protocol_id":entry.id,"protocol":entry.protocol,"role":entry.role,"name":entry.name,
+            "sections":crate::descriptions::sections(entry.id),"workspace":null,
+            "configuration":{"schema":schema(Path(id.clone())).await?.0,"saved":state["last_form"],"applied":null},
+            "request_state":state,
+            "commands":{"describe":["plabctl","describe",id],"schema":["plabctl","schema",id],
+                "request":["plabctl","request",id,"--method","GET","--target-url","http://<目标地址>/"]},
+            "notes":["业务请求从管理机发出。"]
+        })));
     }
+    let asset = entry.asset.expect("managed worker asset");
     let config_schema = schema(Path(id.clone())).await?.0;
     let (workspace, configuration_error) = {
         let d = m.data.lock().await;
@@ -133,7 +202,7 @@ async fn description(
                 d.doc
                     .instances
                     .iter()
-                    .find(|i| i.protocol_id == id)
+                    .find(|i| i.protocol_id == entry.id)
                     .map(|i| i.view()),
                 None,
             )
@@ -162,16 +231,36 @@ async fn description(
         };
     }
     Ok(Json(
-        json!({"schema_version":1,"manager_version":env!("CARGO_PKG_VERSION"),"protocol_id":id,"language":"zh-CN",
-        "sections":crate::descriptions::sections(&id),
+        json!({"schema_version":1,"manager_version":env!("CARGO_PKG_VERSION"),"protocol_id":id,"protocol":entry.protocol,"role":entry.role,"name":entry.name,"language":"zh-CN",
+        "sections":crate::descriptions::sections(asset),
         "configuration":{"schema":config_schema,"saved":workspace.as_ref().map(|w|&w["config"]),"applied":workspace.as_ref().map(|w|&w["applied_config"]),"error":configuration_error},
         "connection":connection,"verification":verification,"workspace":workspace,
         "commands":{"describe":["plabctl","describe",id],"schema":["plabctl","schema",id],"configuration":["plabctl","config","get",id],"connection":["plabctl","connection-info",id],"tests":["plabctl","tests","list",id]},
         "notes":["说明、schema、接入和验证信息均由同一管理服务提供。","保存配置与当前生效配置分别列出；读取此命令不会保存、启停或执行客户端测试。","静态说明列出支持范围和各分支，实际可用测试以verification.cases/paths及当前生效配置为准。"]}),
     ))
 }
+fn role_entry(id: &str) -> Result<&'static crate::roles::Entry, ApiError> {
+    crate::roles::by_id(id).ok_or_else(|| {
+        ApiError(
+            StatusCode::NOT_FOUND,
+            "protocol role not implemented".into(),
+        )
+    })
+}
 async fn schema(Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
-    match id.as_str() {
+    let entry = role_entry(&id)?;
+    let mut value = if let Some(asset) = entry.asset {
+        worker_schema(asset)?.0
+    } else {
+        http_client::schema()
+    };
+    value["protocol_id"] = json!(entry.id);
+    value["protocol"] = json!(entry.protocol);
+    value["role"] = json!(entry.role);
+    Ok(Json(value))
+}
+fn worker_schema(asset: &str) -> Result<Json<Value>, ApiError> {
+    match asset {
         "mqtt-sn" => Ok(Json(crate::mqtt_sn::schema())),
         "rtp" => Ok(Json(crate::rtp::schema())),
         "rtcp" => Ok(Json(crate::rtcp::schema())),
@@ -445,7 +534,7 @@ async fn tests(State(m): State<Shared>, Path(id): Path<String>) -> Result<Json<V
     if matches!(config, ProtocolConfig::Telnet(_)) {
         result["path_label"] = "会话".into();
     }
-    let canonical_labels = crate::descriptions::case_labels(config.protocol_id());
+    let canonical_labels = crate::descriptions::case_labels(config.asset_id());
     if let Some(labels) = canonical_labels.as_object()
         && !labels.is_empty()
     {
@@ -489,11 +578,13 @@ async fn start_test(
 }
 async fn image_inventory(m: &Shared) -> Value {
     let mut images = serde_json::Map::new();
-    for protocol in crate::model::PROTOCOLS {
-        let image = m.settings.image_for(protocol);
+    for entry in crate::roles::WORKERS {
+        let image = m
+            .settings
+            .image_for(entry.asset.expect("managed worker asset"));
         let id = docker::image_id(image).await.ok();
         images.insert(
-            protocol.into(),
+            entry.id.into(),
             json!({"image":image,"available":id.is_some(),"image_id":id}),
         );
     }
@@ -503,12 +594,12 @@ async fn environment(State(m): State<Shared>) -> Json<Value> {
     let images = image_inventory(&m).await;
     let d = m.data.lock().await;
     Json(
-        json!({"docker_available":d.docker_error.is_none(),"docker_version":d.docker_version,"error":d.docker_error,"config_error":d.config_error,"kernel":std::fs::read_to_string("/proc/sys/kernel/osrelease").ok().map(|s|s.trim().to_owned()),"image":m.settings.image,"image_available":images["http"]["available"],"images":images,"config_path":m.settings.config,"deployment_id":d.doc.deployment_id}),
+        json!({"docker_available":d.docker_error.is_none(),"docker_version":d.docker_version,"error":d.docker_error,"config_error":d.config_error,"kernel":std::fs::read_to_string("/proc/sys/kernel/osrelease").ok().map(|s|s.trim().to_owned()),"image":m.settings.image,"image_available":images[crate::roles::by_asset("http").id]["available"],"images":images,"config_path":m.settings.config,"deployment_id":d.doc.deployment_id}),
     )
 }
 async fn assets(State(m): State<Shared>) -> Json<Value> {
     let images = image_inventory(&m).await;
-    let mut result = images["http"].clone();
+    let mut result = images[crate::roles::by_asset("http").id].clone();
     result["protocols"] = images;
     Json(result)
 }
@@ -536,7 +627,7 @@ async fn runtime_info(
         "mpls",
         "profinet",
     ]
-    .contains(&i.protocol_id.as_str())
+    .contains(&i.config.asset_id())
     {
         return Err(ApiError(
             StatusCode::NOT_FOUND,
@@ -623,7 +714,7 @@ fn igmp_connection(
             "--path".into(),
             crate::igmp::PATH.into(),
         ]);
-        external_peer = json!({"argv":argv,"observer_forward":["ssh","-N","-L","127.0.0.1:18088:127.0.0.1:18088","<target-ssh>"],"requires":["Record actual running source Image/CID/boot/runtime/interface using plabctl runtime igmp; use that immutable source image on the counterpart","Explicitly select the counterpart existing UP Ethernet interface with exactly one primary IPv4; never copy the target interface name implicitly","Replace every placeholder and establish only the private read-only observer forward","Peer must not IP_ADD_MEMBERSHIP on target groups; existing members/queriers can legitimately affect reports","Recheck original source identities after testing and stop only the task-owned forward"],"notes":["Manual command template; Web never SSH-executes commands on the counterpart","IGMP Queries and native Reports traverse the actual interface; only private observation uses the forward","90s global client budget includes conservative startup warmup and12s per query round; no transaction ID or unique causal claim"]});
+        external_peer = json!({"argv":argv,"observer_forward":["ssh","-N","-L","127.0.0.1:18088:127.0.0.1:18088","<target-ssh>"],"requires":["Record actual running source Image/CID/boot/runtime/interface using plabctl runtime igmp-member; use that immutable source image on the counterpart","Explicitly select the counterpart existing UP Ethernet interface with exactly one primary IPv4; never copy the target interface name implicitly","Replace every placeholder and establish only the private read-only observer forward","Peer must not IP_ADD_MEMBERSHIP on target groups; existing members/queriers can legitimately affect reports","Recheck original source identities after testing and stop only the task-owned forward"],"notes":["Manual command template; Web never SSH-executes commands on the counterpart","IGMP Queries and native Reports traverse the actual interface; only private observation uses the forward","90s global client budget includes conservative startup warmup and12s per query round; no transaction ID or unique causal claim"]});
         if matches!(c.link, crate::igmp::Link::OwnedVxlan { .. }) {
             let mut spec = c.helper_spec(deployment, instance, Some("peer0"))?;
             spec["link"]["outer_interface"] = "<peer-underlay-interface>".into();
@@ -642,7 +733,7 @@ fn igmp_connection(
         }
     }
     Ok(
-        json!({"transport":"IGMP","role":"persistent-linux-kernel-member","link_mode":c.link.mode(),"link":c.link,"groups":c.groups,"query_profile":c.query_profile,"external_peer":external_peer,"peer_helper":peer_helper,"image":image,"commands":["plabctl runtime igmp","plabctl --timeout 150 tests run igmp --method ALL"],"client_execution":{"role":"query-sender/native-report-observer","bridge":"Distinct actual source and disposable peer endpoints on new owned internal Docker bridge","host":"Explicit different peer_interface required for builtin; null means external client","owned_vxlan":"Typed root helper for new project-owned devices; peer setup is explicit","observer":"Private18088, unpublished on bridge or loopback only on host"},"notes":["Real Linux kernel memberships persist until own socket close; wrapper never synthesizes Report or ACK","Host Linux kernel is shared; container network namespace is not a guest kernel","IGMP is IPv4 protocol2 with no application TCP/UDP endpoint","General Query checks all configured groups twice; Group Query checks first group twice; query/report/check counts are separate","Actual warmup upper bound, version compatibility and other references can make testing unavailable without changing runtime membership","Existing physical interfaces/global defaults/routes/firewalls are read-only; only new owned helper devices are configured"]}),
+        json!({"transport":"IGMP","role":"persistent-linux-kernel-member","link_mode":c.link.mode(),"link":c.link,"groups":c.groups,"query_profile":c.query_profile,"external_peer":external_peer,"peer_helper":peer_helper,"image":image,"commands":["plabctl runtime igmp-member","plabctl --timeout 150 tests run igmp-member --method ALL"],"client_execution":{"role":"query-sender/native-report-observer","bridge":"Distinct actual source and disposable peer endpoints on new owned internal Docker bridge","host":"Explicit different peer_interface required for builtin; null means external client","owned_vxlan":"Typed root helper for new project-owned devices; peer setup is explicit","observer":"Private18088, unpublished on bridge or loopback only on host"},"notes":["Real Linux kernel memberships persist until own socket close; wrapper never synthesizes Report or ACK","Host Linux kernel is shared; container network namespace is not a guest kernel","IGMP is IPv4 protocol2 with no application TCP/UDP endpoint","General Query checks all configured groups twice; Group Query checks first group twice; query/report/check counts are separate","Actual warmup upper bound, version compatibility and other references can make testing unavailable without changing runtime membership","Existing physical interfaces/global defaults/routes/firewalls are read-only; only new owned helper devices are configured"]}),
     )
 }
 fn custom_external_peer(
@@ -691,7 +782,7 @@ fn custom_external_peer(
         "<runtime.runtime_id>".into(),
     ]);
     Ok(
-        json!({"argv":argv,"observer_forward":["ssh","-N","-L","127.0.0.1:18087:127.0.0.1:18087","<target-ssh>"],"requires":["Read plabctl runtime custom-ethernet and record source CID/boot/runtime identity","Inspect actual immutable source image; import matching frozen assets and verify equivalent complete image contents on counterpart","Map peer-interface to the counterpart actual Ethernet NIC; filter, fixture and fixed response are independent manual fields","Replace every placeholder and establish explicit private read-only observer forwarding; target-ssh is the management destination","Run sender/receiver on the counterpart and recheck original source identity; clean only the owned forwarding process"],"notes":["Manual template only; application does not execute remote SSH","Only observer HTTP is forwarded; Ethernet data uses the actual link","Arbitrary BPF or raw fixture may not match; tests report actual failure without rewriting configuration","Raw submitted bytes and driver padding differ; no preamble/FCS/runt claim"]}),
+        json!({"argv":argv,"observer_forward":["ssh","-N","-L","127.0.0.1:18087:127.0.0.1:18087","<target-ssh>"],"requires":["Read plabctl runtime custom-ethernet-responder and record source CID/boot/runtime identity","Inspect actual immutable source image; import matching frozen assets and verify equivalent complete image contents on counterpart","Map peer-interface to the counterpart actual Ethernet NIC; filter, fixture and fixed response are independent manual fields","Replace every placeholder and establish explicit private read-only observer forwarding; target-ssh is the management destination","Run sender/receiver on the counterpart and recheck original source identity; clean only the owned forwarding process"],"notes":["Manual template only; application does not execute remote SSH","Only observer HTTP is forwarded; Ethernet data uses the actual link","Arbitrary BPF or raw fixture may not match; tests report actual failure without rewriting configuration","Raw submitted bytes and driver padding differ; no preamble/FCS/runt claim"]}),
     )
 }
 fn arp_external_peer(config: &crate::arp_client::ArpClientConfig) -> Result<Value, ApiError> {
@@ -817,7 +908,7 @@ async fn connection_info(
             json!({"argv":argv,"observer_forward":["ssh","-N","-L","127.0.0.1:18089:127.0.0.1:18089","<target-ssh>"],"requires":["Replace placeholders with exact running Image/boot/runtime identity and actual different UP Ethernet counterpart matching client_mac","Explicit manual read-only observer tunnel; raw protocol traffic traverses chosen link","Recheck original source identities afterwards; stop only owned tunnel"],"notes":["Web never executes remote SSH","Builtin client needs unique different existing counterpart NIC; external counterpart interface is selected explicitly"]})
         };
         return Ok(Json(
-            json!({"transport":"ETHERNET","role":"mpls-single-label-icmp-echo-target","link":config.link,"source_mac":config.source_mac,"source_ip":config.source_ip,"client_mac":config.client_mac,"client_ip":config.client_ip,"label":config.label,"reply_ttl":config.reply_ttl,"scenario":config.scenario,"external_peer":external,"commands":["plabctl runtime mpls","plabctl tests run mpls --method ALL"],"client_execution":{"role":"MPLS request sender and actual plainIPv4 response receiver","bridge":"Distinct source and disposable peer veths on owned internal L2; simulated role IPs are not assignedOS addresses","host":"Existing Ethernet NICs remain read-only; exact configuredMACs required","observer":"Private TCP18089 observation, not an MPLS business port"},"notes":["Finite software profile, not a general MPLS router or native label switching","ALL verifies current applied output scenario in8checks; no silent switch to normal","Fault verification is distinct from successful normal Echo; TXsubmitted does not prove remote reception","13-byte Ethernet output may fail actual kernel TX; recorded tx_error/unavailable never treated as silence success"]}),
+            json!({"transport":"ETHERNET","role":"mpls-single-label-icmp-echo-target","link":config.link,"source_mac":config.source_mac,"source_ip":config.source_ip,"client_mac":config.client_mac,"client_ip":config.client_ip,"label":config.label,"reply_ttl":config.reply_ttl,"scenario":config.scenario,"external_peer":external,"commands":["plabctl runtime mpls-icmp-echo-responder","plabctl tests run mpls-icmp-echo-responder --method ALL"],"client_execution":{"role":"MPLS request sender and actual plainIPv4 response receiver","bridge":"Distinct source and disposable peer veths on owned internal L2; simulated role IPs are not assignedOS addresses","host":"Existing Ethernet NICs remain read-only; exact configuredMACs required","observer":"Private TCP18089 observation, not an MPLS business port"},"notes":["Finite software profile, not a general MPLS router or native label switching","ALL verifies current applied output scenario in8checks; no silent switch to normal","Fault verification is distinct from successful normal Echo; TXsubmitted does not prove remote reception","13-byte Ethernet output may fail actual kernel TX; recorded tx_error/unavailable never treated as silence success"]}),
         ));
     }
     if let ProtocolConfig::Igmp(config) = c {
@@ -830,7 +921,7 @@ async fn connection_info(
     }
     if let ProtocolConfig::CustomEthernet(config) = c {
         return Ok(Json(
-            json!({"transport":"ETHERNET","role":"passive-fixed-responder","link":config.link,"local_mac":config.local_mac,"peer_mac":config.peer_mac,"packet_filter":config.packet_filter,"response_mode":config.response.mode,"external_peer":custom_external_peer(config)?,"commands":["plabctl runtime custom-ethernet","plabctl tests run custom-ethernet --method ALL"],"client_execution":{"role":"active-sender-receiver","bridge":"Owned internal Docker L2 with distinct actual source and disposable peer veths","host":"Builtin needs unique different existing peer MAC interface; external client maps its own local NIC explicitly","observer":"Private18087 from immutable source/network, optional explicit loopback forwarding in host mode"},"notes":["No application TCP/UDP port or bind URL","BPF, request fixture and fixed response are independent; no silent rewrite","ALL tests current fixture with4 check groups and8 actual exchanges","Both raw/payload banks and disabled values persist; full config determines pending/applied identity","No generic carrier, protocol ACK or physical VLAN guarantee"]}),
+            json!({"transport":"ETHERNET","role":"passive-fixed-responder","link":config.link,"local_mac":config.local_mac,"peer_mac":config.peer_mac,"packet_filter":config.packet_filter,"response_mode":config.response.mode,"external_peer":custom_external_peer(config)?,"commands":["plabctl runtime custom-ethernet-responder","plabctl tests run custom-ethernet-responder --method ALL"],"client_execution":{"role":"active-sender-receiver","bridge":"Owned internal Docker L2 with distinct actual source and disposable peer veths","host":"Builtin needs unique different existing peer MAC interface; external client maps its own local NIC explicitly","observer":"Private18087 from immutable source/network, optional explicit loopback forwarding in host mode"},"notes":["No application TCP/UDP port or bind URL","BPF, request fixture and fixed response are independent; no silent rewrite","ALL tests current fixture with4 check groups and8 actual exchanges","Both raw/payload banks and disabled values persist; full config determines pending/applied identity","No generic carrier, protocol ACK or physical VLAN guarantee"]}),
         ));
     }
     if let ProtocolConfig::ArpClient(config) = c {
@@ -849,42 +940,42 @@ async fn connection_info(
     };
     if let ProtocolConfig::Vxlan(config) = c {
         return Ok(Json(
-            json!({"base_url":format!("vxlan://{}:{}",config.bind_ip,config.port),"host":config.bind_ip,"port":config.port,"peer_ip":config.peer_ip,"peer_port":config.peer_port,"source_port":config.source_port,"vni":config.vni,"scenario":config.scenario,"commands":["plabctl runtime vxlan","plabctl tests run vxlan --method ALL"],"client_execution":{"receiver_ip":config.peer_ip,"receiver_port":config.peer_port,"observer":"Private target loopback18085; external full verification requires explicit read-only SSH forwarding and validated source identities"},"notes":["Finite IPv4 VXLAN ARP responder; no general L2 forwarding or IPv4/ICMP service","Response uses fixed peer_port, never the Request source port","ALL verifies the current applied target mode with8checks; eleven-mode coverage requires eleven explicit configurations","Built-in client executes on manager host; peer_ip must already be local and peer_port free","Readiness proves local socket and event-loop health, not a connected tunnel"]}),
+            json!({"base_url":format!("vxlan://{}:{}",config.bind_ip,config.port),"host":config.bind_ip,"port":config.port,"peer_ip":config.peer_ip,"peer_port":config.peer_port,"source_port":config.source_port,"vni":config.vni,"scenario":config.scenario,"commands":["plabctl runtime vxlan-arp-responder","plabctl tests run vxlan-arp-responder --method ALL"],"client_execution":{"receiver_ip":config.peer_ip,"receiver_port":config.peer_port,"observer":"Private target loopback18085; external full verification requires explicit read-only SSH forwarding and validated source identities"},"notes":["Finite IPv4 VXLAN ARP responder; no general L2 forwarding or IPv4/ICMP service","Response uses fixed peer_port, never the Request source port","ALL verifies the current applied target mode with8checks; eleven-mode coverage requires eleven explicit configurations","Built-in client executes on manager host; peer_ip must already be local and peer_port free","Readiness proves local socket and event-loop health, not a connected tunnel"]}),
         ));
     }
     if let ProtocolConfig::Bfd(config) = c {
         return Ok(Json(
-            json!({"base_url":format!("bfd://{}:{}",config.bind_ip,crate::bfd::PORT),"host":config.bind_ip,"port":crate::bfd::PORT,"peer_ip":config.peer_ip,"target_interface":config.interface,"source_port":config.source_port,"scenario":config.scenario,"commands":["plabctl runtime bfd".to_string(),"plabctl --timeout 150 tests run bfd --method ALL".to_string()],"client_execution":{"receiver_ip":config.peer_ip,"receiver_port":crate::bfd::PORT,"interface":"Use the actual counterpart interface; target_interface is not the remote client interface","observer":"Private target loopback18084. External complete verification requires an explicit task-owned read-only tunnel and validated boot/runtime identities; no application auto-SSH"},"notes":["Process running readiness and actual BFD peer Up are separate states","ALL verifies the currently applied target scenario twice; six-mode coverage requires six explicit configurations","Built-in tests require peer_ip to belong to the manager host and an idle peer; existing BFD peers are not evicted","IPv4 single-hop Control with actual incoming TTL255/interface checks; no Echo, authentication, Demand, multihop or routing SLA claim"]}),
+            json!({"base_url":format!("bfd://{}:{}",config.bind_ip,crate::bfd::PORT),"host":config.bind_ip,"port":crate::bfd::PORT,"peer_ip":config.peer_ip,"target_interface":config.interface,"source_port":config.source_port,"scenario":config.scenario,"commands":["plabctl runtime bfd-peer".to_string(),"plabctl --timeout 150 tests run bfd-peer --method ALL".to_string()],"client_execution":{"receiver_ip":config.peer_ip,"receiver_port":crate::bfd::PORT,"interface":"Use the actual counterpart interface; target_interface is not the remote client interface","observer":"Private target loopback18084. External complete verification requires an explicit task-owned read-only tunnel and validated boot/runtime identities; no application auto-SSH"},"notes":["Process running readiness and actual BFD peer Up are separate states","ALL verifies the currently applied target scenario twice; six-mode coverage requires six explicit configurations","Built-in tests require peer_ip to belong to the manager host and an idle peer; existing BFD peers are not evicted","IPv4 single-hop Control with actual incoming TTL255/interface checks; no Echo, authentication, Demand, multihop or routing SLA claim"]}),
         ));
     }
     if let ProtocolConfig::Iec101(config) = c {
         return Ok(Json(
-            json!({"host":host,"endpoints":{"single":format!("tcp://{host}:{}",config.single.port),"double":format!("tcp://{host}:{}",config.double.port)},"ports":{"single":config.single.port,"double":config.double.port},"serial":config.serial,"channel_widths":{"single":{"link":1,"cot":1,"ca":1,"ioa":1,"originator_encoded":false},"double":{"link":2,"cot":2,"ca":2,"ioa":3,"originator_encoded":true}},"test_host_serial_paths":["/run/protocol-target-lab/serial/iec101-a","/run/protocol-target-lab/serial/iec101-b"],"commands":["plabctl tests run iec101 --method ALL --path dual".to_string(),format!("sudo plabctl serial start --host {host} --single-port {} --double-port {}",config.single.port,config.double.port),"sudo plabctl serial status".to_string(),"sudo plabctl serial stop".to_string()],"notes":["Both channels are simultaneously available; each accepts one active master","Serial helper runs on the test host and exposes stable software PTYs to dialout users; no physical serial timing claim","Stop serial helper before built-in tests; after target restart run serial start again to reconnect disconnected channels","Single-channel originator address is not encoded with one-byte COT; fixed serial settings describe software termios"]}),
+            json!({"host":host,"endpoints":{"single":format!("tcp://{host}:{}",config.single.port),"double":format!("tcp://{host}:{}",config.double.port)},"ports":{"single":config.single.port,"double":config.double.port},"serial":config.serial,"channel_widths":{"single":{"link":1,"cot":1,"ca":1,"ioa":1,"originator_encoded":false},"double":{"link":2,"cot":2,"ca":2,"ioa":3,"originator_encoded":true}},"test_host_serial_paths":["/run/protocol-target-lab/serial/iec101-a","/run/protocol-target-lab/serial/iec101-b"],"commands":["plabctl tests run iec101-slave --method ALL --path dual".to_string(),format!("sudo plabctl serial start --host {host} --single-port {} --double-port {}",config.single.port,config.double.port),"sudo plabctl serial status".to_string(),"sudo plabctl serial stop".to_string()],"notes":["Both channels are simultaneously available; each accepts one active master","Serial helper runs on the test host and exposes stable software PTYs to dialout users; no physical serial timing claim","Stop serial helper before built-in tests; after target restart run serial start again to reconnect disconnected channels","Single-channel originator address is not encoded with one-byte COT; fixed serial settings describe software termios"]}),
         ));
     }
     if let ProtocolConfig::Dlt645(config) = c {
         return Ok(Json(
-            json!({"base_url":format!("tcp://{host}:{}",config.port),"host":host,"port":config.port,"wire_profile":config.wire_profile,"startup_meter_address":config.meter_address,"commands":["plabctl tests run dlt645 --method ALL"],"notes":["DL/T645-2007 finite software meter carried as a TCP byte stream; no physical serial or ESAM claim","Startup address/energy/period can differ from current runtime after legitimate wire commands","ALL covers readonly core; optional WRITE_PERIOD restores its observed current value; irreversible state operations are outside ALL","Programming key is a simulated per-command condition; fixed public software passwords initialize to three zero bytes; security fixture is transport only"]}),
+            json!({"base_url":format!("tcp://{host}:{}",config.port),"host":host,"port":config.port,"wire_profile":config.wire_profile,"startup_meter_address":config.meter_address,"commands":["plabctl tests run dlt645-meter --method ALL"],"notes":["DL/T645-2007 finite software meter carried as a TCP byte stream; no physical serial or ESAM claim","Startup address/energy/period can differ from current runtime after legitimate wire commands","ALL covers readonly core; optional WRITE_PERIOD restores its observed current value; irreversible state operations are outside ALL","Programming key is a simulated per-command condition; fixed public software passwords initialize to three zero bytes; security fixture is transport only"]}),
         ));
     }
     if let ProtocolConfig::Rtcp(config) = c {
         return Ok(Json(
-            json!({"base_url":format!("rtcp://{host}:{}",config.port),"host":host,"port":config.port,"max_packet_size":config.max_packet_size,"packet_profile":config.packet_profile,"commands":["plabctl tests run rtcp --method ALL"],"rtcp_reply_expected":false,"notes":["Independent SR+SDES CNAME compound receiver; no RR or ACK; RTP workspace is not required","Tests require fresh real UDP received bytes via private observer","Sender-declared counters differ from actual receiver traffic; exact NTP64 represented as hex"]}),
+            json!({"base_url":format!("rtcp://{host}:{}",config.port),"host":host,"port":config.port,"max_packet_size":config.max_packet_size,"packet_profile":config.packet_profile,"commands":["plabctl tests run rtcp-receiver --method ALL"],"rtcp_reply_expected":false,"notes":["Independent SR+SDES CNAME compound receiver; no RR or ACK; RTP workspace is not required","Tests require fresh real UDP received bytes via private observer","Sender-declared counters differ from actual receiver traffic; exact NTP64 represented as hex"]}),
         ));
     }
     if let ProtocolConfig::Rtp(config) = c {
         return Ok(Json(
-            json!({"base_url":format!("rtp://{host}:{}",config.port),"host":host,"port":config.port,"max_packet_size":config.max_packet_size,"commands":["plabctl tests run rtp --method ALL"],"rtp_reply_expected":false,"notes":["RTPv2 UDP structural receiver with opaque payload; no media decoding or playback","No RTP reply is generated; tests verify fresh actual received bytes through a private read-only observer","Observer port is internal only; client tests send to the published host UDP endpoint"]}),
+            json!({"base_url":format!("rtp://{host}:{}",config.port),"host":host,"port":config.port,"max_packet_size":config.max_packet_size,"commands":["plabctl tests run rtp-receiver --method ALL"],"rtp_reply_expected":false,"notes":["RTPv2 UDP structural receiver with opaque payload; no media decoding or playback","No RTP reply is generated; tests verify fresh actual received bytes through a private read-only observer","Observer port is internal only; client tests send to the published host UDP endpoint"]}),
         ));
     }
     if let ProtocolConfig::MqttSn(config) = c {
         return Ok(Json(
-            json!({"base_url":format!("mqtt-sn://{host}:{}",config.port),"host":host,"port":config.port,"discovery_group":config.discovery_group,"discovery_port":config.discovery_port,"gateway_id":config.gateway_id,"broker":{"host":config.broker_host,"port":config.broker_port,"scope":"private loopback on the target host"},"commands":["plabctl tests run mqtt-sn --method ALL"],"notes":["Gateway binds all IPv4 host interfaces; no bridge publication is used","Discovery replies are native multicast from the gateway UDP port, not unicast replies to the request socket","Client tests run on the manager host and independently observe real delivery at the private broker","Only QoS1 is validated by this phase; predefined topics are restricted to visible ASCII","plab-sn-normal and plab-sn-predef IDs and their short prefixes are reserved for tests"]}),
+            json!({"base_url":format!("mqtt-sn://{host}:{}",config.port),"host":host,"port":config.port,"discovery_group":config.discovery_group,"discovery_port":config.discovery_port,"gateway_id":config.gateway_id,"broker":{"host":config.broker_host,"port":config.broker_port,"scope":"private loopback on the target host"},"commands":["plabctl tests run mqtt-sn-gateway --method ALL"],"notes":["Gateway binds all IPv4 host interfaces; no bridge publication is used","Discovery replies are native multicast from the gateway UDP port, not unicast replies to the request socket","Client tests run on the manager host and independently observe real delivery at the private broker","Only QoS1 is validated by this phase; predefined topics are restricted to visible ASCII","plab-sn-normal and plab-sn-predef IDs and their short prefixes are reserved for tests"]}),
         ));
     }
     if let ProtocolConfig::Iec104(config) = c {
         return Ok(Json(
-            json!({"base_url":format!("iec104://{host}:{}",config.port),"host":host,"port":config.port,"commands":["plabctl tests run iec104 --method ALL"],"points":config.points,"notes":["STARTDT/STOPDT/TESTFR, general interrogation, read, direct single command","Command point updates the configured single point in simulated memory only","Configuration values are startup settings; COMMAND tests restore the observed current value"]}),
+            json!({"base_url":format!("iec104://{host}:{}",config.port),"host":host,"port":config.port,"commands":["plabctl tests run iec104-server --method ALL"],"points":config.points,"notes":["STARTDT/STOPDT/TESTFR, general interrogation, read, direct single command","Command point updates the configured single point in simulated memory only","Configuration values are startup settings; COMMAND tests restore the observed current value"]}),
         ));
     }
     if let ProtocolConfig::Telnet(config) = c {
@@ -921,7 +1012,7 @@ async fn connection_info(
             commands.push(format!("openssl s_client -connect {host}:{} -servername protocol-target-lab.test -CAfile lab.crt -verify_return_error -verify_hostname protocol-target-lab.test",config.tls_port));
         }
         if config.response_profile == "legacy-fixtures" {
-            commands = vec!["plabctl tests run dns --method ALL --path ALL".into()];
+            commands = vec!["plabctl tests run dns-server --method ALL --path ALL".into()];
         }
         return Ok(Json(
             json!({"host":host,"port":config.port,"tls_port":config.tls_port,"tls_enabled":config.tls_enabled,"certificate_url":"/api/tls/lab.crt","tls_server_name":"protocol-target-lab.test","response_profile":config.response_profile,"transports":config.transports(),"records":config.records,"commands":commands,"base_url":if !config.udp_enabled && !config.tcp_enabled { format!("tls://{host}:{}",config.tls_port) } else { format!("dns://{host}:{}",config.port) }}),
@@ -944,7 +1035,7 @@ async fn connection_info(
         url.clone()
     };
     Ok(Json(
-        json!({"base_url":url,"tls_enabled":tls,"certificate_url":"/api/tls/lab.crt","tls_server_name":"protocol-target-lab.test","paths":crate::testing::PATHS,"commands":[format!("curl --noproxy '*' {trust}'{client_url}/ok'"),format!("curl --noproxy '*' {trust}-I '{client_url}/ok'"),format!("curl --noproxy '*' {trust}--data-binary 'sample' '{client_url}/ok'"),"plabctl tests run http --method ALL --path /ok"]}),
+        json!({"base_url":url,"tls_enabled":tls,"certificate_url":"/api/tls/lab.crt","tls_server_name":"protocol-target-lab.test","paths":crate::testing::PATHS,"commands":[format!("curl --noproxy '*' {trust}'{client_url}/ok'"),format!("curl --noproxy '*' {trust}-I '{client_url}/ok'"),format!("curl --noproxy '*' {trust}--data-binary 'sample' '{client_url}/ok'"),"plabctl tests run http-server --method ALL --path /ok"]}),
     ))
 }
 
@@ -1069,17 +1160,31 @@ async fn profinet_connection(
             "--path".into(),
             "suite".into(),
         ]);
-        external = json!({"argv":argv,"requires":["Read plabctl runtime profinet and replace boot_id/runtime_id placeholders with the current exact source values","Run on the manager host with this actual host-side veth and its actual MAC; reread access after source recreation","Use the exact immutable source image; the client has only NET_RAW and does not configure the interface"],"notes":["This external-client path uses the existing host-side veth, not a copied virtual MAC","Arbitrary external tool containers may join the data network and do not make source health fail","Management network is reserved for the source and exact-owned built-in peers; do not attach external tools there"]});
+        external = json!({"argv":argv,"requires":["Read plabctl runtime profinet-target and replace boot_id/runtime_id placeholders with the current exact source values","Run on the manager host with this actual host-side veth and its actual MAC; reread access after source recreation","Use the exact immutable source image; the client has only NET_RAW and does not configure the interface"],"notes":["This external-client path uses the existing host-side veth, not a copied virtual MAC","Arbitrary external tool containers may join the data network and do not make source health fail","Management network is reserved for the source and exact-owned built-in peers; do not attach external tools there"]});
         tools.push(json!({"label":"任意外部协议工具（替换镜像和命令）","argv":["docker","run","--rm","--pull","never","--network",access["data_network"]["id"].as_str().unwrap(),"--cap-drop","ALL","--cap-add","NET_RAW","<tool-image>","<tool-command>"]}));
     }
     Ok(
-        json!({"transport":"ETHERNET","role":"native-dcp-and-two-software-ptcp-nodes","link_mode":config.link.mode(),"wire_profile":config.wire_profile,"link":config.link,"nodes":{"dcp":config.dcp,"ptcp_n":config.ptcp_n,"ptcp_f":config.ptcp_f},"test_peer_mac":config.test_peer_mac,"access":access,"external_peer":external,"tool_commands":tools,"image":image,"commands":["plabctl runtime profinet","plabctl tests run profinet --method ALL"],"notes":["DCP is native p-net0.2.0; PTCP N/F are simultaneous autonomous software nodes","Initial station/IP settings apply only to a new native store; current and permanent values remain authoritative","ALL is read-only24checks/26 requests; Sync/Announce have no wire ACK","Source stop retains native storage; a data network with external endpoints remains for later cleanup","No cyclic PLC IO, IRT, host clock changes, hardware precision or PI certification is claimed"]}),
+        json!({"transport":"ETHERNET","role":"native-dcp-and-two-software-ptcp-nodes","link_mode":config.link.mode(),"wire_profile":config.wire_profile,"link":config.link,"nodes":{"dcp":config.dcp,"ptcp_n":config.ptcp_n,"ptcp_f":config.ptcp_f},"test_peer_mac":config.test_peer_mac,"access":access,"external_peer":external,"tool_commands":tools,"image":image,"commands":["plabctl runtime profinet-target","plabctl tests run profinet-target --method ALL"],"notes":["DCP is native p-net0.2.0; PTCP N/F are simultaneous autonomous software nodes","Initial station/IP settings apply only to a new native store; current and permanent values remain authoritative","ALL is read-only24checks/26 requests; Sync/Announce have no wire ACK","Source stop retains native storage; a data network with external endpoints remains for later cleanup","No cyclic PLC IO, IRT, host clock changes, hardware precision or PI certification is claimed"]}),
     )
 }
 
 #[cfg(test)]
 mod bfd_input_tests {
     use super::*;
+    #[tokio::test]
+    async fn role_schemas_use_public_ids_and_worker_configuration() {
+        for entry in crate::roles::WORKERS {
+            let Json(schema) = super::schema(Path(entry.id.into())).await.unwrap();
+            assert_eq!(schema["protocol_id"], entry.id);
+            assert_eq!(schema["protocol"], entry.protocol);
+            assert_eq!(schema["role"], json!(entry.role));
+        }
+        assert_eq!(
+            super::schema(Path("http".into())).await.unwrap_err().0,
+            StatusCode::NOT_FOUND
+        );
+    }
+
     #[test]
     fn custom_manual_peer_is_portless_and_preserves_exact_config() {
         let c = crate::custom_ethernet::CustomEthernetConfig::default();

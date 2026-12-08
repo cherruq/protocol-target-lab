@@ -2168,3 +2168,45 @@ select:disabled {
 
 .test-status-environment_limited, .test-check.environment-limited .test-check-outcome { color: #946200; background: #fff5d6; }
 .test-check.environment-limited { border-color: #e5bd5b; }
+
+.http-client-workspace {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.http-client-workspace .panel {
+  display: grid;
+  gap: 12px;
+}
+
+.http-client-workspace label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.http-request-address,
+.http-header-row,
+.http-request-options {
+  display: grid;
+  gap: 10px;
+  align-items: end;
+}
+
+.http-request-address { grid-template-columns: minmax(110px, auto) minmax(0, 1fr); }
+.http-header-row { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; }
+.http-request-options { grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); }
+.http-request-headers { display: grid; gap: 8px; min-width: 0; }
+.http-request-headers .button { justify-self: start; }
+.http-client-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.http-attempt-list { max-height: 16rem; overflow: auto; }
+.http-response-preview pre {
+  margin-top: 8px;
+  padding: 12px;
+  background: var(--surface, #f4f6f8);
+  max-height: 24rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

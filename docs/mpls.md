@@ -190,10 +190,10 @@ and must be explicitly restarted with the new image. Web labels and describe
 explanations use the shared backend catalog.
 
 ```sh
-plabctl config set mpls --scenario-json '{"mode":"short-ethernet"}'
-plabctl restart mpls
-plabctl tests run mpls --method ALL          # Receive layer: limited here, exit1
-plabctl tests run mpls --method TX_BOUNDARY  # Boundary layer: six checks, exit0 on success
+plabctl config set mpls-icmp-echo-responder --scenario-json '{"mode":"short-ethernet"}'
+plabctl restart mpls-icmp-echo-responder
+plabctl tests run mpls-icmp-echo-responder --method ALL          # Receive layer: limited here, exit1
+plabctl tests run mpls-icmp-echo-responder --method TX_BOUNDARY  # Boundary layer: six checks, exit0 on success
 ```
 
 The six checks use ECHO, TC_TTL and PADDING requests twice each. Each shares an

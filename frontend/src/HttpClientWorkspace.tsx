@@ -1,0 +1,202 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  clearCredentials, clientEndpoint, initialForm, isRetainedRun, requestApi, requestId, submitOrRecover, validateForm,
+  type Receipt, type RequestForm, type Run, type Workspace,
+} from "./http-client";
+
+const statuses: Record<Run["status"], string> = {
+  running: "执行中", stopping: "停止中", completed: "已完成", stopped: "已停止",
+};
+
+export default function HttpClientWorkspace() {
+  const [form, setForm] = useState<RequestForm>(initialForm);
+  const [state, setState] = useState<Workspace | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [syncError, setSyncError] = useState("");
+  const revision = useRef(0);
+  const edited = useRef(false);
+  const lastSession = useRef<string | null>(null);
+  const seenRun = useRef<Run | null>(null);
+  const accepted = useRef<Receipt | null>(null);
+  const generation = useRef(0);
+  const mounted = useRef(false);
+  const polling = useRef(false);
+
+  async function refresh(force = false) {
+    if (polling.current && !force) return;
+    polling.current = true;
+    const request = ++generation.current;
+    try {
+      const next = await requestApi<Workspace>(clientEndpoint);
+      if (!mounted.current || request !== generation.current) return;
+      const tracked = accepted.current;
+      if (tracked && !isRetainedRun(tracked, next)) {
+        const warning = tracked.durability_unconfirmed ? " 参数保存耐久性未确认。" : "";
+        setNotice(`原运行 ${tracked.run_id} 已不再保留。${warning}${next.current ? " 以下为当前保留的运行。" : ""}`);
+        accepted.current = null;
+      } else if (lastSession.current && next.session_id !== lastSession.current &&
+          ["running", "stopping"].includes(seenRun.current?.status ?? "")) {
+        setNotice("管理端会话已改变，原任务结果不再可用。");
+      }
+      if (tracked && next.current && isRetainedRun(tracked, next) &&
+          ["completed", "stopped"].includes(next.current.status)) accepted.current = null;
+      lastSession.current = next.session_id;
+      seenRun.current = next.current;
+      if (!edited.current && next.last_form) setForm(next.last_form);
+      setState(next);
+      setSyncError("");
+    } catch (cause) {
+      if (mounted.current && request === generation.current) setSyncError((cause as Error).message);
+    } finally {
+      if (request === generation.current) polling.current = false;
+    }
+  }
+
+  useEffect(() => {
+    mounted.current = true;
+    void refresh(true);
+    const timer = window.setInterval(() => void refresh(), 1000);
+    const focus = () => void refresh(true);
+    window.addEventListener("focus", focus);
+    return () => {
+      mounted.current = false;
+      generation.current++;
+      polling.current = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", focus);
+    };
+  }, []);
+
+  const run = state?.current;
+  const active = run?.status === "running" || run?.status === "stopping";
+  const limits = state?.limits;
+
+  function edit(patch: Partial<RequestForm>) {
+    edited.current = true;
+    revision.current++;
+    setForm(current => ({ ...current, ...patch }));
+  }
+
+  async function send(repeat: boolean) {
+    if (busy || active || !state) return;
+    const id = requestId();
+    const outgoing = repeat ? form : { ...form, count: 1 };
+    const inputError = validateForm(outgoing, state.limits, state.session_id, id);
+    if (inputError) {
+      setError(inputError);
+      return;
+    }
+    const sentRevision = revision.current;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const receipt = await submitOrRecover(outgoing, state.session_id, id);
+      if (!mounted.current) return;
+      if (receipt.run_available !== false) accepted.current = receipt;
+      if (sentRevision === revision.current) {
+        edited.current = false;
+        setForm(clearCredentials(outgoing));
+      }
+      const warnings = [];
+      if (receipt.run_available === false) warnings.push(`原运行已受理，详情已被替换。运行 ID：${receipt.run_id}`);
+      if (receipt.durability_unconfirmed) warnings.push("请求已受理，参数保存耐久性未确认。");
+      setNotice(warnings.join(" "));
+    } catch (cause) {
+      if (mounted.current) setError((cause as Error).message);
+    } finally {
+      if (mounted.current) {
+        await refresh(true);
+        if (mounted.current) setBusy(false);
+      }
+    }
+  }
+
+  async function stop() {
+    if (!run || run.status !== "running" || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await requestApi(clientEndpoint + "/runs/" + encodeURIComponent(run.run_id) + "/stop", "POST");
+    } catch (cause) {
+      if (mounted.current) setError((cause as Error).message);
+    } finally {
+      if (mounted.current) {
+        await refresh(true);
+        if (mounted.current) setBusy(false);
+      }
+    }
+  }
+
+  return <div className="http-client-workspace">
+    <section className="panel" aria-labelledby="http-client-request">
+      <div className="panel-heading"><h2 id="http-client-request">请求</h2></div>
+      <p className="muted">请求从管理机发出。</p>
+      {syncError && <p className="banner error" role="alert">无法同步 HTTP Client 状态：{syncError}</p>}
+      {state?.storage_error && <p className="muted" role="status">上次参数无法读取，可以填写新请求。</p>}
+      {error && <p className="banner error" role="alert">{error}</p>}
+      {notice && <p className="muted" role="status">{notice}</p>}
+      <div className="http-request-address">
+        <label>方法<select value={form.method} onChange={e => edit({ method: e.target.value })}>
+          {(limits?.methods ?? ["GET"]).map(method => <option key={method}>{method}</option>)}
+        </select></label>
+        <label>目标 URL<input value={form.url} onChange={e => edit({ url: e.target.value })}
+          placeholder="https://example.test/path" spellCheck={false} /></label>
+      </div>
+      <fieldset className="http-request-headers">
+        <legend>请求头</legend>
+        {form.headers.map((header, index) => <div className="http-header-row" key={index}>
+          <input aria-label={`请求头名称 ${index + 1}`} placeholder="Content-Type" value={header.name}
+            onChange={e => edit({ headers: form.headers.map((item, i) =>
+              index === i ? { ...item, name: e.target.value } : item) })} />
+          <input aria-label={`请求头值 ${index + 1}`} value={header.value} autoComplete="off"
+            onChange={e => edit({ headers: form.headers.map((item, i) =>
+              index === i ? { ...item, value: e.target.value } : item) })} />
+          <button type="button" className="button" aria-label={`移除请求头 ${index + 1}`}
+            onClick={() => edit({ headers: form.headers.filter((_, i) => i !== index) })}>移除</button>
+        </div>)}
+        <button type="button" className="button" disabled={!limits || form.headers.length >= limits.header_count}
+          onClick={() => edit({ headers: [...form.headers, { name: "", value: "" }] })}>添加请求头</button>
+      </fieldset>
+      <label>请求正文<textarea rows={4} value={form.body} onChange={e => edit({ body: e.target.value })} spellCheck={false} /></label>
+      <div className="http-request-options">
+        <label>超时（毫秒）<input type="number" min={1} max={limits?.max_timeout_ms} value={Number.isNaN(form.timeout_ms) ? "" : form.timeout_ms}
+          onChange={e => edit({ timeout_ms: e.target.valueAsNumber })} /></label>
+        <label>次数<input type="number" min={1} max={limits?.max_count} value={Number.isNaN(form.count) ? "" : form.count}
+          onChange={e => edit({ count: e.target.valueAsNumber })} /></label>
+        <label>间隔（毫秒）<input type="number" min={0} max={limits?.max_interval_ms} value={Number.isNaN(form.interval_ms) ? "" : form.interval_ms}
+          onChange={e => edit({ interval_ms: e.target.valueAsNumber })} /></label>
+      </div>
+      <div className="http-client-actions">
+        <button type="button" className="button primary" disabled={!state || busy || active} onClick={() => void send(false)}>发送一次</button>
+        <button type="button" className="button" disabled={!state || busy || active} onClick={() => void send(true)}>重复发送</button>
+        {active && <button type="button" className="button" disabled={busy || run.status === "stopping"} onClick={() => void stop()}>停止请求</button>}
+      </div>
+    </section>
+    <section className="panel" aria-labelledby="http-client-result">
+      <div className="panel-heading"><h2 id="http-client-result">请求结果</h2></div>
+      {run ? <>
+        <p role="status">{statuses[run.status]} · 已开始 {run.started}/{run.count} · 已完成 {run.attempts.length} · 收到响应 {run.received} · 执行错误 {run.failed}
+          {run.in_flight && " · 等待响应"}</p>
+        <p className="muted">运行 ID <code>{run.run_id}</code></p>
+        {run.durability_unconfirmed && <p className="muted">参数保存耐久性未确认。</p>}
+        {run.attempts.length > 0 && <ol className="http-attempt-list">
+          {run.attempts.map(attempt => <li key={attempt.number}>
+            {attempt.status_code != null ? `HTTP ${attempt.status_code}` : "未收到 HTTP 响应"}
+            {" · "}{attempt.elapsed_ms} ms{attempt.error && ` · ${attempt.error.message}`}
+          </li>)}
+        </ol>}
+        {run.last && <div className="http-response-preview">
+          <h3>最近一次响应</h3>
+          {run.last.headers.length > 0 && <details><summary>响应头{run.last.headers_truncated && "（已截断）"}</summary>
+            <pre>{run.last.headers.map(header => `${header.name}: ${header.value}`).join("\n")}</pre></details>}
+          {run.last.body_truncated && <p className="muted">正文预览已截断。</p>}
+          {run.last.body_encoding === "hex" && <p className="muted">十六进制预览</p>}
+          {run.last.body && <pre>{run.last.body}</pre>}
+        </div>}
+      </> : <p className="muted">{state ? "发送请求后查看结果。" : "正在读取请求状态…"}</p>}
+    </section>
+  </div>;
+}

@@ -7,9 +7,9 @@ are covered, including HTTP/HTTPS, DNS UDP/TCP/TLS and their migrated scenarios.
 Protocol IDs are those returned by `plabctl protocols`, for example:
 
 ```sh
-plabctl describe http
-plabctl describe dns
-plabctl --url http://192.168.10.102:18000 describe profinet
+plabctl describe http-server
+plabctl describe dns-server
+plabctl --url http://192.168.10.102:18000 describe profinet-target
 ```
 
 The default CLI envelope is JSON: `ok`, `command: "describe"` and `data`.

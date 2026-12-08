@@ -1,4 +1,5 @@
 //! JSON API client for automated callers. Resource mutations stay in the manager.
+use crate::http_client;
 use crate::model::{ProtocolConfig, valid_id};
 use reqwest::{Client, Method, Url};
 use serde_json::{Value, json};
@@ -14,32 +15,33 @@ pub const HELP: &str = r#"Protocol Target Lab CLI (JSON output for API commands)
 
   plabctl [--url http://127.0.0.1:18000] [--timeout 120] [--json] COMMAND
   health | protocols | environment | assets list
-  describe PROTOCOL | schema PROTOCOL | show PROTOCOL | status PROTOCOL
-  config get PROTOCOL [--applied]
-  config set PROTOCOL --file FILE|- | --data JSON
-  config set PROTOCOL [--bind-ip IP] [--port N] [--response-length N] [--response-mode fixed|random] [--tls-enabled true|false]
-  config set dns [--bind-ip IP] [--port N] [--udp-enabled true|false] [--tcp-enabled true|false] [--records-json JSON] [--tls-enabled true|false] [--tls-port N] [--response-profile standard|legacy-fixtures] [--fixture-set final|short|wrong-id]
-  config set mqtt [--bind-ip IP] [--port N] [--max-connections N] [--max-packet-size N]
-  config set profinet [--wire-profile pnet-dcp-ptcp-lab-v1] [--link-json JSON] [--test-peer-mac MAC] [--dcp-json JSON] [--ptcp-n-json JSON] [--ptcp-f-json JSON]
-  config set mpls [--wire-profile mpls-single-label-ipv4-icmp-echo] [--link-json JSON] [--source-mac MAC] [--source-ip IP] [--client-mac MAC] [--client-ip IP] [--label N] [--reply-ttl N] [--scenario-json JSON]
-  config set igmp [--wire-profile linux-kernel-igmp-v2] [--link-json JSON] [--groups-json JSON] [--query-profile-json JSON]
-  config set custom-ethernet [--link-json JSON] [--local-mac MAC] [--peer-mac MAC] [--packet-filter TEXT] [--request-marker-json JSON] [--response-json JSON] [--promiscuous true|false] [--multicast-macs-json JSON] [--test-request-json JSON]
+  describe ROLE_ID | schema ROLE_ID | show ROLE_ID | status ROLE_ID
+  config get ROLE_ID [--applied]
+  config set ROLE_ID --file FILE|- | --data JSON
+  config set ROLE_ID [--bind-ip IP] [--port N] [--response-length N] [--response-mode fixed|random] [--tls-enabled true|false]
+  config set dns-server [--bind-ip IP] [--port N] [--udp-enabled true|false] [--tcp-enabled true|false] [--records-json JSON] [--tls-enabled true|false] [--tls-port N] [--response-profile standard|legacy-fixtures] [--fixture-set final|short|wrong-id]
+  config set mqtt-broker [--bind-ip IP] [--port N] [--max-connections N] [--max-packet-size N]
+  config set profinet-target [--wire-profile pnet-dcp-ptcp-lab-v1] [--link-json JSON] [--test-peer-mac MAC] [--dcp-json JSON] [--ptcp-n-json JSON] [--ptcp-f-json JSON]
+  config set mpls-icmp-echo-responder [--wire-profile mpls-single-label-ipv4-icmp-echo] [--link-json JSON] [--source-mac MAC] [--source-ip IP] [--client-mac MAC] [--client-ip IP] [--label N] [--reply-ttl N] [--scenario-json JSON]
+  config set igmp-member [--wire-profile linux-kernel-igmp-v2] [--link-json JSON] [--groups-json JSON] [--query-profile-json JSON]
+  config set custom-ethernet-responder [--link-json JSON] [--local-mac MAC] [--peer-mac MAC] [--packet-filter TEXT] [--request-marker-json JSON] [--response-json JSON] [--promiscuous true|false] [--multicast-macs-json JSON] [--test-request-json JSON]
   config set arp-client [--link-json JSON] [--source-mac MAC] [--source-ip IP] [--server-mac MAC] [--server-ip IP] [--assigned-ip IP] [--mode whois|response-fuzz|rarp|inarp] [--request-scenario-json JSON] [--interval-ms N] [--timeout-ms N] [--retries N]
-  config set vxlan [--bind-ip IP] [--port N] [--peer-ip IP] [--peer-port N] [--source-port N] [--vni N] [--inner-ip IP] [--inner-mac MAC] [--requester-ip IP] [--requester-mac MAC] [--reply-padding 0|18] [--scenario-json JSON]
-  config set bfd [--bind-ip IP] [--peer-ip IP] [--interface IFACE] [--source-port N] [--local-discriminator N] [--min-tx-us N] [--min-rx-us N] [--detect-mult N] [--scenario-json JSON]
-  config set iec101 [--bind-ip IP] [--single-port N] [--double-port N] [--single-json JSON] [--double-json JSON] [--serial-json JSON]
-  config set dlt645 [--port N] [--meter-address DIGITS] [--energy-hundredths N] [--period-minutes N] [--programming-key-enabled true|false] [--security-json JSON]
-  config set rtcp [--bind-ip IP] [--port N] [--max-packet-size N] [--packet-profile sr-sdes]
-  config set rtp [--bind-ip IP] [--port N] [--max-packet-size N]
-  config set mqtt-sn [--port N] [--discovery-group IP] [--discovery-port N] [--gateway-id N] [--broker-port N] [--predefined-topics-json JSON]
-  config set iec104 [--bind-ip IP] [--port N] [--max-connections N] [--points-json JSON]
-  config set telnet [--bind-ip IP] [--port N] [--banner TEXT] [--max-connections N] [--max-line-bytes N]
-  start PROTOCOL | stop PROTOCOL | restart PROTOCOL [--wait | --no-wait]
-  connection-info PROTOCOL | runtime bfd|vxlan|arp-client|custom-ethernet|igmp|mpls|profinet
-  logs PROTOCOL [--follow]
-  tests list PROTOCOL
-  tests run PROTOCOL [--method ALL] [--path /ok | --name DNS_NAME] (DNS defaults to ALL) [--wait | --no-wait]
-  tests result PROTOCOL [--id TEST_ID] [--wait | --no-wait]
+  config set vxlan-arp-responder [--bind-ip IP] [--port N] [--peer-ip IP] [--peer-port N] [--source-port N] [--vni N] [--inner-ip IP] [--inner-mac MAC] [--requester-ip IP] [--requester-mac MAC] [--reply-padding 0|18] [--scenario-json JSON]
+  config set bfd-peer [--bind-ip IP] [--peer-ip IP] [--interface IFACE] [--source-port N] [--local-discriminator N] [--min-tx-us N] [--min-rx-us N] [--detect-mult N] [--scenario-json JSON]
+  config set iec101-slave [--bind-ip IP] [--single-port N] [--double-port N] [--single-json JSON] [--double-json JSON] [--serial-json JSON]
+  config set dlt645-meter [--port N] [--meter-address DIGITS] [--energy-hundredths N] [--period-minutes N] [--programming-key-enabled true|false] [--security-json JSON]
+  config set rtcp-receiver [--bind-ip IP] [--port N] [--max-packet-size N] [--packet-profile sr-sdes]
+  config set rtp-receiver [--bind-ip IP] [--port N] [--max-packet-size N]
+  config set mqtt-sn-gateway [--port N] [--discovery-group IP] [--discovery-port N] [--gateway-id N] [--broker-port N] [--predefined-topics-json JSON]
+  config set iec104-server [--bind-ip IP] [--port N] [--max-connections N] [--points-json JSON]
+  config set telnet-server [--bind-ip IP] [--port N] [--banner TEXT] [--max-connections N] [--max-line-bytes N]
+  start ROLE_ID | stop ROLE_ID | restart ROLE_ID [--wait | --no-wait]
+  connection-info ROLE_ID | runtime bfd-peer|vxlan-arp-responder|arp-client|custom-ethernet-responder|igmp-member|mpls-icmp-echo-responder|profinet-target
+  logs ROLE_ID [--follow]
+  tests list ROLE_ID
+  tests run ROLE_ID [--method ALL] [--path /ok | --name DNS_NAME] (DNS defaults to ALL) [--wait | --no-wait]
+  tests result ROLE_ID [--id TEST_ID] [--wait | --no-wait]
+  request http-client --target-url URL [--method GET] [--header 'Name: value']... [--body TEXT | --body-file FILE|-] [--timeout-ms N]
 
 API mutations wait for their exact operation/test by default; config set only saves.
 JSON is the default. --follow emits JSON Lines; Ctrl-C stops following.
@@ -106,6 +108,7 @@ enum Command {
     TestsList(String),
     TestRun(String, String, String, bool),
     TestResult(String, Option<String>, bool),
+    HttpRequest(http_client::Form, Option<String>),
 }
 impl Command {
     fn name(&self) -> &'static str {
@@ -128,6 +131,7 @@ impl Command {
             Self::TestsList(_) => "tests.list",
             Self::TestRun(..) => "tests.run",
             Self::TestResult(..) => "tests.result",
+            Self::HttpRequest(..) => "request",
         }
     }
 }
@@ -153,6 +157,10 @@ const VALUE_OPTIONS: &[&str] = &[
     "--response-length",
     "--response-mode",
     "--method",
+    "--target-url",
+    "--header",
+    "--body",
+    "--body-file",
     "--path",
     "--id",
     "--name",
@@ -276,9 +284,22 @@ fn parse(args: &[String]) -> Result<Options> {
     let mut positional = vec![];
     let mut values = BTreeMap::new();
     let mut flags = BTreeSet::new();
+    let mut request_headers = Vec::new();
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         match arg.as_str() {
+            "--header" => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| Failure::usage("--header requires Name: value"))?;
+                let (name, value) = value
+                    .split_once(':')
+                    .ok_or_else(|| Failure::usage("--header requires Name: value"))?;
+                request_headers.push(http_client::Header {
+                    name: name.trim().into(),
+                    value: value.trim_start_matches([' ', '\t']).into(),
+                });
+            }
             option if VALUE_OPTIONS.contains(&option) => {
                 let value = iter
                     .next()
@@ -316,25 +337,26 @@ fn parse(args: &[String]) -> Result<Options> {
             "--url must be http://HOST:PORT without credentials, path, query or fragment",
         ));
     }
-    let default_timeout = if matches!(positional.as_slice(), ["tests", "run" | "result", "bfd"]) {
+    let default_timeout = if matches!(
+        positional.as_slice(),
+        ["tests", "run" | "result", "bfd-peer"]
+    ) {
         "150"
     } else {
         "120"
     };
-    let timeout = values
+    let mut timeout = values
         .remove("--timeout")
-        .unwrap_or_else(|| default_timeout.into())
-        .parse::<u64>()
+        .map(|value| value.parse::<u64>())
+        .transpose()
         .map_err(|_| Failure::usage("--timeout must be an integer in 1..3600"))?;
-    if !(1..=3600).contains(&timeout) {
+    if timeout.is_some_and(|value| !(1..=3600).contains(&value)) {
         return Err(Failure::usage("--timeout must be in 1..3600 seconds"));
     }
     fn protocol(s: &str) -> Result<String> {
-        if valid_id(s) {
-            Ok(s.into())
-        } else {
-            Err(Failure::usage("invalid protocol identifier"))
-        }
+        crate::roles::by_id(s)
+            .map(|entry| entry.id.to_owned())
+            .ok_or_else(|| Failure::usage("unknown protocol role ID; use plabctl protocols"))
     }
     fn waiting(flags: &mut BTreeSet<String>, default: bool) -> Result<bool> {
         let yes = flags.remove("--wait");
@@ -475,46 +497,47 @@ fn parse(args: &[String]) -> Result<Options> {
                 .unwrap_or_else(|| "ALL".into())
                 .to_ascii_uppercase(),
             {
+                let asset = crate::roles::by_id(p).and_then(|entry| entry.asset);
                 let path = values.remove("--path");
                 let name = values.remove("--name");
                 if path.is_some() && name.is_some() {
                     return Err(Failure::usage("--name and --path are mutually exclusive"));
                 }
-                if name.is_some() && *p != "dns" {
+                if name.is_some() && asset != Some("dns") {
                     return Err(Failure::usage("--name applies to DNS tests"));
                 }
                 path.or(name).unwrap_or_else(|| {
-                    if *p == "profinet" {
+                    if asset == Some("profinet") {
                         crate::profinet::PATH.into()
-                    } else if *p == "mpls" {
+                    } else if asset == Some("mpls") {
                         crate::mpls::PATH.into()
-                    } else if *p == "igmp" {
+                    } else if asset == Some("igmp") {
                         crate::igmp::PATH.into()
-                    } else if *p == "custom-ethernet" {
+                    } else if asset == Some("custom-ethernet") {
                         crate::custom_ethernet::PATH.into()
-                    } else if *p == "arp-client" {
+                    } else if asset == Some("arp-client") {
                         crate::arp_client::PATH.into()
-                    } else if *p == "vxlan" {
+                    } else if asset == Some("vxlan") {
                         crate::vxlan::PATH.into()
-                    } else if *p == "bfd" {
+                    } else if asset == Some("bfd") {
                         crate::bfd::PATH.into()
-                    } else if *p == "iec101" {
+                    } else if asset == Some("iec101") {
                         "dual".into()
-                    } else if *p == "dns" {
+                    } else if asset == Some("dns") {
                         "ALL".into()
-                    } else if *p == "mqtt" {
+                    } else if asset == Some("mqtt") {
                         crate::mqtt::TEST_TOPIC.into()
-                    } else if *p == "dlt645" {
+                    } else if asset == Some("dlt645") {
                         crate::dlt645::PATH.into()
-                    } else if *p == "rtcp" {
+                    } else if asset == Some("rtcp") {
                         crate::rtcp::PATH.into()
-                    } else if *p == "rtp" {
+                    } else if asset == Some("rtp") {
                         crate::rtp::PATH.into()
-                    } else if *p == "mqtt-sn" {
+                    } else if asset == Some("mqtt-sn") {
                         crate::mqtt_sn::PATH.into()
-                    } else if *p == "iec104" {
+                    } else if asset == Some("iec104") {
                         crate::iec104::PATH.into()
-                    } else if *p == "telnet" {
+                    } else if asset == Some("telnet") {
                         crate::telnet::PATH.into()
                     } else {
                         "/ok".into()
@@ -528,12 +551,51 @@ fn parse(args: &[String]) -> Result<Options> {
             values.remove("--id"),
             waiting(&mut flags, false)?,
         ),
+        ["request", "http-client"] => {
+            let body = values.remove("--body");
+            let body_file = values.remove("--body-file");
+            if body.is_some() && body_file.is_some() {
+                return Err(Failure::usage(
+                    "--body and --body-file are mutually exclusive",
+                ));
+            }
+            let form = http_client::Form {
+                method: values
+                    .remove("--method")
+                    .unwrap_or_else(|| "GET".into())
+                    .to_ascii_uppercase(),
+                url: values
+                    .remove("--target-url")
+                    .ok_or_else(|| Failure::usage("request http-client requires --target-url"))?,
+                headers: std::mem::take(&mut request_headers),
+                body: body.unwrap_or_default(),
+                timeout_ms: values
+                    .remove("--timeout-ms")
+                    .unwrap_or_else(|| "10000".into())
+                    .parse()
+                    .map_err(|_| Failure::usage("--timeout-ms must be an integer"))?,
+                count: 1,
+                interval_ms: 0,
+            };
+            form.validate()
+                .map_err(|error| Failure::usage(error.message))?;
+            timeout.get_or_insert_with(|| {
+                u64::from(form.timeout_ms)
+                    .div_ceil(1000)
+                    .saturating_add(30)
+                    .max(120)
+            });
+            Command::HttpRequest(form, body_file)
+        }
         _ => {
             return Err(Failure::usage(
                 "unknown command or missing protocol; use plabctl --help",
             ));
         }
     };
+    if !request_headers.is_empty() {
+        return Err(Failure::usage("--header applies to request http-client"));
+    }
     if !values.is_empty() || !flags.is_empty() {
         return Err(Failure::usage(format!(
             "options do not apply to this command: {}",
@@ -547,7 +609,7 @@ fn parse(args: &[String]) -> Result<Options> {
     }
     Ok(Options {
         url,
-        timeout,
+        timeout: timeout.unwrap_or_else(|| default_timeout.parse().expect("CLI default timeout")),
         command,
     })
 }
@@ -997,9 +1059,120 @@ fn field<'a>(value: &'a Value, name: &str) -> Result<&'a str> {
             ))
         })
 }
+async fn request_http(
+    api: &Api,
+    mut form: http_client::Form,
+    body_file: Option<String>,
+) -> Result<Value> {
+    const PATH: &str = "/api/clients/http-client";
+    if let Some(path) = body_file {
+        let limit = http_client::MAX_BODY as u64 + 1;
+        let mut bytes = Vec::new();
+        if path == "-" {
+            tokio::io::stdin().take(limit).read_to_end(&mut bytes).await
+        } else {
+            tokio::fs::File::open(path)
+                .await
+                .map_err(|error| Failure::usage(error.to_string()))?
+                .take(limit)
+                .read_to_end(&mut bytes)
+                .await
+        }
+        .map_err(|error| Failure::usage(error.to_string()))?;
+        form.body =
+            String::from_utf8(bytes).map_err(|_| Failure::usage("request body must be UTF-8"))?;
+    }
+    form.validate()
+        .map_err(|error| Failure::usage(error.message))?;
+    let state = api.get(PATH).await?;
+    let session = field(&state, "session_id")?.to_owned();
+    let request_id = uuid::Uuid::new_v4().to_string();
+    api.context(json!({"protocol":"http-client","request_id":request_id,"session_id":session}));
+    let matches = |receipt: &Value| {
+        receipt["request_id"] == request_id
+            && receipt["session_id"] == session
+            && receipt["run_id"].as_str().is_some_and(valid_id)
+    };
+    let submitted = api
+        .request(
+            Method::POST,
+            &format!("{PATH}/runs"),
+            Some(json!({"request_id":request_id,"session_id":session,"form":form})),
+        )
+        .await;
+    let receipt = match submitted {
+        Ok(receipt) if matches(&receipt) => receipt,
+        Err(error)
+            if error.exit == 4
+                && (error.data["http_status"]
+                    .as_u64()
+                    .is_some_and(|status| status < 500)
+                    || matches!(
+                        error.data["response"]["error"]["code"].as_str(),
+                        Some("save_failed" | "transport_unavailable")
+                    )) =>
+        {
+            return Err(error);
+        }
+        _ => match api.get(&format!("{PATH}/submissions/{request_id}")).await {
+            Ok(receipt) if matches(&receipt) => receipt,
+            _ => {
+                return Err(Failure::new(
+                    6,
+                    "submission_unknown",
+                    "HTTP request admission is uncertain; original submission ID is in context",
+                ));
+            }
+        },
+    };
+    let run_id = field(&receipt, "run_id")?;
+    api.context(
+        json!({"protocol":"http-client","request_id":request_id,"session_id":session,
+        "run_id":run_id,"durability_unconfirmed":receipt["durability_unconfirmed"]}),
+    );
+    let unavailable = || {
+        Failure::new(
+            6,
+            "interrupted",
+            "HTTP request result was replaced or its manager session ended",
+        )
+    };
+    if receipt["run_available"] == false {
+        return Err(unavailable());
+    }
+    loop {
+        let run = match api.get(&format!("{PATH}/runs/{run_id}")).await {
+            Ok(run) if matches(&run) && run["run_id"] == run_id => run,
+            Ok(_) => return Err(unavailable()),
+            Err(error) if error.data["http_status"] == 404 => return Err(unavailable()),
+            Err(error) => return Err(error),
+        };
+        match run["status"].as_str() {
+            Some("running" | "stopping") => {}
+            Some("stopped") => {
+                return Err(Failure::new(6, "stopped", "HTTP request was stopped").with_data(run));
+            }
+            Some("completed") => {
+                if !run["last"]["error"].is_null() {
+                    return Err(Failure::new(
+                        1,
+                        "target_request_failed",
+                        "HTTP target request failed",
+                    )
+                    .with_data(run));
+                }
+                return Ok(run);
+            }
+            _ => return Err(Failure::reply("invalid HTTP request run status")),
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+}
+
 async fn execute(api: &Api, command: Command) -> Result<Value> {
     match command {
         Command::Get(path) => api.get(path).await,
+        Command::HttpRequest(form, file) => request_http(api, form, file).await,
         Command::Describe(p) => api.get(&format!("/api/protocols/{p}/description")).await,
         Command::Schema(p) => api.get(&format!("/api/protocols/{p}/schema")).await,
         Command::Show(p) => api.descriptor(&p).await,
@@ -1028,7 +1201,7 @@ async fn execute(api: &Api, command: Command) -> Result<Value> {
                     .await;
             }
             let c = configuration(input, d["workspace"]["config"].clone()).await?;
-            if c.protocol_id() != p {
+            if c.role_id() != p {
                 return Err(Failure::usage("configuration does not match protocol"));
             }
             api.request(
@@ -1197,16 +1370,32 @@ pub async fn dispatch(args: &[String]) -> Option<i32> {
 mod tests {
     use super::*;
     #[test]
+    fn http_request_uses_distinct_urls_and_reserves_time_to_read_the_receipt() {
+        let default = parse(&args(
+            "--url http://127.0.0.1:6800 request http-client --target-url https://localhost:8443/status --timeout-ms 120000",
+        )).unwrap();
+        assert_eq!(default.url.port(), Some(6800));
+        assert_eq!(default.timeout, 150);
+        assert!(matches!(default.command, Command::HttpRequest(form, None)
+            if form.url == "https://localhost:8443/status" && form.count == 1 && form.timeout_ms == 120000));
+        let limited = parse(&args(
+            "--timeout 1 request http-client --target-url http://127.0.0.1:8080 --timeout-ms 120000",
+        )).unwrap();
+        assert_eq!(limited.timeout, 1);
+    }
+
+    #[test]
     fn describe_accepts_protocol_ids_and_no_mutation_options() {
-        for protocol in crate::model::PROTOCOLS {
+        for protocol in crate::roles::WORKERS.map(|entry| entry.id) {
             let options = parse(&args(&format!("describe {protocol}"))).unwrap();
             assert!(matches!(options.command, Command::Describe(ref p) if p == protocol));
         }
         for command in [
             "describe",
             "describe ../http",
-            "describe http --wait",
-            "describe http extra",
+            "describe http",
+            "describe http-server --wait",
+            "describe http-server extra",
         ] {
             assert!(parse(&args(command)).is_err(), "{command}");
         }
@@ -1232,7 +1421,7 @@ mod tests {
         );
         assert_eq!(n.response.payload.vlan.vid, 0);
         assert_ne!(n.observer_hash(), c.observer_hash());
-        let o = parse(&args("tests run custom-ethernet")).unwrap();
+        let o = parse(&args("tests run custom-ethernet-responder")).unwrap();
         assert!(matches!(o.command,Command::TestRun(_,_,ref path,_) if path=="frame"));
     }
 
@@ -1282,10 +1471,10 @@ mod tests {
     }
     #[test]
     fn vxlan_cli_types_ports_modes_and_uses_arp_path() {
-        let opts = parse(&args("tests run vxlan")).unwrap();
+        let opts = parse(&args("tests run vxlan-arp-responder")).unwrap();
         assert_eq!(opts.timeout, 120);
         assert!(
-            matches!(opts.command,Command::TestRun(p,m,path,true) if p=="vxlan"&&m=="ALL"&&path=="arp")
+            matches!(opts.command,Command::TestRun(p,m,path,true) if p=="vxlan-arp-responder"&&m=="ALL"&&path=="arp")
         );
         let p = config_patch(BTreeMap::from([
             ("--peer-port".into(), "4790".into()),
@@ -1306,9 +1495,14 @@ mod tests {
             panic!("VXLAN shape lost");
         }
         assert!(
-            matches!(parse(&args("runtime vxlan")).unwrap().command,Command::Runtime(p) if p=="vxlan")
+            matches!(parse(&args("runtime vxlan-arp-responder")).unwrap().command,Command::Runtime(p) if p=="vxlan-arp-responder")
         );
-        assert!(parse(&args("config set vxlan --vni 0 --peer-port 4789")).is_ok());
+        assert!(
+            parse(&args(
+                "config set vxlan-arp-responder --vni 0 --peer-port 4789"
+            ))
+            .is_ok()
+        );
     }
     #[test]
     fn bfd_cli_uses_complete_scenarios_and_a_bounded_longer_wait() {
@@ -1328,12 +1522,12 @@ mod tests {
         } else {
             panic!("BFD shape lost");
         }
-        let opts = parse(&args("tests run bfd")).unwrap();
+        let opts = parse(&args("tests run bfd-peer")).unwrap();
         assert_eq!(opts.timeout, 150);
         assert!(matches!(opts.command,Command::TestRun(_,_,p,true) if p=="session"));
-        assert_eq!(parse(&args("tests run http")).unwrap().timeout, 120);
+        assert_eq!(parse(&args("tests run http-server")).unwrap().timeout, 120);
         assert!(
-            matches!(parse(&args("runtime bfd")).unwrap().command,Command::Runtime(p) if p=="bfd")
+            matches!(parse(&args("runtime bfd-peer")).unwrap().command,Command::Runtime(p) if p=="bfd-peer")
         );
     }
     #[test]
@@ -1370,28 +1564,30 @@ mod tests {
     #[test]
     fn parser_rejects_conflicts_unknown_or_irrelevant_options() {
         for input in [
-            "start http --wait --no-wait",
-            "config set http --file x --port 12",
-            "config set http",
-            "show http --method GET",
-            "show http --timeout 0",
-            "show http --url https://host",
-            "show http --url http://host/path",
-            "show http --url http://user:pass@host",
-            "show http --url http://host?q=1",
-            "show http --port 1 --port 2",
+            "start http-server --wait --no-wait",
+            "config set http-server --file x --port 12",
+            "config set http-server",
+            "show http-server --method GET",
+            "show http-server --timeout 0",
+            "show http-server --url https://host",
+            "show http-server --url http://host/path",
+            "show http-server --url http://user:pass@host",
+            "show http-server --url http://host?q=1",
+            "show http-server --port 1 --port 2",
             "show ../bad",
         ] {
             assert!(parse(&args(input)).is_err(), "{input}");
         }
         assert!(matches!(
-            parse(&args("--json --timeout 5 start http"))
+            parse(&args("--json --timeout 5 start http-server"))
                 .unwrap()
                 .command,
             Command::Action(_, "start", true)
         ));
         assert!(matches!(
-            parse(&args("tests run http --no-wait")).unwrap().command,
+            parse(&args("tests run http-server --no-wait"))
+                .unwrap()
+                .command,
             Command::TestRun(_, _, _, false)
         ));
         assert!(!is_api_command(&args("start")));
@@ -1423,12 +1619,15 @@ mod tests {
     }
     #[tokio::test]
     async fn dns_parser_and_config_follow_protocol_contract() {
-        let options = parse(&args("tests run dns --method tcp --name device.test")).unwrap();
+        let options = parse(&args(
+            "tests run dns-server --method tcp --name device.test",
+        ))
+        .unwrap();
         assert!(
-            matches!(options.command,Command::TestRun(ref p,ref method,ref name,true) if p=="dns" && method=="TCP" && name=="device.test")
+            matches!(options.command,Command::TestRun(ref p,ref method,ref name,true) if p=="dns-server" && method=="TCP" && name=="device.test")
         );
-        assert!(parse(&args("tests run dns --name device.test --path ALL")).is_err());
-        assert!(parse(&args("tests run http --name device.test")).is_err());
+        assert!(parse(&args("tests run dns-server --name device.test --path ALL")).is_err());
+        assert!(parse(&args("tests run http-server --name device.test")).is_err());
         let c = configuration(
             ConfigInput::Fields(BTreeMap::from([
                 ("--udp-enabled".into(), "false".into()),
@@ -1448,9 +1647,9 @@ mod tests {
     }
     #[tokio::test]
     async fn mqtt_defaults_and_limit_patches_match_the_api() {
-        let options = parse(&args("tests run mqtt")).unwrap();
+        let options = parse(&args("tests run mqtt-broker")).unwrap();
         assert!(
-            matches!(options.command,Command::TestRun(ref p,ref method,ref path,true) if p=="mqtt" && method=="ALL" && path==crate::mqtt::TEST_TOPIC)
+            matches!(options.command,Command::TestRun(ref p,ref method,ref path,true) if p=="mqtt-broker" && method=="ALL" && path==crate::mqtt::TEST_TOPIC)
         );
         let config = configuration(
             ConfigInput::Fields(BTreeMap::from([
@@ -1479,9 +1678,9 @@ mod tests {
     }
     #[test]
     fn dlt645_cli_partial_flags_are_typed_and_core_defaults_use_meter_path() {
-        let o = parse(&args("tests run dlt645")).unwrap();
+        let o = parse(&args("tests run dlt645-meter")).unwrap();
         assert!(
-            matches!(o.command,Command::TestRun(ref p,ref m,ref path,true) if p=="dlt645" && m=="ALL" && path==crate::dlt645::PATH)
+            matches!(o.command,Command::TestRun(ref p,ref m,ref path,true) if p=="dlt645-meter" && m=="ALL" && path==crate::dlt645::PATH)
         );
         let p = config_patch(BTreeMap::from([
             ("--period-minutes".into(), "31".into()),
@@ -1499,9 +1698,9 @@ mod tests {
     }
     #[test]
     fn rtcp_cli_preserves_profile_and_uses_session_path() {
-        let o = parse(&args("tests run rtcp")).unwrap();
+        let o = parse(&args("tests run rtcp-receiver")).unwrap();
         assert!(
-            matches!(o.command,Command::TestRun(ref p,ref m,ref path,true) if p=="rtcp" && m=="ALL" && path==crate::rtcp::PATH)
+            matches!(o.command,Command::TestRun(ref p,ref m,ref path,true) if p=="rtcp-receiver" && m=="ALL" && path==crate::rtcp::PATH)
         );
         let patch = config_patch(BTreeMap::from([
             ("--packet-profile".into(), "sr-sdes".into()),
@@ -1518,9 +1717,9 @@ mod tests {
     }
     #[test]
     fn rtp_cli_defaults_and_partial_capacity_are_protocol_specific() {
-        let o = parse(&args("tests run rtp")).unwrap();
+        let o = parse(&args("tests run rtp-receiver")).unwrap();
         assert!(
-            matches!(o.command,Command::TestRun(ref p,ref m,ref path,true) if p=="rtp" && m=="ALL" && path==crate::rtp::PATH)
+            matches!(o.command,Command::TestRun(ref p,ref m,ref path,true) if p=="rtp-receiver" && m=="ALL" && path==crate::rtp::PATH)
         );
         let p = config_patch(BTreeMap::from([("--max-packet-size".into(), "64".into())])).unwrap();
         let c: ProtocolConfig = crate::rtp::RtpConfig::default().into();
@@ -1531,9 +1730,9 @@ mod tests {
     }
     #[tokio::test]
     async fn mqtt_sn_defaults_and_partial_topic_updates_preserve_other_endpoints() {
-        let options = parse(&args("tests run mqtt-sn")).unwrap();
+        let options = parse(&args("tests run mqtt-sn-gateway")).unwrap();
         assert!(
-            matches!(options.command,Command::TestRun(ref p,ref method,ref path,true) if p=="mqtt-sn" && method=="ALL" && path==crate::mqtt_sn::PATH)
+            matches!(options.command,Command::TestRun(ref p,ref method,ref path,true) if p=="mqtt-sn-gateway" && method=="ALL" && path==crate::mqtt_sn::PATH)
         );
         let patch = config_patch(BTreeMap::from([
             (
@@ -1567,9 +1766,9 @@ mod tests {
     }
     #[tokio::test]
     async fn iec104_case_defaults_and_point_table_patch_are_typed() {
-        let options = parse(&args("tests run iec104")).unwrap();
+        let options = parse(&args("tests run iec104-server")).unwrap();
         assert!(
-            matches!(options.command,Command::TestRun(ref p,ref method,ref path,true) if p=="iec104" && method=="ALL" && path==crate::iec104::PATH)
+            matches!(options.command,Command::TestRun(ref p,ref method,ref path,true) if p=="iec104-server" && method=="ALL" && path==crate::iec104::PATH)
         );
         let mut points = crate::iec104::Iec104Config::default().points;
         points.single.ioa = 16777215;
@@ -1602,11 +1801,13 @@ mod tests {
     }
     #[tokio::test]
     async fn telnet_defaults_banner_values_and_atomic_line_patch_are_strict() {
-        let options = parse(&args("tests run telnet")).unwrap();
+        let options = parse(&args("tests run telnet-server")).unwrap();
         assert!(
-            matches!(options.command,Command::TestRun(ref p,ref method,ref path,true) if p=="telnet" && method=="ALL" && path==crate::telnet::PATH)
+            matches!(options.command,Command::TestRun(ref p,ref method,ref path,true) if p=="telnet-server" && method=="ALL" && path==crate::telnet::PATH)
         );
-        assert!(!wants_help(&args("config set telnet --banner --help")));
+        assert!(!wants_help(&args(
+            "config set telnet-server --banner --help"
+        )));
         let config = configuration(
             ConfigInput::Fields(BTreeMap::from([
                 ("--banner".into(), "--help".into()),
@@ -1636,13 +1837,13 @@ mod tests {
     #[test]
     fn help_flags_are_not_taken_from_values_and_local_commands_are_exact() {
         for input in [
-            "config set http --data --help",
-            "tests run http --method --help",
-            "show http --url --help",
+            "config set http-server --data --help",
+            "tests run http-server --method --help",
+            "show http-server --url --help",
         ] {
             assert!(!wants_help(&args(input)), "{input}");
         }
-        assert!(wants_help(&args("tests run http --help")));
+        assert!(wants_help(&args("tests run http-server --help")));
         assert!(wants_help(&args("help")));
         for input in [
             "stop-all --typo",
@@ -1716,10 +1917,11 @@ mod tests {
             ("wanted", "new", true, 6),
             ("wanted", "old", false, 1),
         ] {
-            let f = fixture(vec![json!([{"id":"http","session_id":session,"status":"running","workspace":{"id":"retained","current_operation":null,"last_result":{"operation_id":operation,"success":success,"error":"failed restart"}}}])]).await;
+            let f = fixture(vec![json!([{"id":"http-server","session_id":session,"status":"running","workspace":{"id":"retained","current_operation":null,"last_result":{"operation_id":operation,"success":success,"error":"failed restart"}}}])]).await;
             let error = tokio::time::timeout(
                 Duration::from_secs(1),
-                f.api.wait_action("http", "retained", "wanted", "old"),
+                f.api
+                    .wait_action("http-server", "retained", "wanted", "old"),
             )
             .await
             .unwrap()
@@ -1767,12 +1969,12 @@ mod tests {
     }
     #[test]
     fn igmp_cli_uses_membership_path_and_atomic_json_fields() {
-        let opts = parse(&args("tests run igmp")).unwrap();
+        let opts = parse(&args("tests run igmp-member")).unwrap();
         assert!(
-            matches!(opts.command,Command::TestRun(p,m,path,true) if p=="igmp" && m=="ALL" && path==crate::igmp::PATH)
+            matches!(opts.command,Command::TestRun(p,m,path,true) if p=="igmp-member" && m=="ALL" && path==crate::igmp::PATH)
         );
         assert!(
-            matches!(parse(&args("runtime igmp")).unwrap().command,Command::Runtime(p) if p=="igmp")
+            matches!(parse(&args("runtime igmp-member")).unwrap().command,Command::Runtime(p) if p=="igmp-member")
         );
         let fields = BTreeMap::from([
             (
@@ -1790,16 +1992,16 @@ mod tests {
     }
     #[test]
     fn mpls_cli_preserves_packet_roles_and_uses_numeric_label_fields() {
-        let o = parse(&args("tests run mpls")).unwrap();
+        let o = parse(&args("tests run mpls-icmp-echo-responder")).unwrap();
         assert!(
-            matches!(o.command,Command::TestRun(p,m,path,true) if p=="mpls"&&m=="ALL"&&path==crate::mpls::PATH)
+            matches!(o.command,Command::TestRun(p,m,path,true) if p=="mpls-icmp-echo-responder"&&m=="ALL"&&path==crate::mpls::PATH)
         );
         assert!(
-            matches!(parse(&args("runtime mpls")).unwrap().command,Command::Runtime(p) if p=="mpls")
+            matches!(parse(&args("runtime mpls-icmp-echo-responder")).unwrap().command,Command::Runtime(p) if p=="mpls-icmp-echo-responder")
         );
         assert!(
             parse(&args(
-                "config set mpls --label 58 --reply-ttl 32 --client-ip 198.18.58.11"
+                "config set mpls-icmp-echo-responder --label 58 --reply-ttl 32 --client-ip 198.18.58.11"
             ))
             .is_ok()
         );
@@ -1821,12 +2023,12 @@ mod tests {
     }
     #[test]
     fn profinet_cli_preserves_atomic_nodes_and_readonly_suite_default() {
-        let opts = parse(&args("tests run profinet")).unwrap();
+        let opts = parse(&args("tests run profinet-target")).unwrap();
         assert!(
-            matches!(opts.command,Command::TestRun(p,m,path,true) if p=="profinet"&&m=="ALL"&&path==crate::profinet::PATH)
+            matches!(opts.command,Command::TestRun(p,m,path,true) if p=="profinet-target"&&m=="ALL"&&path==crate::profinet::PATH)
         );
         assert!(
-            matches!(parse(&args("runtime profinet")).unwrap().command,Command::Runtime(p) if p=="profinet")
+            matches!(parse(&args("runtime profinet-target")).unwrap().command,Command::Runtime(p) if p=="profinet-target")
         );
         let c = crate::profinet::ProfinetConfig::default();
         let patch = config_patch(BTreeMap::from([
@@ -1845,6 +2047,11 @@ mod tests {
         let changed = c.patch(patch).unwrap();
         assert_eq!(changed.test_peer_mac, "02:00:00:00:86:11");
         assert_eq!(changed.dcp, c.dcp);
-        assert!(parse(&args("config set profinet --dcp-json {} --file a.json")).is_err());
+        assert!(
+            parse(&args(
+                "config set profinet-target --dcp-json {} --file a.json"
+            ))
+            .is_err()
+        );
     }
 }

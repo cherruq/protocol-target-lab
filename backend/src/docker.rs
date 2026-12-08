@@ -59,7 +59,7 @@ pub async fn prepare_image(image: &str, config: &ProtocolConfig) -> Result<Strin
         let metadata: Vec<Value> = serde_json::from_str(&cmd(&["image", "inspect", &id]).await?)?;
         if metadata[0]["Config"]["Labels"][format!(
             "io.protocol-target-lab.{}-response-schema",
-            config.protocol_id()
+            config.asset_id()
         )]
         .as_str()
             != Some("1")
@@ -129,7 +129,7 @@ pub async fn prepare_image(image: &str, config: &ProtocolConfig) -> Result<Strin
         if matches!(config, ProtocolConfig::Rtp(_) | ProtocolConfig::Rtcp(_))
             && metadata[0]["Config"]["Labels"][format!(
                 "io.protocol-target-lab.{}-observer-schema",
-                config.protocol_id()
+                config.asset_id()
             )] != "1"
         {
             bail!(
@@ -284,11 +284,11 @@ pub fn matches(v: &Value, config: &ProtocolConfig) -> bool {
         if v["HostConfig"]["NetworkMode"] != "bridge"
             || v["Config"]["Labels"][format!(
                 "io.protocol-target-lab.{}-response-schema",
-                config.protocol_id()
+                config.asset_id()
             )] != "1"
             || v["Config"]["Labels"][format!(
                 "io.protocol-target-lab.{}-observer-schema",
-                config.protocol_id()
+                config.asset_id()
             )] != "1"
             || p.as_object().is_none_or(|p| p.len() != 1)
             || p[format!("{}/udp", endpoint.internal_port)]
@@ -1019,7 +1019,7 @@ pub async fn preflight_port(
     drop(address_check);
     for (port, _, transport) in c.publications() {
         let own_endpoint = own.filter(|old| {
-            old.protocol_id() == c.protocol_id()
+            old.asset_id() == c.asset_id()
                 && old
                     .publications()
                     .iter()

@@ -245,7 +245,7 @@ mod tests {
         assert_eq!(
             serde_json::from_str::<crate::model::ProtocolConfig>(&encoded)
                 .unwrap()
-                .protocol_id(),
+                .asset_id(),
             "dlt645"
         );
         for patch in [

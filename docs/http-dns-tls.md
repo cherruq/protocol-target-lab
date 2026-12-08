@@ -18,9 +18,9 @@ HTTP `tls_enabled: true` switches its configured TCP port to HTTPS. It does not
 add a second HTTP workspace or configure TLS for the manager Web page. Example:
 
 ```sh
-plabctl --url http://192.168.10.102:18000 config set http --tls-enabled true
-plabctl --url http://192.168.10.102:18000 restart http
-plabctl --url http://192.168.10.102:18000 tests run http --method ALL --path /ok
+plabctl --url http://192.168.10.102:18000 config set http-server --tls-enabled true
+plabctl --url http://192.168.10.102:18000 restart http-server
+plabctl --url http://192.168.10.102:18000 tests run http-server --method ALL --path /ok
 curl --noproxy '*' --cacert lab.crt --resolve protocol-target-lab.test:18091:192.168.10.102 https://protocol-target-lab.test:18091/ok
 ```
 
@@ -32,9 +32,9 @@ The real dnsmasq 2.90 remains the standard DNS implementation; TLS forwards
 length-prefixed DNS messages to that real process in the same container.
 
 ```sh
-plabctl --url http://192.168.10.102:18000 config set dns --tls-enabled true --tls-port 1853
-plabctl --url http://192.168.10.102:18000 restart dns
-plabctl --url http://192.168.10.102:18000 tests run dns --method TLS --name ALL
+plabctl --url http://192.168.10.102:18000 config set dns-server --tls-enabled true --tls-port 1853
+plabctl --url http://192.168.10.102:18000 restart dns-server
+plabctl --url http://192.168.10.102:18000 tests run dns-server --method TLS --name ALL
 ```
 
 ## HTTP response paths
@@ -98,10 +98,10 @@ Only a complete matching request selects a fixture; unknown requests do not
 receive a default success. Transaction IDs in fixture requests are fixed.
 
 ```sh
-plabctl --url http://192.168.10.102:18000 config set dns --response-profile legacy-fixtures --fixture-set final
-plabctl --url http://192.168.10.102:18000 restart dns
-plabctl --url http://192.168.10.102:18000 tests run dns --method ALL --path ALL
-plabctl --url http://192.168.10.102:18000 tests run dns --method TLS --path stream/template-dso
+plabctl --url http://192.168.10.102:18000 config set dns-server --response-profile legacy-fixtures --fixture-set final
+plabctl --url http://192.168.10.102:18000 restart dns-server
+plabctl --url http://192.168.10.102:18000 tests run dns-server --method ALL --path ALL
+plabctl --url http://192.168.10.102:18000 tests run dns-server --method TLS --path stream/template-dso
 ```
 
 ALL covers enabled transports only; with UDP, TCP and TLS enabled the final set

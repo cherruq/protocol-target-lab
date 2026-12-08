@@ -147,11 +147,11 @@ export function sameDnsConfig(a: DnsConfig, b: DnsConfig): boolean {
 /** Fallback examples reflect the selected applied profile, never disabled transports. */
 export function dnsConnectionCommands(config: DnsConfig): string[] {
   if (config.response_profile === "legacy-fixtures")
-    return ["plabctl tests run dns --method ALL --path ALL"];
+    return ["plabctl tests run dns-server --method ALL --path ALL"];
   const name = config.records[0]?.name || "device.test";
   return [
     ...(config.udp_enabled ? [`${guideText("dns.configuration.dns-config.022")}${config.port} ${name} A`] : []),
     ...(config.tcp_enabled ? [`${guideText("dns.configuration.dns-config.023")}${config.port} ${name} A`] : []),
-    ...(config.tls_enabled ? ["plabctl tests run dns --method TLS --path ALL"] : []),
+    ...(config.tls_enabled ? ["plabctl tests run dns-server --method TLS --path ALL"] : []),
   ];
 }

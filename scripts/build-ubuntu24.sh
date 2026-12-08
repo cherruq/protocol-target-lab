@@ -2,7 +2,7 @@
 set -euo pipefail
 project_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$project_root"
-builder_image=${PLAB_BUILD_IMAGE:-protocol-target-lab/build-ubuntu24:phase1}
+builder_image=${PLAB_BUILD_IMAGE:-protocol-target-lab/build-ubuntu24:openssl}
 for tool in npm rustup docker; do command -v "$tool" > /dev/null; done
 npm_flags=(--cache "$project_root/.local/cache/npm" --no-audit --no-fund)
 if [[ ${OFFLINE:-0} == 1 ]]; then

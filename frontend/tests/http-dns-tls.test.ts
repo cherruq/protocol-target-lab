@@ -82,8 +82,8 @@ test("raw malformed responses remain distinguishable from no response", () => {
 
 test("DNS fallback commands follow enabled transports and fixed profile instead of inventing dig over TLS", () => {
   const tlsOnly = { ...dnsDefaults, udp_enabled: false, tcp_enabled: false, tls_enabled: true };
-  assert.deepEqual(dnsConnectionCommands(tlsOnly), ["plabctl tests run dns --method TLS --path ALL"]);
+  assert.deepEqual(dnsConnectionCommands(tlsOnly), ["plabctl tests run dns-server --method TLS --path ALL"]);
   assert.deepEqual(dnsConnectionCommands({ ...dnsDefaults, tcp_enabled: false }), ["dig @<目标IP> -p 15353 device.test A"]);
   assert.deepEqual(dnsConnectionCommands({ ...dnsDefaults, udp_enabled: false }), ["dig +tcp @<目标IP> -p 15353 device.test A"]);
-  assert.deepEqual(dnsConnectionCommands({ ...dnsDefaults, response_profile: "legacy-fixtures" }), ["plabctl tests run dns --method ALL --path ALL"]);
+  assert.deepEqual(dnsConnectionCommands({ ...dnsDefaults, response_profile: "legacy-fixtures" }), ["plabctl tests run dns-server --method ALL --path ALL"]);
 });
