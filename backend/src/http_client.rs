@@ -103,23 +103,29 @@ impl Form {
             .ok()
             .filter(|method| crate::model::HTTP_METHODS.contains(&method.as_str()))
             .ok_or_else(|| invalid("method", "请选择支持的 HTTP 方法。"))?;
+        let invalid_url = || {
+            invalid(
+                "url",
+                "请输入完整的 HTTP/HTTPS URL，最多 8 KiB。凭据请使用请求头。",
+            )
+        };
+        let (scheme, address) = self.url.split_once("://").ok_or_else(invalid_url)?;
+        let authority = address.split(['/', '?']).next().unwrap_or_default();
+        // The URL parser can infer a missing authority and strip raw whitespace.
+        if !(scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https"))
+            || self.url.len() > MAX_URL
+            || self.url != self.url.trim()
+            || self.url.bytes().any(|byte| byte <= b' ' || byte == 0x7f)
+            || self.url.contains(['\\', '#'])
+            || authority.is_empty()
+            || authority.contains('@')
+        {
+            return Err(invalid_url());
+        }
         let url = Url::parse(&self.url)
             .ok()
-            .filter(|url| {
-                matches!(url.scheme(), "http" | "https")
-                    && url.host_str().is_some()
-                    && url.username().is_empty()
-                    && url.password().is_none()
-                    && url.fragment().is_none()
-                    && self.url.len() <= MAX_URL
-                    && self.url == self.url.trim()
-            })
-            .ok_or_else(|| {
-                invalid(
-                    "url",
-                    "请输入有效的 HTTP/HTTPS URL，最多 8 KiB。凭据请使用请求头。",
-                )
-            })?;
+            .filter(|url| url.host_str().is_some())
+            .ok_or_else(invalid_url)?;
         if self.body.len() > MAX_BODY {
             return Err(invalid("body", "请求正文不能超过 256 KiB。"));
         }
@@ -420,6 +426,30 @@ mod tests {
             timeout_ms: 1000,
             count: 1,
             interval_ms: 0,
+        }
+    }
+
+    #[test]
+    fn requires_an_explicit_http_authority() {
+        for invalid in [
+            "http:localhost/path",
+            "http:/localhost/path",
+            "http:/localhost/path://name",
+            "http:///localhost/path",
+            "http://local\thost/path",
+            "http://localhost/a b",
+            "http://localhost\\path",
+            "http://@localhost/path",
+            "http://localhost/path#",
+        ] {
+            assert_eq!(
+                form(invalid.into()).validate().err().unwrap().field,
+                "url",
+                "{invalid}"
+            );
+        }
+        for valid in ["HTTP://localhost", "https://[::1]:8443/a%20b?user=a@b"] {
+            assert!(form(valid.into()).validate().is_ok(), "{valid}");
         }
     }
 

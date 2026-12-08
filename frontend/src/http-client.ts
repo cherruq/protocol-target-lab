@@ -142,11 +142,13 @@ export function clearCredentials(form: RequestForm): RequestForm {
 export function validateForm(form: RequestForm, limits: Limits, session_id: string, request_id: string) {
   const length = (text: string) => new TextEncoder().encode(text).length;
   if (!limits.methods.includes(form.method)) return "请选择支持的 HTTP 方法。";
+  const authority = /^https?:\/\/([^/?#]+)/i.exec(form.url)?.[1];
+  if (!authority || authority.includes("@") || /[\x00-\x20\x7f\\#]/.test(form.url) ||
+      form.url !== form.url.trim() || length(form.url) > limits.url_bytes)
+    return "请输入完整的 HTTP/HTTPS URL。凭据请填写在请求头。";
   try {
     const url = new URL(form.url);
-    if (!["http:", "https:"].includes(url.protocol) || !url.hostname || url.username ||
-        url.password || url.hash || form.url !== form.url.trim() || length(form.url) > limits.url_bytes)
-      return "请输入有效的 HTTP/HTTPS URL。凭据请填写在请求头。";
+    if (!url.hostname) return "请输入有效的 HTTP/HTTPS URL。";
   } catch {
     return "请输入有效的 HTTP/HTTPS URL。";
   }

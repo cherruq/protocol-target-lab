@@ -5,6 +5,9 @@ import { clearCredentials, initialForm, isRetainedRun, submitOrRecover, validate
 const form = { ...initialForm, url: "http://127.0.0.1:8080/test" };
 const receipt = { request_id: "request", session_id: "session", run_id: "run",
   durability_unconfirmed: true, run_available: false };
+const limits = { methods: ["GET"], url_bytes: 8192, body_bytes: 262144, header_count: 64,
+  header_bytes: 16384, max_count: 100, max_interval_ms: 60000,
+  max_timeout_ms: 120000, submission_bytes: 2097152 };
 
 test("lost submission reply recovers only the original receipt", async () => {
   const calls: [string, string | undefined][] = [];
@@ -39,10 +42,18 @@ test("a different run or management session cannot stand in for an accepted resu
   assert.equal(isRetainedRun(receipt, { session_id: "restart", current: run }), false);
 });
 
+test("target URL needs an explicit HTTP authority and unambiguous syntax", () => {
+  for (const url of ["http:localhost/path", "http:/localhost/path", "http:/localhost/path://name", "http:///localhost/path",
+    "http://local\thost/path", "http://localhost/a b", "http://localhost\\path",
+    "http://@localhost/path", "http://localhost/path#"]) {
+    assert.match(validateForm({ ...form, url }, limits, "session", "request"), /URL/, url);
+  }
+  for (const url of ["HTTP://localhost", "https://[::1]:8443/a%20b?user=a@b"]) {
+    assert.equal(validateForm({ ...form, url }, limits, "session", "request"), "", url);
+  }
+});
+
 test("body limit uses decoded UTF-8 bytes and allows JSON escaping within the API limit", () => {
-  const limits = { methods: ["GET"], url_bytes: 8192, body_bytes: 262144, header_count: 64,
-    header_bytes: 16384, max_count: 100, max_interval_ms: 60000,
-    max_timeout_ms: 120000, submission_bytes: 2097152 };
   assert.equal(validateForm({ ...form, body: "\u0001".repeat(262144) }, limits, "session", "request"), "");
   assert.match(validateForm({ ...form, body: "汉".repeat(100000) }, limits, "session", "request"), /正文/);
   assert.match(validateForm({ ...form, timeout_ms: 120001 }, limits, "session", "request"), /超时/);

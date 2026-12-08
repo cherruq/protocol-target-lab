@@ -15,9 +15,11 @@ session's tasks. The last accepted request form is persisted with credential
 header values removed. Standard package removal retains the form, and purge
 removes it from the default data directory.
 
-HTTPS validates the server name and certificate against system trust and the
-bundled laboratory certificate. The target URL is reached from the manager.
-Redirect responses are displayed directly.
+Use a complete `http://` or `https://` URL with a host. Encode spaces as `%20`
+and supply credentials in request headers. HTTPS validates the server name and
+certificate against system trust and the bundled laboratory certificate. The
+target URL is reached from the manager. Redirect responses are displayed
+directly.
 
 ## Management API
 

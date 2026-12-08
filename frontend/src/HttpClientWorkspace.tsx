@@ -44,7 +44,7 @@ export default function HttpClientWorkspace() {
           ["completed", "stopped"].includes(next.current.status)) accepted.current = null;
       lastSession.current = next.session_id;
       seenRun.current = next.current;
-      if (!edited.current && next.last_form) setForm(next.last_form);
+      if (!edited.current) setForm(next.last_form ?? initialForm);
       setState(next);
       setSyncError("");
     } catch (cause) {
@@ -190,7 +190,7 @@ export default function HttpClientWorkspace() {
         </ol>}
         {run.last && <div className="http-response-preview">
           <h3>最近一次响应</h3>
-          {run.last.headers.length > 0 && <details><summary>响应头{run.last.headers_truncated && "（已截断）"}</summary>
+          {(run.last.headers.length > 0 || run.last.headers_truncated) && <details><summary>响应头{run.last.headers_truncated && "（已截断）"}</summary>
             <pre>{run.last.headers.map(header => `${header.name}: ${header.value}`).join("\n")}</pre></details>}
           {run.last.body_truncated && <p className="muted">正文预览已截断。</p>}
           {run.last.body_encoding === "hex" && <p className="muted">十六进制预览</p>}
