@@ -152,6 +152,20 @@ systemctl status protocol-target-lab.service
 plabctl status
 ```
 
+To install or upgrade a built manager package over SSH, save one `user@host`
+line in `.local/deploy-target` at the repository root. Git ignores this file.
+Run the deployment script.
+
+```sh
+./scripts/deploy.sh
+```
+
+The script selects the highest Debian package version in `dist/`. Use
+`--deb /path/to/package.deb` to select a specific build. If the target file is
+missing or empty, the script prompts for the destination in a terminal. Pass
+`--target user@host` to supply or override it for one run. The SSH account needs
+sudo access to APT. Run from a terminal if sudo requires a password.
+
 The package starts the management service. Open `http://<target-address>:18000`.
 The Web application has no login. Its sidebar lists the implemented protocols
 and shows each backend-reconciled state or diagnostic error. The fixed HTTP workspace starts with a disabled `http-demo` main
