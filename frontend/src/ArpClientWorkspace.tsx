@@ -20,6 +20,7 @@ export default function ArpClientWorkspace({ visible }: { visible: boolean }) {
   const [state, setState] = useState<ArpWorkspace | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [problem, setProblem] = useState<ReturnType<typeof validateArpRequest>>(null);
   const [notice, setNotice] = useState("");
   const [syncError, setSyncError] = useState("");
   const [interfaces, setInterfaces] = useState<ArpInterface[] | null>(null);
@@ -91,8 +92,16 @@ export default function ArpClientWorkspace({ visible }: { visible: boolean }) {
     return () => { current = false; };
   }, [visible, host, interfaceRevision, state?.session_id]);
 
+  useEffect(() => {
+    if (!problem) return;
+    const target = fields.current?.querySelector<HTMLElement>(`#arp-request-${problem.field}`);
+    target?.focus({ preventScroll: true });
+    target?.closest(".arp-field, .arp-interface-picker")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [problem]);
+
   function edit(patch: Partial<ArpRequestForm>) {
     edited.current = true;
+    setProblem(null);
     setForm(value => ({ ...value, ...patch }));
   }
 
@@ -128,11 +137,9 @@ export default function ArpClientWorkspace({ visible }: { visible: boolean }) {
       : validateArpRequest(outgoing, state.limits)
         ?? (selectedInterface && outgoing.source_mac.toLowerCase() !== selectedInterface.mac
           ? { field: "source_mac", message: "源 MAC 须与所选接口的实际 MAC 一致。" } : null);
+    setProblem(problem);
     if (problem) {
-      setError(problem.message);
-      const target = fields.current?.querySelector<HTMLElement>(`#arp-request-${problem.field}`);
-      target?.focus({ preventScroll: true });
-      target?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      setError("");
       return;
     }
     void act(async () => {
@@ -144,31 +151,59 @@ export default function ArpClientWorkspace({ visible }: { visible: boolean }) {
     });
   }
 
+  function validationProps(field: string) {
+    return problem?.field === field
+      ? { "aria-invalid": true, "aria-describedby": `arp-request-${field}-error` }
+      : {};
+  }
+
+  function validationMessage(field: string) {
+    return problem?.field === field &&
+      <span id={`arp-request-${field}-error`} className="arp-field-error" role="alert">{problem.message}</span>;
+  }
+
   function address(field: "source_mac" | "source_ip" | "server_mac" | "server_ip" | "assigned_ip", label: string, list?: string) {
-    return <label>{label}<input id={`arp-request-${field}`} spellCheck={false} autoComplete="off" list={list}
-      value={form[field] ?? ""} onChange={event => edit({ [field]: event.target.value })} /></label>;
+    return <div className="arp-field">
+      <label>{label}<input id={`arp-request-${field}`} spellCheck={false} autoComplete="off" list={list}
+        {...validationProps(field)} value={form[field] ?? ""} onChange={event => edit({ [field]: event.target.value })} /></label>
+      {validationMessage(field)}
+    </div>;
   }
 
   function numeric(field: "timeout_ms" | "count" | "interval_ms", label: string, min: number, max: number) {
-    return <label>{label}<input id={`arp-request-${field}`} type="number" min={min} max={max}
-      value={Number.isNaN(form[field]) ? "" : form[field]} onChange={event => edit({ [field]: event.target.valueAsNumber })} /></label>;
+    return <div className="arp-field">
+      <label>{label}<input id={`arp-request-${field}`} type="number" min={min} max={max}
+        {...validationProps(field)} value={Number.isNaN(form[field]) ? "" : form[field]}
+        onChange={event => edit({ [field]: event.target.valueAsNumber })} /></label>
+      {validationMessage(field)}
+    </div>;
   }
 
   return <div className="arp-client-workspace" ref={fields}>
     <section className="panel arp-request-panel" aria-labelledby="arp-client-request">
-      <div className="arp-operation">
-        <h2 id="arp-client-request" tabIndex={-1}>请求</h2>
-        <label>选择操作<select value={form.mode} onChange={event => {
-          edited.current = true;
-          const next = switchArpMode(form, event.target.value as ArpClientMode, drafts.current);
-          setForm(host && form.mode === "rarp" && next.source_ip === null
-            ? { ...next, source_ip: arpInterfaceSource(selectedInterface).source_ip } : next);
-          setError("");
-        }}>
-          {arpClientModes.map(mode => <option key={mode} value={mode}>{arpClientModeLabels[mode]}</option>)}
-        </select></label>
-      </div>
-      <div className="arp-request-fields" role="region" aria-label="请求参数" tabIndex={0}>
+      <div className="arp-request-fields">
+        <h2 id="arp-client-request">请求参数</h2>
+        <fieldset className="arp-form-group">
+          <legend>请求选项</legend>
+          <div className="arp-form-grid arp-request-options">
+            <label>选择操作<select value={form.mode} onChange={event => {
+              const next = switchArpMode(form, event.target.value as ArpClientMode, drafts.current);
+              edit(host && form.mode === "rarp" && next.source_ip === null
+                ? { ...next, source_ip: arpInterfaceSource(selectedInterface).source_ip } : next);
+              setError("");
+            }}>
+              {arpClientModes.map(mode => <option key={mode} value={mode}>{arpClientModeLabels[mode]}</option>)}
+            </select></label>
+            <div className="arp-field">
+              <label>请求场景<select id="arp-request-scenario" value={form.request_scenario.mode} {...validationProps("scenario")}
+                onChange={event => edit({ request_scenario: { mode: event.target.value as ArpClientScenario } })}>
+                {arpClientAllowedScenarios[form.mode].map(scenario => <option value={scenario} key={scenario}>{arpClientScenarioLabels[scenario]}</option>)}
+              </select></label>
+              {validationMessage("scenario")}
+            </div>
+            {numeric("timeout_ms", "应答超时（毫秒）", state?.limits.min_timeout_ms ?? 10, state?.limits.max_timeout_ms ?? 60000)}
+          </div>
+        </fieldset>
         <fieldset className="arp-form-group">
           <legend>发送接口与源地址</legend>
           <div className="arp-form-grid">
@@ -193,6 +228,7 @@ export default function ArpClientWorkspace({ visible }: { visible: boolean }) {
             </select></label>
             {host && <div className="arp-interface-picker">
               <label>接口名称<select id="arp-request-interface" value={interfaceName} disabled={!interfaces}
+                {...validationProps("interface")}
                 onChange={event => {
                   const name = event.target.value;
                   edit({
@@ -211,7 +247,11 @@ export default function ArpClientWorkspace({ visible }: { visible: boolean }) {
               </select></label>
               <button className="button" type="button" aria-label="刷新接口列表"
                 disabled={!interfaces && !interfaceError}
-                onClick={() => setInterfaceRevision(value => value + 1)}>刷新</button>
+                onClick={() => {
+                  if (problem?.field === "interface") setProblem(null);
+                  setInterfaceRevision(value => value + 1);
+                }}>刷新</button>
+              {validationMessage("interface")}
             </div>}
             {address("source_mac", form.mode === "rarp" ? "源 MAC（查询对象）" : "源 MAC")}
             {form.mode !== "rarp" && address("source_ip", "源 IPv4",
@@ -220,7 +260,8 @@ export default function ArpClientWorkspace({ visible }: { visible: boolean }) {
           {host && selectedInterface && form.mode !== "rarp" && <datalist id="arp-source-ip-options">
             {selectedInterface.ipv4.map(ip => <option key={ip} value={ip} />)}
           </datalist>}
-          {host && interfaceProblem && <p className="field-help" role="status">{interfaceProblem}</p>}
+          {host && interfaceProblem && problem?.field !== "interface" &&
+            <p className="field-help" role="status">{interfaceProblem}</p>}
           {host && interfaces && !interfaces.some(iface => iface.up) &&
             <p className="field-help" role="status">当前没有已启用的以太网接口。</p>}
           {host && interfaceError && <p className="field-help" role="alert">无法读取宿主机接口，请刷新后重试。</p>}
@@ -235,16 +276,6 @@ export default function ArpClientWorkspace({ visible }: { visible: boolean }) {
             {form.mode === "rarp" && address("assigned_ip", "预期分配 IP")}
             {address("server_ip", form.mode === "whois" || form.mode === "response-fuzz" ? "目标 IP" : "预期对端 IP")}
             {form.mode !== "inarp" && !isNormalWhois(form) && address("server_mac", "预期对端 MAC")}
-          </div>
-        </fieldset>
-        <fieldset className="arp-form-group">
-          <legend>请求选项</legend>
-          <div className="arp-form-grid">
-            <label>请求场景<select id="arp-request-scenario" value={form.request_scenario.mode}
-              onChange={event => edit({ request_scenario: { mode: event.target.value as ArpClientScenario } })}>
-              {arpClientAllowedScenarios[form.mode].map(scenario => <option value={scenario} key={scenario}>{arpClientScenarioLabels[scenario]}</option>)}
-            </select></label>
-            {numeric("timeout_ms", "应答超时（毫秒）", state?.limits.min_timeout_ms ?? 10, state?.limits.max_timeout_ms ?? 60000)}
           </div>
         </fieldset>
       </div>
