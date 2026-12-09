@@ -21,6 +21,7 @@ pub struct Data {
     pub tests: std::collections::HashMap<String, crate::testing::TestRun>,
 }
 pub struct Manager {
+    pub http_client: std::sync::Arc<crate::http_client::workspace::Workspace>,
     pub settings: Settings,
     pub data: Mutex<Data>,
     pub session_id: String,
@@ -46,6 +47,7 @@ impl Manager {
         self.settings.lock("control.lock")
     }
     pub fn new(settings: Settings) -> Self {
+        let http_client = crate::http_client::workspace::Workspace::new(&settings.data);
         let (doc, error) = match storage::load(&settings) {
             Ok(d) => (d, None),
             Err(e) => (
@@ -58,6 +60,7 @@ impl Manager {
             ),
         };
         Self {
+            http_client,
             settings,
             data: Mutex::new(Data {
                 doc,
@@ -78,7 +81,7 @@ impl Manager {
     }
     pub fn persist(&self, d: &mut Data, mut next: Document) -> Result<()> {
         Self::writable(d)?;
-        next.schema_version = 2;
+        next.schema_version = crate::model::DOCUMENT_VERSION;
         next.validate()?;
         storage::save(&self.settings.config, &next)?;
         d.doc = next;
@@ -103,7 +106,7 @@ impl Manager {
             .iter_mut()
             .find(|i| i.id == id)
             .context("instance not found")?;
-        if config.protocol_id() != i.protocol_id {
+        if config.role_id() != i.protocol_id {
             bail!("config.protocol: configuration does not match workspace protocol");
         }
         i.config = config;
@@ -197,16 +200,16 @@ impl Manager {
                 crate::igmp_link::stop_link(&self.settings, &deployment, id, c).await?;
                 crate::igmp_link::cleanup_empty(&deployment, id, true).await?;
             }
-            if instance.protocol_id == "custom-ethernet" {
+            if instance.config.asset_id() == "custom-ethernet" {
                 crate::custom_l2::cleanup_empty(&deployment, id, true).await?;
             }
-            if instance.protocol_id == "profinet" {
+            if instance.config.asset_id() == "profinet" {
                 crate::profinet_link::cleanup_empty(&self.settings, &deployment, id, true).await?;
             }
-            if instance.protocol_id == "mpls" {
+            if instance.config.asset_id() == "mpls" {
                 crate::mpls_l2::cleanup_empty(&deployment, id, true).await?;
             }
-            if instance.protocol_id == "arp-client" {
+            if instance.config.asset_id() == "arp-client" {
                 crate::l2::cleanup_empty(&deployment, id, true).await?;
             }
             return Ok(None);
@@ -215,7 +218,7 @@ impl Manager {
         config.validate()?;
         // Resolve image before stopping an existing service; start never pulls.
         let prepared_image =
-            docker::prepare_image(self.settings.image_for(&instance.protocol_id), &config)
+            docker::prepare_image(self.settings.image_for(config.asset_id()), &config)
                 .await
                 .context(
                     "Protocol image is missing or incompatible; build/import matching assets first",
@@ -437,13 +440,13 @@ impl Manager {
                         && docker::running(&owned[0])
                         && docker::container_id(&owned[0])? == container
                     {
-                        if instance.protocol_id == "custom-ethernet" {
+                        if instance.config.asset_id() == "custom-ethernet" {
                             crate::custom_l2::cleanup_empty(&deployment, id, false).await?;
                         }
-                        if instance.protocol_id == "mpls" {
+                        if instance.config.asset_id() == "mpls" {
                             crate::mpls_l2::cleanup_empty(&deployment, id, false).await?;
                         }
-                        if instance.protocol_id == "arp-client" {
+                        if instance.config.asset_id() == "arp-client" {
                             crate::l2::cleanup_empty(&deployment, id, false).await?;
                         }
                         self.record_container(id, container.clone()).await;
@@ -477,22 +480,22 @@ impl Manager {
                 .doc
                 .instances
                 .iter()
-                .any(|i| i.id == id && i.protocol_id == "arp-client");
+                .any(|i| i.id == id && i.config.asset_id() == "arp-client");
             let custom = d
                 .doc
                 .instances
                 .iter()
-                .any(|i| i.id == id && i.protocol_id == "custom-ethernet");
+                .any(|i| i.id == id && i.config.asset_id() == "custom-ethernet");
             let profinet = d
                 .doc
                 .instances
                 .iter()
-                .any(|i| i.id == id && i.protocol_id == "profinet");
+                .any(|i| i.id == id && i.config.asset_id() == "profinet");
             let mpls = d
                 .doc
                 .instances
                 .iter()
-                .any(|i| i.id == id && i.protocol_id == "mpls");
+                .any(|i| i.id == id && i.config.asset_id() == "mpls");
             let deployment = d.doc.deployment_id.clone();
             drop(d);
             if custom

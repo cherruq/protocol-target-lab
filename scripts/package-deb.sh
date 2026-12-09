@@ -49,7 +49,7 @@ install -m 0644 third-party/licenses.json "$stage/root/usr/share/doc/protocol-ta
 # Keep notices alongside the optional standalone binary distribution as well.
 install -m 0644 LICENSE THIRD_PARTY_NOTICES THIRD_PARTY_LICENSES.txt "$project_root/dist/"
 install -m 0644 third-party/licenses.json "$project_root/dist/third-party-licenses.json"
-install -m 0644 docs/protocol-descriptions.md docs/http-dns-tls.md docs/http.md docs/dns.md docs/dns-acceptance.md docs/mqtt.md docs/mqtt-acceptance.md docs/telnet.md docs/telnet-acceptance.md docs/iec104.md docs/iec104-acceptance.md docs/mqtt-sn.md docs/mqtt-sn-acceptance.md docs/rtp.md docs/rtp-acceptance.md docs/rtcp.md docs/rtcp-acceptance.md docs/dlt645.md docs/dlt645-acceptance.md docs/iec101.md docs/iec101-acceptance.md docs/bfd.md docs/bfd-acceptance.md docs/vxlan.md docs/vxlan-acceptance.md docs/arp-client.md docs/arp-client-acceptance.md docs/custom-ethernet.md docs/igmp.md docs/mpls.md docs/profinet.md docs/cli.md docs/phase1-acceptance.md "$stage/root/usr/share/doc/protocol-target-lab/docs/"
+install -m 0644 docs/protocol-descriptions.md docs/http-dns-tls.md docs/http.md docs/http-client.md docs/dns.md docs/dns-acceptance.md docs/mqtt.md docs/mqtt-acceptance.md docs/telnet.md docs/telnet-acceptance.md docs/iec104.md docs/iec104-acceptance.md docs/mqtt-sn.md docs/mqtt-sn-acceptance.md docs/rtp.md docs/rtp-acceptance.md docs/rtcp.md docs/rtcp-acceptance.md docs/dlt645.md docs/dlt645-acceptance.md docs/iec101.md docs/iec101-acceptance.md docs/bfd.md docs/bfd-acceptance.md docs/vxlan.md docs/vxlan-acceptance.md docs/arp-client.md docs/arp-client-acceptance.md docs/custom-ethernet.md docs/igmp.md docs/mpls.md docs/profinet.md docs/cli.md docs/phase1-acceptance.md "$stage/root/usr/share/doc/protocol-target-lab/docs/"
 for script in postinst prerm postrm; do install -m 0755 "packaging/debian/$script" "$stage/root/DEBIAN/$script"; done
 shlibs=$(cd "$stage" && dpkg-shlibdeps -O -e"$stage/root/usr/bin/protocol-target-lab")
 shlibs=${shlibs#shlibs:Depends=}
@@ -63,9 +63,9 @@ Section: net
 Priority: optional
 Architecture: $architecture
 Maintainer: Protocol Target Lab contributors <maintainers@example.invalid>
-Depends: $shlibs, docker.io, systemd, init-system-helpers, python3, iproute2
+Depends: $shlibs, ca-certificates, docker.io, systemd, init-system-helpers, python3, iproute2
 Description: Native protocol test target management service
- Rust management service with an embedded Web UI and seventeen Docker protocol targets.
+ Rust management service with an embedded Web UI with Docker protocol workspaces and an independent HTTP client.
  Provides configuration, lifecycle, live logs, disposable client tests and a local
  Python 3 helpers for IEC101 software PTYs and narrowly owned IGMP VXLAN links.
 CONTROL

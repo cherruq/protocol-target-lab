@@ -2,7 +2,7 @@
   "target": "x86_64-unknown-linux-gnu",
   "scope": "Rust Linux dependency closure (including build/proc macros); bundled React runtime and Vite notices",
   "lock_sha256": {
-    "Cargo.lock": "e39ca65cb31ae2ebb834279fe0eb4a9a9246af44c36f962692eaf6dc724949da",
+    "Cargo.lock": "8ee2e6c21c7961d78e83adf4592b83b190ed4b687213a5dbbedacad56b7b8e9b",
     "frontend/package-lock.json": "596877df070c193402f6f9539c201f6ce87ac86b19afd08f26ae8b9a3db6a75b"
   },
   "components": [
@@ -153,6 +153,23 @@
     },
     {
       "kind": "cargo",
+      "name": "cc",
+      "version": "1.10.0",
+      "declared_license": "MIT OR Apache-2.0",
+      "source": "https://github.com/rust-lang/cc-rs",
+      "notices": [
+        {
+          "file": "LICENSE-APACHE",
+          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+        },
+        {
+          "file": "LICENSE-MIT",
+          "sha256": "378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397"
+        }
+      ]
+    },
+    {
+      "kind": "cargo",
       "name": "cfg-if",
       "version": "1.0.5",
       "declared_license": "MIT OR Apache-2.0",
@@ -250,6 +267,57 @@
         {
           "file": "LICENSE-MIT",
           "sha256": "8764a597675778ddfd4e25f81b08a05dbcf089ac05662df7613fe67f150e3aa2"
+        }
+      ]
+    },
+    {
+      "kind": "cargo",
+      "name": "find-msvc-tools",
+      "version": "0.1.15",
+      "declared_license": "MIT OR Apache-2.0",
+      "source": "https://github.com/rust-lang/cc-rs",
+      "notices": [
+        {
+          "file": "LICENSE-APACHE",
+          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+        },
+        {
+          "file": "LICENSE-MIT",
+          "sha256": "378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397"
+        }
+      ]
+    },
+    {
+      "kind": "cargo",
+      "name": "foreign-types",
+      "version": "0.3.2",
+      "declared_license": "MIT/Apache-2.0",
+      "source": "https://github.com/sfackler/foreign-types",
+      "notices": [
+        {
+          "file": "LICENSE-APACHE",
+          "sha256": "c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08"
+        },
+        {
+          "file": "LICENSE-MIT",
+          "sha256": "333ea3aaa3cadb819f4acd9f9153f9feee060a995ca8710f32bc5bd9a4b91734"
+        }
+      ]
+    },
+    {
+      "kind": "cargo",
+      "name": "foreign-types-shared",
+      "version": "0.1.1",
+      "declared_license": "MIT/Apache-2.0",
+      "source": "https://github.com/sfackler/foreign-types",
+      "notices": [
+        {
+          "file": "LICENSE-APACHE",
+          "sha256": "c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08"
+        },
+        {
+          "file": "LICENSE-MIT",
+          "sha256": "333ea3aaa3cadb819f4acd9f9153f9feee060a995ca8710f32bc5bd9a4b91734"
         }
       ]
     },
@@ -489,6 +557,23 @@
         {
           "file": "LICENSE",
           "sha256": "2d01890414494742ba4a509fcec8efa40f6d8be22cbd72be7cff08d6fda4ec89"
+        }
+      ]
+    },
+    {
+      "kind": "cargo",
+      "name": "hyper-tls",
+      "version": "0.6.0",
+      "declared_license": "MIT/Apache-2.0",
+      "source": "https://github.com/hyperium/hyper-tls",
+      "notices": [
+        {
+          "file": "LICENSE-APACHE",
+          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+        },
+        {
+          "file": "LICENSE-MIT",
+          "sha256": "7b033f57f23fffca5bee9406cf453ce31e919c1b867df54bfa7487e73d8c9c1f"
         }
       ]
     },
@@ -837,6 +922,23 @@
     },
     {
       "kind": "cargo",
+      "name": "native-tls",
+      "version": "0.2.18",
+      "declared_license": "MIT OR Apache-2.0",
+      "source": "https://github.com/rust-native-tls/rust-native-tls",
+      "notices": [
+        {
+          "file": "LICENSE-APACHE",
+          "sha256": "c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08"
+        },
+        {
+          "file": "LICENSE-MIT",
+          "sha256": "f2ad7982ddbfa8c45eb965315718c55b70b9cc311b49afacb50d5fe84173ae2c"
+        }
+      ]
+    },
+    {
+      "kind": "cargo",
       "name": "once_cell",
       "version": "1.21.4",
       "declared_license": "MIT OR Apache-2.0",
@@ -849,6 +951,70 @@
         {
           "file": "LICENSE-MIT",
           "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
+        }
+      ]
+    },
+    {
+      "kind": "cargo",
+      "name": "openssl",
+      "version": "0.10.81",
+      "declared_license": "Apache-2.0",
+      "source": "https://github.com/rust-openssl/rust-openssl",
+      "notices": [
+        {
+          "file": "LICENSE",
+          "sha256": "f3d4287b4a21c5176fea2f9bd4ae800696004e2fb8e05cbc818be513f188a941"
+        },
+        {
+          "file": "LICENSE-APACHE",
+          "sha256": "c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08"
+        }
+      ]
+    },
+    {
+      "kind": "cargo",
+      "name": "openssl-macros",
+      "version": "0.1.1",
+      "declared_license": "MIT/Apache-2.0",
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
+      "notices": [
+        {
+          "file": "LICENSE-APACHE",
+          "sha256": "c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08"
+        },
+        {
+          "file": "LICENSE-MIT",
+          "sha256": "ea5ab440900ab271811d5c2dc02a9de6e03a6956ac5727e85c11d76df5883d30"
+        }
+      ]
+    },
+    {
+      "kind": "cargo",
+      "name": "openssl-probe",
+      "version": "0.2.1",
+      "declared_license": "MIT OR Apache-2.0",
+      "source": "https://github.com/rustls/openssl-probe",
+      "notices": [
+        {
+          "file": "LICENSE-APACHE",
+          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+        },
+        {
+          "file": "LICENSE-MIT",
+          "sha256": "378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397"
+        }
+      ]
+    },
+    {
+      "kind": "cargo",
+      "name": "openssl-sys",
+      "version": "0.9.117",
+      "declared_license": "MIT",
+      "source": "https://github.com/rust-openssl/rust-openssl",
+      "notices": [
+        {
+          "file": "LICENSE-MIT",
+          "sha256": "378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397"
         }
       ]
     },
@@ -922,6 +1088,23 @@
     },
     {
       "kind": "cargo",
+      "name": "pkg-config",
+      "version": "0.3.34",
+      "declared_license": "MIT OR Apache-2.0",
+      "source": "https://github.com/rust-lang/pkg-config-rs",
+      "notices": [
+        {
+          "file": "LICENSE-APACHE",
+          "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+        },
+        {
+          "file": "LICENSE-MIT",
+          "sha256": "378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397"
+        }
+      ]
+    },
+    {
+      "kind": "cargo",
       "name": "potential_utf",
       "version": "0.1.6",
       "declared_license": "Unicode-3.0",
@@ -981,6 +1164,23 @@
         {
           "file": "LICENSE-MIT",
           "sha256": "47d4e1803702728e03d30f8a848ae2249ba274bbd9f8443e803f7924d83cd371"
+        }
+      ]
+    },
+    {
+      "kind": "cargo",
+      "name": "rustls-pki-types",
+      "version": "1.15.1",
+      "declared_license": "MIT OR Apache-2.0",
+      "source": "https://github.com/rustls/pki-types",
+      "notices": [
+        {
+          "file": "LICENSE-APACHE",
+          "sha256": "45fd05c4865e7c350b98ad7ac50e1b15462d49af4a91e9b0c9dd933dc9a69742"
+        },
+        {
+          "file": "LICENSE-MIT",
+          "sha256": "9117d922e667125508dde62b02c1f57ed22f5ad21eb536aa2e2d99e1c796e639"
         }
       ]
     },
@@ -1139,6 +1339,23 @@
     },
     {
       "kind": "cargo",
+      "name": "shlex",
+      "version": "2.0.1",
+      "declared_license": "MIT OR Apache-2.0",
+      "source": "https://github.com/comex/rust-shlex",
+      "notices": [
+        {
+          "file": "LICENSE-APACHE",
+          "sha256": "553fffcd9b1cb158bc3e9edc35da85ca5c3b3d7d2e61c883ebcfa8a65814b583"
+        },
+        {
+          "file": "LICENSE-MIT",
+          "sha256": "4455bf75a91154108304cb283e0fea9948c14f13e20d60887cf2552449dea3b1"
+        }
+      ]
+    },
+    {
+      "kind": "cargo",
       "name": "signal-hook-registry",
       "version": "1.4.8",
       "declared_license": "MIT OR Apache-2.0",
@@ -1221,6 +1438,23 @@
     {
       "kind": "cargo",
       "name": "syn",
+      "version": "2.0.119",
+      "declared_license": "MIT OR Apache-2.0",
+      "source": "https://github.com/dtolnay/syn",
+      "notices": [
+        {
+          "file": "LICENSE-APACHE",
+          "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
+        },
+        {
+          "file": "LICENSE-MIT",
+          "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
+        }
+      ]
+    },
+    {
+      "kind": "cargo",
+      "name": "syn",
       "version": "3.0.9",
       "declared_license": "MIT OR Apache-2.0",
       "source": "https://github.com/dtolnay/syn",
@@ -1297,6 +1531,19 @@
         {
           "file": "LICENSE",
           "sha256": "0b83dc40cba89b9922bb84b0a9c7d2768ce37c1d7e138b7424fd4549915778c9"
+        }
+      ]
+    },
+    {
+      "kind": "cargo",
+      "name": "tokio-native-tls",
+      "version": "0.3.1",
+      "declared_license": "MIT",
+      "source": "https://github.com/tokio-rs/tls",
+      "notices": [
+        {
+          "file": "LICENSE",
+          "sha256": "898b1ae9821e98daf8964c8d6c7f61641f5f5aa78ad500020771c0939ee0dea1"
         }
       ]
     },
@@ -1532,6 +1779,23 @@
     },
     {
       "kind": "cargo",
+      "name": "vcpkg",
+      "version": "0.2.15",
+      "declared_license": "MIT/Apache-2.0",
+      "source": "https://github.com/mcgoo/vcpkg-rs",
+      "notices": [
+        {
+          "file": "LICENSE-APACHE",
+          "sha256": "3708458dee7f359ac6c9c5558023ed481be87e5372c43ebd7f2ca7ad23c12026"
+        },
+        {
+          "file": "LICENSE-MIT",
+          "sha256": "ff7d99434986ba68f6575d689fd9cc11d93a486876b19004e1bacc0f6ca554d4"
+        }
+      ]
+    },
+    {
+      "kind": "cargo",
       "name": "version_check",
       "version": "0.9.5",
       "declared_license": "MIT/Apache-2.0",
@@ -1622,6 +1886,23 @@
         {
           "file": "LICENSE",
           "sha256": "f367c1b8e1aa262435251e442901da4607b4650e0e63a026f5044473ecfb90f2"
+        }
+      ]
+    },
+    {
+      "kind": "cargo",
+      "name": "zeroize",
+      "version": "1.9.0",
+      "declared_license": "Apache-2.0 OR MIT",
+      "source": "https://github.com/RustCrypto/utils",
+      "notices": [
+        {
+          "file": "LICENSE-APACHE",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        },
+        {
+          "file": "LICENSE-MIT",
+          "sha256": "8c7516d4b27b1e495be5e38b612298b63de48d05f49cdac94f70f3cd70f8864b"
         }
       ]
     },

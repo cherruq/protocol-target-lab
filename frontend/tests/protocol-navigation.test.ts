@@ -14,3 +14,16 @@ test("search accepts mixed-case names and protocol IDs, trims spaces and returns
   assert.deepEqual(protocolNavigationItems(protocols, "missing"), []);
   assert.equal(protocolNavigationItems(protocols, "   ").length, 2);
 });
+
+test("protocol search keeps independent roles and accepts their public IDs", () => {
+  const items = [
+    { id: "http-server", name: "HTTP Server" },
+    { id: "http-client", name: "HTTP Client" },
+    { id: "bfd-peer", name: "BFD Peer" },
+    { id: "arp-client", name: "ARP Client" },
+  ];
+  assert.deepEqual(protocolNavigationItems(items, "HTTP").map(item => item.id),
+    ["http-client", "http-server"]);
+  assert.deepEqual(protocolNavigationItems(items, "bfd-peer"), [items[2]]);
+  assert.deepEqual(protocolNavigationItems(items, "ARP Client"), [items[3]]);
+});

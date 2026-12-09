@@ -18,7 +18,8 @@
     "custom-ethernet",
     "igmp",
     "mpls",
-    "profinet"
+    "profinet",
+    "http-client"
   ],
   "entries": [
     {
@@ -2212,7 +2213,7 @@
       ],
       "section": "connection",
       "topic": "连接与接入",
-      "text": "plabctl runtime custom-ethernet"
+      "text": "plabctl runtime custom-ethernet-responder"
     },
     {
       "id": "custom-ethernet.connection.customethernetconnectionhelp.009",
@@ -3301,7 +3302,7 @@
       ],
       "section": "connection",
       "topic": "连接与接入",
-      "text": "plabctl runtime igmp"
+      "text": "plabctl runtime igmp-member"
     },
     {
       "id": "igmp.connection.igmpconnectionhelp.018",
@@ -4066,7 +4067,7 @@
       ],
       "section": "connection",
       "topic": "连接与接入",
-      "text": "plabctl runtime mpls"
+      "text": "plabctl runtime mpls-icmp-echo-responder"
     },
     {
       "id": "mpls.connection.mplsconnectionhelp.010",
@@ -16031,6 +16032,51 @@
       "section": "verification",
       "topic": "分层验证",
       "text": "发送边界证据、前后控制或实际请求计数不完整，不能确认通过。"
+    },
+    {
+      "id": "http-client.overview.summary",
+      "protocols": [
+        "http-client"
+      ],
+      "section": "overview",
+      "topic": "用途",
+      "text": "HTTP Client 从管理机向指定的 HTTP 或 HTTPS 目标发起请求。"
+    },
+    {
+      "id": "http-client.configuration.summary",
+      "protocols": [
+        "http-client"
+      ],
+      "section": "configuration",
+      "topic": "请求参数",
+      "text": "填写方法、目标 URL、请求头、正文及超时。最近一次受理的可记忆参数由管理端保存。"
+    },
+    {
+      "id": "http-client.connection.summary",
+      "protocols": [
+        "http-client"
+      ],
+      "section": "connection",
+      "topic": "请求来源",
+      "text": "确认目标可从管理机访问。HTTPS 使用系统信任及实验室证书，并校验证书名称。"
+    },
+    {
+      "id": "http-client.verification.summary",
+      "protocols": [
+        "http-client"
+      ],
+      "section": "verification",
+      "topic": "发送与结果",
+      "text": "单次或定次发送。每次结束后按配置间隔继续。停止会取消后续发送，已在途请求按本次超时结束。"
+    },
+    {
+      "id": "http-client.runtime.summary",
+      "protocols": [
+        "http-client"
+      ],
+      "section": "runtime",
+      "topic": "运行状态",
+      "text": "Web 标签页通过管理端共享任务状态。重启管理端后可读回参数，再发起新任务。"
     }
   ]
 }

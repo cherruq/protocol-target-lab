@@ -1,3 +1,4 @@
+import HttpClientWorkspace from "./HttpClientWorkspace";
 import { loadGuidance, subscribeGuidance, guidanceRevision } from "./protocol-description.ts";
 import { guideText, lazyGuidanceLabels } from "./protocol-description.ts";
 import { protocolNavigationItems } from "./protocol-navigation";
@@ -309,6 +310,8 @@ type Connection = IgmpConnectionInfo & {
 type Protocol = {
   id: string;
   name: string;
+  protocol: string;
+  role: "service" | "client" | "peer";
   implementation: string;
   version: string;
   available: boolean;
@@ -332,6 +335,7 @@ const statusNames: Record<string, string> = lazyGuidanceLabels(() => ({
   "environment-unavailable": "环境不可用",
   checking: "核对中",
   unavailable: "不可用",
+  ready: "可发送",
 }));
 
 async function api<T>(
@@ -580,12 +584,35 @@ function ConfigFields({
   );
 }
 
+function pollDiagnostic<T>(path: string, update: (value: T | null) => void) {
+  let active = true;
+  let pending = false;
+  async function refreshDiagnostic() {
+    if (pending) return;
+    pending = true;
+    try {
+      const value = await api<T>(path);
+      if (active) update(value);
+    } catch {
+      if (active) update(null);
+    } finally {
+      pending = false;
+    }
+  }
+  void refreshDiagnostic();
+  const timer = window.setInterval(() => void refreshDiagnostic(), 2000);
+  return () => {
+    active = false;
+    window.clearInterval(timer);
+  };
+}
+
 export default function App() {
   useSyncExternalStore(subscribeGuidance, guidanceRevision);
   const [protocols, setProtocols] = useState<Protocol[]>([]);
   const [environment, setEnvironment] = useState<Environment | null>(null);
   const [assets, setAssets] = useState<Assets | null>(null);
-  const [selectedProtocolId, setSelectedProtocolId] = useState("http");
+  const [selectedProtocolId, setSelectedProtocolId] = useState("http-server");
   const [protocolSearch, setProtocolSearch] = useState("");
   const [drafts, setDrafts] = useState<Record<string, DraftConfig>>({});
   const [customInterfaceDrafts, setCustomInterfaceDrafts] = useState<
@@ -613,105 +640,106 @@ export default function App() {
   const selectedProtocol = protocols.find(
     (protocol) => protocol.id === selectedProtocolId,
   );
+  const activeHttpClient = selectedProtocol?.id === "http-client";
   const selected = selectedProtocol?.workspace || null;
   const selectedId = selected?.id || null;
-  const isDns = selectedProtocol?.id === "dns";
-  const isMqtt = selectedProtocol?.id === "mqtt";
-  const isTelnet = selectedProtocol?.id === "telnet";
-  const isIec104 = selectedProtocol?.id === "iec104";
-  const isMqttSn = selectedProtocol?.id === "mqtt-sn";
-  const isRtp = selectedProtocol?.id === "rtp";
-  const isRtcp = selectedProtocol?.id === "rtcp";
-  const isDlt645 = selectedProtocol?.id === "dlt645";
+  const isDns = selectedProtocol?.id === "dns-server";
+  const isMqtt = selectedProtocol?.id === "mqtt-broker";
+  const isTelnet = selectedProtocol?.id === "telnet-server";
+  const isIec104 = selectedProtocol?.id === "iec104-server";
+  const isMqttSn = selectedProtocol?.id === "mqtt-sn-gateway";
+  const isRtp = selectedProtocol?.id === "rtp-receiver";
+  const isRtcp = selectedProtocol?.id === "rtcp-receiver";
+  const isDlt645 = selectedProtocol?.id === "dlt645-meter";
   const isArpClient = selectedProtocol?.id === "arp-client";
-  const isCustomEthernet = selectedProtocol?.id === "custom-ethernet";
-  const isIgmp = selectedProtocol?.id === "igmp";
-  const isMpls = selectedProtocol?.id === "mpls";
-  const isProfinet = selectedProtocol?.id === "profinet";
-  const isVxlan = selectedProtocol?.id === "vxlan";
-  const isBfd = selectedProtocol?.id === "bfd";
-  const isIec101 = selectedProtocol?.id === "iec101";
+  const isCustomEthernet = selectedProtocol?.id === "custom-ethernet-responder";
+  const isIgmp = selectedProtocol?.id === "igmp-member";
+  const isMpls = selectedProtocol?.id === "mpls-icmp-echo-responder";
+  const isProfinet = selectedProtocol?.id === "profinet-target";
+  const isVxlan = selectedProtocol?.id === "vxlan-arp-responder";
+  const isBfd = selectedProtocol?.id === "bfd-peer";
+  const isIec101 = selectedProtocol?.id === "iec101-slave";
   const protocolName = selectedProtocol?.name || "协议";
   const httpSelected =
-    selectedProtocol?.id === "http" &&
-    selected?.protocol_id === "http" &&
+    selectedProtocol?.id === "http-server" &&
+    selected?.protocol_id === "http-server" &&
     isHttpConfig(selected.config) &&
     (!selected.applied_config || isHttpConfig(selected.applied_config))
       ? (selected as HttpInstance)
       : null;
   const dnsSelected =
     isDns &&
-    selected?.protocol_id === "dns" &&
+    selected?.protocol_id === "dns-server" &&
     isDnsConfig(selected.config) &&
     (!selected.applied_config || isDnsConfig(selected.applied_config))
       ? (selected as DnsInstance)
       : null;
   const mqttSelected =
     isMqtt &&
-    selected?.protocol_id === "mqtt" &&
+    selected?.protocol_id === "mqtt-broker" &&
     isMqttConfig(selected.config) &&
     (!selected.applied_config || isMqttConfig(selected.applied_config))
       ? (selected as MqttInstance)
       : null;
   const telnetSelected =
     isTelnet &&
-    selected?.protocol_id === "telnet" &&
+    selected?.protocol_id === "telnet-server" &&
     isTelnetConfig(selected.config) &&
     (!selected.applied_config || isTelnetConfig(selected.applied_config))
       ? (selected as TelnetInstance)
       : null;
   const iec104Selected =
     isIec104 &&
-    selected?.protocol_id === "iec104" &&
+    selected?.protocol_id === "iec104-server" &&
     isIec104Config(selected.config) &&
     (!selected.applied_config || isIec104Config(selected.applied_config))
       ? (selected as Iec104Instance)
       : null;
   const mqttSnSelected =
     isMqttSn &&
-    selected?.protocol_id === "mqtt-sn" &&
+    selected?.protocol_id === "mqtt-sn-gateway" &&
     isMqttSnConfig(selected.config) &&
     (!selected.applied_config || isMqttSnConfig(selected.applied_config))
       ? (selected as MqttSnInstance)
       : null;
   const rtpSelected =
     isRtp &&
-    selected?.protocol_id === "rtp" &&
+    selected?.protocol_id === "rtp-receiver" &&
     isRtpConfig(selected.config) &&
     (!selected.applied_config || isRtpConfig(selected.applied_config))
       ? (selected as RtpInstance)
       : null;
   const rtcpSelected =
     isRtcp &&
-    selected?.protocol_id === "rtcp" &&
+    selected?.protocol_id === "rtcp-receiver" &&
     isRtcpConfig(selected.config) &&
     (!selected.applied_config || isRtcpConfig(selected.applied_config))
       ? (selected as RtcpInstance)
       : null;
   const dlt645Selected =
     isDlt645 &&
-    selected?.protocol_id === "dlt645" &&
+    selected?.protocol_id === "dlt645-meter" &&
     isDlt645Config(selected.config) &&
     (!selected.applied_config || isDlt645Config(selected.applied_config))
       ? (selected as Dlt645Instance)
       : null;
   const iec101Selected =
     isIec101 &&
-    selected?.protocol_id === "iec101" &&
+    selected?.protocol_id === "iec101-slave" &&
     isIec101Config(selected.config) &&
     (!selected.applied_config || isIec101Config(selected.applied_config))
       ? (selected as Iec101Instance)
       : null;
   const bfdSelected =
     isBfd &&
-    selected?.protocol_id === "bfd" &&
+    selected?.protocol_id === "bfd-peer" &&
     isBfdConfig(selected.config) &&
     (!selected.applied_config || isBfdConfig(selected.applied_config))
       ? (selected as BfdInstance)
       : null;
   const vxlanSelected =
     isVxlan &&
-    selected?.protocol_id === "vxlan" &&
+    selected?.protocol_id === "vxlan-arp-responder" &&
     isVxlanConfig(selected.config) &&
     (!selected.applied_config || isVxlanConfig(selected.applied_config))
       ? (selected as VxlanInstance)
@@ -725,7 +753,7 @@ export default function App() {
       : null;
   const customEthernetSelected =
     isCustomEthernet &&
-    selected?.protocol_id === "custom-ethernet" &&
+    selected?.protocol_id === "custom-ethernet-responder" &&
     isCustomEthernetConfig(selected.config) &&
     (!selected.applied_config ||
       isCustomEthernetConfig(selected.applied_config))
@@ -733,21 +761,21 @@ export default function App() {
       : null;
   const igmpSelected =
     isIgmp &&
-    selected?.protocol_id === "igmp" &&
+    selected?.protocol_id === "igmp-member" &&
     isIgmpConfig(selected.config) &&
     (!selected.applied_config || isIgmpConfig(selected.applied_config))
       ? (selected as IgmpInstance)
       : null;
   const mplsSelected =
     isMpls &&
-    selected?.protocol_id === "mpls" &&
+    selected?.protocol_id === "mpls-icmp-echo-responder" &&
     isMplsConfig(selected.config) &&
     (!selected.applied_config || isMplsConfig(selected.applied_config))
       ? (selected as MplsInstance)
       : null;
   const profinetSelected =
     isProfinet &&
-    selected?.protocol_id === "profinet" &&
+    selected?.protocol_id === "profinet-target" &&
     isProfinetConfig(selected.config) &&
     (!selected.applied_config || isProfinetConfig(selected.applied_config))
       ? (selected as ProfinetInstance)
@@ -858,7 +886,7 @@ export default function App() {
   const dirty = Boolean(cachedDraft);
   const selectedAsset =
     assets?.protocols?.[selectedProtocolId] ||
-    (selectedProtocolId === "http" ? assets : null);
+    (selectedProtocolId === "http-server" ? assets : null);
   const displayedStatus = connectionError
     ? "checking"
     : selectedProtocol?.status || "unavailable";
@@ -878,20 +906,14 @@ export default function App() {
     const generation = ++refreshGeneration.current;
     const task = (async () => {
       try {
-        const [nextEnvironment, nextAssets, nextProtocols] = await Promise.all([
-          api<Environment>("/api/environment"),
-          api<Assets>("/api/assets"),
-          api<Protocol[]>("/api/protocols"),
-        ]);
+        const nextProtocols = await api<Protocol[]>("/api/protocols");
         if (generation !== refreshGeneration.current) return;
-        setEnvironment(nextEnvironment);
-        setAssets(nextAssets);
         setProtocols(nextProtocols);
         if (nextProtocols[0]?.version) void loadGuidance(nextProtocols[0].version).catch(() => {});
         setSelectedProtocolId((current) =>
           nextProtocols.some((protocol) => protocol.id === current)
             ? current
-            : nextProtocols[0]?.id || "http",
+            : nextProtocols[0]?.id || "http-server",
         );
         setConnectionError("");
         setLoading(false);
@@ -914,7 +936,11 @@ export default function App() {
     const timer = window.setInterval(() => {
       void refresh();
     }, 2000);
+    const stopEnvironment = pollDiagnostic("/api/environment", setEnvironment);
+    const stopAssets = pollDiagnostic("/api/assets", setAssets);
     return () => {
+      stopEnvironment();
+      stopAssets();
       refreshGeneration.current += 1;
       refreshInFlight.current = null;
       window.clearInterval(timer);
@@ -1130,7 +1156,7 @@ export default function App() {
           <span>协议工作台</span>
         </div>
         <div className="sidebar-section">
-          <span>已接入协议</span>
+          <span>协议 + 角色</span>
           <span className="subtle-pill">{protocols.length}</span>
         </div>
         <div className="protocol-search">
@@ -1145,7 +1171,7 @@ export default function App() {
             <button type="button" aria-label="清空协议搜索" onClick={() => setProtocolSearch("")}>×</button>
           )}
         </div>
-        <nav className="protocol-navigation" aria-label="协议工作台">
+        <nav className="protocol-navigation" aria-label="协议 + 角色">
           {visibleProtocols.map((protocol) => {
             const status = connectionError ? "checking" : protocol.status;
             const draft = Boolean(protocol.workspace && drafts[protocol.workspace.id]);
@@ -1203,7 +1229,7 @@ export default function App() {
             <div className="eyebrow">PROTOCOL TARGET LAB / 协议工作台</div>
             <h1>
               {selectedProtocol
-                ? `${selectedProtocol.name} 协议`
+                ? selectedProtocol.name
                 : "协议工作台"}
             </h1>
             <p>{guideText("shared.overview.app.013")}</p>
@@ -1243,7 +1269,7 @@ export default function App() {
           </div>
         )}
 
-        <section className="summary-grid" aria-label="环境概况">
+        {!activeHttpClient && <section className="summary-grid" aria-label="环境概况">
           <div className="summary-card">
             <span className="summary-icon">
               <Icon name="box" />
@@ -1300,10 +1326,10 @@ export default function App() {
                 "检查本地资源"}
             </span>
           </div>
-        </section>
+        </section>}
 
         <div className="workspace">
-          {selected && knownWorkspace ? (
+          {activeHttpClient ? <HttpClientWorkspace /> : selected && knownWorkspace ? (
             <div className="instance-detail">
               <section className="panel detail-top">
                 <div className="detail-heading">
@@ -2773,7 +2799,7 @@ export default function App() {
                     <code>AAAA</code>
                     <span>UDP · TCP · TLS</span>
                   </>
-                ) : selectedProtocol?.id === "http" ? (
+                ) : selectedProtocol?.id === "http-server" ? (
                   <>
                     <code>/ok</code>
                     <code>/chunked</code>

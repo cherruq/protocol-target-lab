@@ -235,7 +235,13 @@ pub fn load(settings: &Settings) -> Result<Document> {
     // Older versions allowed deleting the last entry. Restore a disabled fixed
     // workspace only after validating the entire document and ownership marker.
     // Existing IDs, snapshots and container labels are never rewritten.
-    let mut changed = false;
+    let mut changed = d.schema_version != crate::model::DOCUMENT_VERSION;
+    if changed {
+        for instance in &mut d.instances {
+            instance.protocol_id = instance.config.role_id().into();
+        }
+        d.schema_version = crate::model::DOCUMENT_VERSION;
+    }
     for mut default in Document::new().instances {
         if d.instances
             .iter()
@@ -253,7 +259,7 @@ pub fn load(settings: &Settings) -> Result<Document> {
         changed = true;
     }
     if changed {
-        d.schema_version = 2;
+        d.validate()?;
         save(&settings.config, &d)?;
     }
     for i in &mut d.instances {
@@ -365,6 +371,9 @@ mod tests {
         let s = f.settings();
         let mut d = load(&s).unwrap();
         d.schema_version = 1;
+        for instance in &mut d.instances {
+            instance.protocol_id = instance.config.asset_id().into();
+        }
         let i = &mut d.instances[0];
         i.id = "custom-http".into();
         i.config = serde_json::from_str(
@@ -375,8 +384,14 @@ mod tests {
         i.enabled = true;
         let hash = i.config.fingerprint();
         save(&s.config, &d).unwrap();
-        let bytes = std::fs::read(&s.config).unwrap();
         let loaded = load(&s).unwrap();
+        assert_eq!(loaded.schema_version, crate::model::DOCUMENT_VERSION);
+        assert_eq!(loaded.instances[0].protocol_id, "http-server");
+        let bytes = std::fs::read(&s.config).unwrap();
+        assert_eq!(
+            load(&s).unwrap().schema_version,
+            crate::model::DOCUMENT_VERSION
+        );
         assert_eq!(loaded.instances.len(), crate::model::PROTOCOLS.len());
         assert_eq!(loaded.instances[0].id, "custom-http");
         assert!(loaded.instances[0].enabled);
@@ -439,7 +454,7 @@ mod tests {
         let f = Fixture::new();
         let settings = f.settings();
         let mut doc = load(&settings).unwrap();
-        doc.instances.retain(|i| i.protocol_id == "http");
+        doc.instances.retain(|i| i.config.asset_id() == "http");
         let http = &mut doc.instances[0];
         http.id = "dns-demo".into();
         http.enabled = true;
@@ -456,7 +471,7 @@ mod tests {
         assert_eq!(loaded.instances[0].config.fingerprint(), hash);
         let dns = &loaded.instances[1];
         assert_eq!(dns.id, "dns-demo-2");
-        assert_eq!(dns.protocol_id, "dns");
+        assert_eq!(dns.protocol_id, "dns-server");
         assert!(!dns.enabled);
         assert!(dns.applied_config.is_none());
         let stable = std::fs::read(&settings.config).unwrap();
@@ -469,7 +484,7 @@ mod tests {
         let settings = fixture.settings();
         let mut doc = load(&settings).unwrap();
         doc.instances
-            .retain(|i| ["http", "dns"].contains(&i.protocol_id.as_str()));
+            .retain(|i| ["http", "dns"].contains(&i.config.asset_id()));
         doc.instances[0].id = "mqtt-demo".into();
         for instance in &mut doc.instances {
             instance.enabled = true;
@@ -497,7 +512,7 @@ mod tests {
         assert_eq!(loaded.deployment_id, doc.deployment_id);
         let mqtt = &loaded.instances[2];
         assert_eq!(mqtt.id, "mqtt-demo-2");
-        assert_eq!(mqtt.protocol_id, "mqtt");
+        assert_eq!(mqtt.protocol_id, "mqtt-broker");
         assert!(!mqtt.enabled);
         assert!(mqtt.applied_config.is_none());
         let bytes = std::fs::read(&settings.config).unwrap();
@@ -510,7 +525,7 @@ mod tests {
         let settings = fixture.settings();
         let mut doc = load(&settings).unwrap();
         doc.instances
-            .retain(|i| ["http", "dns", "mqtt"].contains(&i.protocol_id.as_str()));
+            .retain(|i| ["http", "dns", "mqtt"].contains(&i.config.asset_id()));
         doc.instances[0].id = "telnet-demo".into();
         for i in &mut doc.instances {
             i.enabled = true;
@@ -550,7 +565,7 @@ mod tests {
         let settings = fixture.settings();
         let mut doc = load(&settings).unwrap();
         doc.instances
-            .retain(|i| ["http", "dns", "mqtt", "telnet"].contains(&i.protocol_id.as_str()));
+            .retain(|i| ["http", "dns", "mqtt", "telnet"].contains(&i.config.asset_id()));
         doc.instances[0].id = "iec104-demo".into();
         for i in &mut doc.instances {
             i.enabled = true;
@@ -602,7 +617,7 @@ mod tests {
                 "mpls",
                 "profinet",
             ]
-            .contains(&i.protocol_id.as_str())
+            .contains(&i.config.asset_id())
         });
         doc.instances[0].id = "mqtt-sn-demo".into();
         for i in &mut doc.instances {
@@ -654,7 +669,7 @@ mod tests {
                 "mpls",
                 "profinet",
             ]
-            .contains(&i.protocol_id.as_str())
+            .contains(&i.config.asset_id())
         });
         doc.instances[0].id = "rtp-demo".into();
         for i in &mut doc.instances {
@@ -705,7 +720,7 @@ mod tests {
                 "mpls",
                 "profinet",
             ]
-            .contains(&i.protocol_id.as_str())
+            .contains(&i.config.asset_id())
         });
         doc.instances[0].id = "rtcp-demo".into();
         for i in &mut doc.instances {
@@ -755,7 +770,7 @@ mod tests {
                 "mpls",
                 "profinet",
             ]
-            .contains(&i.protocol_id.as_str())
+            .contains(&i.config.asset_id())
         });
         doc.instances[0].id = "dlt645-demo".into();
         for i in &mut doc.instances {
@@ -804,7 +819,7 @@ mod tests {
                 "mpls",
                 "profinet",
             ]
-            .contains(&i.protocol_id.as_str())
+            .contains(&i.config.asset_id())
         });
         doc.instances[0].id = "iec101-demo".into();
         for i in &mut doc.instances {
@@ -852,7 +867,7 @@ mod tests {
                 "mpls",
                 "profinet",
             ]
-            .contains(&i.protocol_id.as_str())
+            .contains(&i.config.asset_id())
         });
         doc.instances[0].id = "bfd-demo".into();
         for i in &mut doc.instances {
@@ -899,7 +914,7 @@ mod tests {
                 "mpls",
                 "profinet",
             ]
-            .contains(&i.protocol_id.as_str())
+            .contains(&i.config.asset_id())
         });
         doc.instances[0].id = "vxlan-demo".into();
         for i in &mut doc.instances {
@@ -939,7 +954,7 @@ mod tests {
         let mut doc = load(&settings).unwrap();
         doc.instances.retain(|i| {
             !["arp-client", "custom-ethernet", "igmp", "mpls", "profinet"]
-                .contains(&i.protocol_id.as_str())
+                .contains(&i.config.asset_id())
         });
         doc.instances[0].id = "arp-client-demo".into();
         for i in &mut doc.instances {
@@ -998,7 +1013,7 @@ mod tests {
         let settings = fixture.settings();
         let mut doc = load(&settings).unwrap();
         doc.instances.retain(|i| {
-            !["custom-ethernet", "igmp", "mpls", "profinet"].contains(&i.protocol_id.as_str())
+            !["custom-ethernet", "igmp", "mpls", "profinet"].contains(&i.config.asset_id())
         });
         doc.instances[0].id = "custom-ethernet-demo".into();
         for i in &mut doc.instances {
@@ -1037,7 +1052,7 @@ mod tests {
         let settings = fixture.settings();
         let mut doc = load(&settings).unwrap();
         doc.instances
-            .retain(|i| !["igmp", "mpls", "profinet"].contains(&i.protocol_id.as_str()));
+            .retain(|i| !["igmp", "mpls", "profinet"].contains(&i.config.asset_id()));
         doc.instances[0].id = "igmp-demo".into();
         for i in &mut doc.instances {
             i.enabled = true;
@@ -1075,7 +1090,7 @@ mod tests {
         let settings = fixture.settings();
         let mut doc = load(&settings).unwrap();
         doc.instances
-            .retain(|i| !["mpls", "profinet"].contains(&i.protocol_id.as_str()));
+            .retain(|i| !["mpls", "profinet"].contains(&i.config.asset_id()));
         doc.instances[0].id = "mpls-demo".into();
         for i in &mut doc.instances {
             i.enabled = true;
@@ -1112,7 +1127,7 @@ mod tests {
         let fixture = Fixture::new();
         let settings = fixture.settings();
         let mut doc = load(&settings).unwrap();
-        doc.instances.retain(|i| i.protocol_id != "profinet");
+        doc.instances.retain(|i| i.config.asset_id() != "profinet");
         doc.instances[0].id = "profinet-demo".into();
         for i in &mut doc.instances {
             i.enabled = true;

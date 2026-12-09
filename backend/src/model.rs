@@ -4,6 +4,8 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 pub const MAX_RESPONSE_LENGTH: u32 = 1024 * 1024;
+pub const DOCUMENT_VERSION: u32 = 3;
+#[cfg(test)]
 pub const PROTOCOLS: [&str; 17] = [
     "http",
     "dns",
@@ -402,7 +404,7 @@ impl ProtocolConfig {
             None
         }
     }
-    pub fn protocol_id(&self) -> &'static str {
+    pub fn asset_id(&self) -> &'static str {
         match self {
             Self::Http(_) => "http",
             Self::Dns(_) => "dns",
@@ -422,6 +424,9 @@ impl ProtocolConfig {
             Self::Mpls(_) => "mpls",
             Self::Profinet(_) => "profinet",
         }
+    }
+    pub fn role_id(&self) -> &'static str {
+        crate::roles::by_asset(self.asset_id()).id
     }
     /// A view of actual IP socket roles; link-layer protocols have no fabricated endpoint.
     pub fn ip_endpoint(&self) -> Option<IpEndpoint<'_>> {
@@ -704,7 +709,7 @@ impl Instance {
         let config = config.into();
         Self {
             id,
-            protocol_id: config.protocol_id().into(),
+            protocol_id: config.role_id().into(),
             runtime: "docker".into(),
             enabled: false,
             config,
@@ -761,7 +766,7 @@ pub struct Document {
 impl Document {
     pub fn new() -> Self {
         Self {
-            schema_version: 2,
+            schema_version: DOCUMENT_VERSION,
             deployment_id: uuid::Uuid::new_v4().to_string(),
             instances: vec![
                 Instance::new("http-demo".into(), HttpConfig::default()),
@@ -797,9 +802,16 @@ impl Document {
         }
     }
     pub fn validate(&self) -> Result<()> {
-        if ![1, 2].contains(&self.schema_version) {
+        if ![1, 2, DOCUMENT_VERSION].contains(&self.schema_version) {
             bail!("unsupported schema_version {}", self.schema_version);
         }
+        let role_id = |config: &ProtocolConfig| {
+            if self.schema_version == DOCUMENT_VERSION {
+                config.role_id()
+            } else {
+                config.asset_id()
+            }
+        };
         uuid::Uuid::parse_str(&self.deployment_id)?;
         let mut ids = std::collections::HashSet::new();
         let mut protocols = std::collections::HashSet::new();
@@ -807,12 +819,11 @@ impl Document {
             if !valid_id(&i.id) || !ids.insert(&i.id) {
                 bail!("invalid or duplicate instance id");
             }
-            if !PROTOCOLS.contains(&i.protocol_id.as_str())
-                || i.runtime != "docker"
-                || i.config.protocol_id() != i.protocol_id
+            if i.runtime != "docker"
+                || role_id(&i.config) != i.protocol_id
                 || i.applied_config
                     .as_ref()
-                    .is_some_and(|c| c.protocol_id() != i.protocol_id)
+                    .is_some_and(|c| role_id(c) != i.protocol_id)
             {
                 bail!("unsupported protocol or runtime");
             }
@@ -843,7 +854,7 @@ mod tests {
                 .iter()
                 .map(|i| i.protocol_id.as_str())
                 .collect::<Vec<_>>(),
-            PROTOCOLS
+            crate::roles::WORKERS.map(|entry| entry.id)
         );
         assert!(
             doc.instances
@@ -853,7 +864,7 @@ mod tests {
         for instance in &doc.instances {
             let decoded: ProtocolConfig =
                 serde_json::from_value(serde_json::to_value(&instance.config).unwrap()).unwrap();
-            assert_eq!(decoded.protocol_id(), instance.protocol_id);
+            assert_eq!(decoded.role_id(), instance.protocol_id);
             assert_eq!(decoded.fingerprint(), instance.config.fingerprint());
         }
     }

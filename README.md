@@ -8,7 +8,7 @@ Protocol guidance, configuration notes, connection instructions and client-test 
 
 The current implementation supports **seventeen protocols: HTTP, DNS, MQTT, Telnet, IEC104, MQTT-SN, RTP, RTCP, DL/T645, IEC101, BFD, VXLAN, ARP-client, Custom Ethernet, IGMP, MPLS and PROFINET**, with manager version **0.24.0**,
 HTTP server/client image **0.4.0**, DNS server/client image **0.2.1**, MQTT server/client image **0.1.1**, Telnet server/client image **0.1.0**, IEC104 server/client image **0.1.1**, MQTT-SN server/client image **0.1.1**, RTP receiver/client image **0.1.0**, RTCP receiver/client image **0.1.0**, DL/T645 meter/client image **0.1.0**, IEC101 dual-channel slave/client image **0.1.0**, BFD peer/client image **0.1.0**, VXLAN ARP responder/client image **0.1.0**, ARP-client requester/inverse-peer image **0.1.0**, Custom Ethernet fixed-responder/client image **0.1.0**, IGMP native-member/query-client image **0.1.0**, MPLS target/client image **0.1.0**, and PROFINET native-DCP/software-PTCP/client image **0.1.0**. Each protocol has one fixed workspace and
-one main configuration. The sidebar shows the protocol and its actual state;
+one main configuration. The separate [HTTP Client](docs/http-client.md) workbench sends user-configured requests from the manager, with single or finite repeat runs. The sidebar shows the protocol and its actual state;
 selecting it opens configuration, start/stop/restart, responses, logs, and tests
 directly. There is no instance list or create/copy/delete configuration workflow.
 The other planned protocol families and the complete offline release are later
@@ -42,18 +42,18 @@ default, matching the exact operation/test ID and manager session.
 
 ```sh
 plabctl --url http://192.0.2.20:18000 protocols
-plabctl --url http://192.0.2.20:18000 config get http
-plabctl --url http://192.0.2.20:18000 config set http --port 18091 --response-length 1024 --response-mode random
-plabctl --url http://192.0.2.20:18000 start http
-plabctl --url http://192.0.2.20:18000 tests run http --method ALL --path /ok
-plabctl --url http://192.0.2.20:18000 logs http
-plabctl --url http://192.0.2.20:18000 stop http
+plabctl --url http://192.0.2.20:18000 config get http-server
+plabctl --url http://192.0.2.20:18000 config set http-server --port 18091 --response-length 1024 --response-mode random
+plabctl --url http://192.0.2.20:18000 start http-server
+plabctl --url http://192.0.2.20:18000 tests run http-server --method ALL --path /ok
+plabctl --url http://192.0.2.20:18000 logs http-server
+plabctl --url http://192.0.2.20:18000 stop http-server
 ```
 
 Substitute the actual manager address; the example uses a documentation address.
 Field options atomically patch the latest saved configuration, preserving other
 concurrent edits; complete JSON input intentionally replaces it. Saving
-configuration does not apply it. `start http` or `restart http` applies
+configuration does not apply it. `start http-server` or `restart http-server` applies
 it explicitly. API commands also work without local root access or configuration
 files. The existing bare `start`, `status`, `doctor`, `stop-all` and local asset
 import commands retain their administrative behavior. See [CLI reference](docs/cli.md)
@@ -73,8 +73,9 @@ address/interface checks before BFD operations; the deb declares this dependency
 Protocol workers and their Python runtimes run inside their own containers.
 
 For development, install the Rust toolchain specified in `rust-toolchain.toml`,
-Node 22.12+ with npm (Node 24 was tested), Docker Engine with its CLI, GNU make, Python 3 (license inventory verification), and Debian packaging tools
-(`dpkg-dev`, `binutils`, `file`). Use Ubuntu 24.04 to compile release packages.
+Node 22.12+ with npm (Node 24 was tested), Docker Engine with its CLI, GNU make,
+pkg-config, OpenSSL development headers, Python 3 (license inventory verification),
+and Debian packaging tools (`dpkg-dev`, `binutils`, `file`). Use Ubuntu 24.04 to compile release packages.
 Binaries built on a newer Ubuntu may require a newer glibc; the packaging script
 rejects dependencies newer than Ubuntu 24.04's glibc 2.39.
 
@@ -103,7 +104,7 @@ read-only and its prepared Cargo cache mounted at `/cargo`. The compile containe
 has no network and uses `cargo build --release --frozen`; prepare dependencies
 first. It writes the native binary under `.local/build/ubuntu24/target/release/`.
 
-The build-only image `protocol-target-lab/build-ubuntu24:phase1` is described by
+The build-only image `protocol-target-lab/build-ubuntu24:openssl` is described by
 `packaging/build-ubuntu24.Dockerfile`, based on a fixed public Ubuntu digest. If
 missing, the online build command creates it from a Dockerfile-only context and
 installs compiler/linker/package tools. `OFFLINE=1` requires this image to already
@@ -349,13 +350,13 @@ The container uses a bridge network and publishes only enabled transports.
 A port already used by an existing service must be changed before starting.
 
 ```sh
-plabctl config get dns
-plabctl config set dns --port 15354
-plabctl start dns
-plabctl tests run dns --method ALL
-plabctl tests run dns --method TCP --name device.test
-plabctl logs dns
-plabctl stop dns
+plabctl config get dns-server
+plabctl config set dns-server --port 15354
+plabctl start dns-server
+plabctl tests run dns-server --method ALL
+plabctl tests run dns-server --method TCP --name device.test
+plabctl logs dns-server
+plabctl stop dns-server
 ```
 
 The Web and CLI share saved/applied state, lifecycle, logs, and the same
@@ -380,12 +381,12 @@ listener is created. TLS, websockets, authentication and durable sessions are
 outside this initial MQTT workspace.
 
 ```sh
-plabctl config set mqtt --port 18884 --max-connections 32 --max-packet-size 1048576
-plabctl start mqtt
-plabctl tests run mqtt --method ALL
-plabctl tests run mqtt --method MQTT5_QOS2
-plabctl logs mqtt
-plabctl stop mqtt
+plabctl config set mqtt-broker --port 18884 --max-connections 32 --max-packet-size 1048576
+plabctl start mqtt-broker
+plabctl tests run mqtt-broker --method ALL
+plabctl tests run mqtt-broker --method MQTT5_QOS2
+plabctl logs mqtt-broker
+plabctl stop mqtt-broker
 ```
 
 The same-image disposable client verifies MQTT 3.1.1 and 5.0, QoS 0/1/2, two
@@ -418,12 +419,12 @@ malformed/over-budget connections are closed individually. Native subnegotiation
 environment metadata and output queues have separate bounded resource policies.
 
 ```sh
-plabctl config set telnet --port 23230 --banner 'Protocol Target Lab Telnet' --max-connections 16 --max-line-bytes 4096
-plabctl start telnet
-plabctl tests run telnet --method ALL
-plabctl tests run telnet --method OPTIONS
-plabctl logs telnet
-plabctl stop telnet
+plabctl config set telnet-server --port 23230 --banner 'Protocol Target Lab Telnet' --max-connections 16 --max-line-bytes 4096
+plabctl start telnet-server
+plabctl tests run telnet-server --method ALL
+plabctl tests run telnet-server --method OPTIONS
+plabctl logs telnet-server
+plabctl stop telnet-server
 ```
 
 Disposable tests cover welcome, byte echo/IAC escaping, real native option
@@ -446,11 +447,11 @@ command families are outside this workspace.
 make fetch-iec104-deps
 make iec104-images OFFLINE=1
 make iec104-assets
-plabctl config set iec104 --port 24040
-plabctl start iec104
-plabctl tests run iec104 --method ALL
-plabctl logs iec104
-plabctl stop iec104
+plabctl config set iec104-server --port 24040
+plabctl start iec104-server
+plabctl tests run iec104-server --method ALL
+plabctl logs iec104-server
+plabctl stop iec104-server
 ```
 
 The same-image disposable client verifies real U/I/S frames, GI confirmation,
@@ -475,11 +476,11 @@ port, gateway ID, private broker port and1..16 predefined mappings.
 make fetch-mqtt-sn-deps
 make mqtt-sn-images OFFLINE=1
 make mqtt-sn-assets
-plabctl config set mqtt-sn --port 18998 --discovery-port 18999 --broker-port 28997
-plabctl start mqtt-sn
-plabctl tests run mqtt-sn --method ALL
-plabctl logs mqtt-sn
-plabctl stop mqtt-sn
+plabctl config set mqtt-sn-gateway --port 18998 --discovery-port 18999 --broker-port 28997
+plabctl start mqtt-sn-gateway
+plabctl tests run mqtt-sn-gateway --method ALL
+plabctl logs mqtt-sn-gateway
+plabctl stop mqtt-sn-gateway
 ```
 
 The disposable client validates QoS1 normal/predefined publications through an
@@ -505,9 +506,9 @@ read-only observer in the same container. See [RTP guide](docs/rtp.md),
 make rtp-images OFFLINE=1
 make rtp-assets OFFLINE=1
 sudo plabctl assets import ./dist/rtp-assets
-plabctl config set rtp --port 15004 --max-packet-size 2048
-plabctl start rtp
-plabctl tests run rtp --method ALL
+plabctl config set rtp-receiver --port 15004 --max-packet-size 2048
+plabctl start rtp-receiver
+plabctl tests run rtp-receiver --method ALL
 ```
 
 The image uses the already prepared locked Python base. Startup never pulls.
@@ -527,9 +528,9 @@ and [CLI reference](docs/cli.md).
 make rtcp-images OFFLINE=1
 make rtcp-assets OFFLINE=1
 sudo plabctl assets import ./dist/rtcp-assets
-plabctl config set rtcp --port 15005 --max-packet-size 2048
-plabctl start rtcp
-plabctl tests run rtcp --method ALL
+plabctl config set rtcp-receiver --port 15005 --max-packet-size 2048
+plabctl start rtcp-receiver
+plabctl tests run rtcp-receiver --method ALL
 ```
 
 The same prepared locked Python base is required for offline worker builds.
@@ -551,9 +552,9 @@ observed starting value. See [meter guide](docs/dlt645.md),
 make dlt645-images OFFLINE=1
 make dlt645-assets OFFLINE=1
 sudo plabctl assets import ./dist/dlt645-assets
-plabctl config set dlt645 --port 20646
-plabctl start dlt645
-plabctl tests run dlt645 --method ALL
+plabctl config set dlt645-meter --port 20646
+plabctl start dlt645-meter
+plabctl tests run dlt645-meter --method ALL
 ```
 
 The original standard-library worker requires only the prepared locked Python
@@ -576,12 +577,12 @@ make fetch-iec101-deps
 make iec101-images OFFLINE=1
 make iec101-assets OFFLINE=1
 sudo plabctl assets import ./dist/iec101-assets
-plabctl config set iec101 --file dual-config.json
-plabctl start iec101
-plabctl tests run iec101 --method ALL --path dual
+plabctl config set iec101-slave --file dual-config.json
+plabctl start iec101-slave
+plabctl tests run iec101-slave --method ALL --path dual
 ```
 
-Use the full nested configuration described by `plabctl schema iec101`; the two
+Use the full nested configuration described by `plabctl schema iec101-slave`; the two
 host TCP ports must be distinct and unused. Both channels remain in one saved
 and applied configuration. ALL/dual performs16 real checks, not an ACK-only GI
 assertion. Same-host tests do not establish a separate-node serial byte path.
@@ -621,10 +622,10 @@ make fetch-bfd-deps
 make bfd-images OFFLINE=1
 make bfd-assets OFFLINE=1
 sudo plabctl assets import ./dist/bfd-assets
-plabctl start bfd
-plabctl runtime bfd
-plabctl tests run bfd --method ALL
-plabctl stop bfd
+plabctl start bfd-peer
+plabctl runtime bfd-peer
+plabctl tests run bfd-peer --method ALL
+plabctl stop bfd-peer
 ```
 
 Six target-side modes are normal, poll, quiet, wrong-your, ttl254 and short.
@@ -656,7 +657,7 @@ sockets and sends to the configured fixed counterpart receive port, independentl
 of the incoming source port. Web and CLI expose the same configuration, local
 runtime observation, lifecycle, logs and disposable same-image client.
 
-`plabctl tests run vxlan --method ALL` checks the current applied mode with eight
+`plabctl tests run vxlan-arp-responder --method ALL` checks the current applied mode with eight
 fresh Requests and actual receive plus causal source evidence. It does not switch
 modes. A remote counterpart must run the client on its own node; built-in API
 clients execute on the manager host. Local readiness does not mean a connected

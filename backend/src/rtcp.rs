@@ -161,13 +161,13 @@ mod tests {
     fn required_profile_disambiguates_rtp_without_changing_old_bytes() {
         let raw = r#"{"bind_ip":"0.0.0.0","port":5004,"max_packet_size":2048}"#;
         let r: crate::model::ProtocolConfig = serde_json::from_str(raw).unwrap();
-        assert_eq!(r.protocol_id(), "rtp");
+        assert_eq!(r.asset_id(), "rtp");
         assert_eq!(serde_json::to_string(&r).unwrap(), raw);
         assert!(serde_json::from_str::<RtcpConfig>(raw).is_err());
         let c: crate::model::ProtocolConfig = RtcpConfig::default().into();
         let text = serde_json::to_string(&c).unwrap();
         let decoded: crate::model::ProtocolConfig = serde_json::from_str(&text).unwrap();
-        assert_eq!(decoded.protocol_id(), "rtcp");
+        assert_eq!(decoded.asset_id(), "rtcp");
         assert_eq!(decoded.fingerprint(), c.fingerprint());
         for v in [
             json!({"packet_profile":"rr"}),

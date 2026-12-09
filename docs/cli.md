@@ -20,25 +20,26 @@ machine running `plabctl`; they do not prove cross-node reachability.
 | --- | --- |
 | `health` | Management process health/version; not protocol readiness |
 | `protocols` | Implemented protocols, actual state/errors and workspace |
-| `describe http` | Shared guidance, parameter schema, saved/applied settings, current connection and test metadata (read-only) |
-| `schema http` | Configuration schema and supported methods |
-| `show http` or `status http` | Current protocol descriptor including saved/applied state |
-| `config get http` | Saved configuration |
-| `config get http --applied` | Applied configuration, or null before the first successful start |
-| `config set http --file config.json` | Validate and save a complete configuration |
-| `config set http --file -` | Read complete JSON from stdin |
-| `config set http --data '{...}'` | Save complete inline JSON |
-| `config set http --port 18091 --response-length 512 --response-mode fixed` | Atomically edit specified HTTP fields in the latest saved configuration |
-| `start http`, `stop http`, `restart http` | Perform and wait for that exact lifecycle operation |
-| `connection-info http` | Connection URL/template and curl commands |
-| `logs http` | One bounded log snapshot |
-| `logs http --follow` | JSON Lines snapshots when logs change |
-| `tests list http` | Available methods/paths, latest result and manager session |
-| `tests run http --method ALL --path /ok` | Run a disposable client and wait for the matching result and cleanup |
-| `tests result http` | Inspect the latest retained result; querying does not assert it passed |
-| `tests result http --id TEST_ID --wait` | Wait for and assert the specified retained result |
+| `describe http-server` | Shared guidance, parameter schema, saved/applied settings, current connection and test metadata (read-only) |
+| `schema http-server` | Configuration schema and supported methods |
+| `show http-server` or `status http-server` | Current protocol descriptor including saved/applied state |
+| `config get http-server` | Saved configuration |
+| `config get http-server --applied` | Applied configuration, or null before the first successful start |
+| `config set http-server --file config.json` | Validate and save a complete configuration |
+| `config set http-server --file -` | Read complete JSON from stdin |
+| `config set http-server --data '{...}'` | Save complete inline JSON |
+| `config set http-server --port 18091 --response-length 512 --response-mode fixed` | Atomically edit specified HTTP fields in the latest saved configuration |
+| `start http-server`, `stop http-server`, `restart http-server` | Perform and wait for that exact lifecycle operation |
+| `connection-info http-server` | Connection URL/template and curl commands |
+| `logs http-server` | One bounded log snapshot |
+| `logs http-server --follow` | JSON Lines snapshots when logs change |
+| `tests list http-server` | Available methods/paths, latest result and manager session |
+| `tests run http-server --method ALL --path /ok` | Run a disposable client and wait for the matching result and cleanup |
+| `tests result http-server` | Inspect the latest retained result; querying does not assert it passed |
+| `tests result http-server --id TEST_ID --wait` | Wait for and assert the specified retained result |
 | `environment` | Docker/image availability and manager diagnostics |
 | `assets list` | Configured image availability and immutable image ID |
+| `request http-client --target-url http://192.0.2.30/status` | Send a single HTTP request from the manager |
 
 Field editing supports `--bind-ip`, `--port`, `--response-length`, and
 `--response-mode`. File/data input and field options are mutually exclusive.
@@ -49,13 +50,30 @@ configuration lock, preserving unrelated concurrent saves. They require manager
 File/data commands intentionally replace the complete saved configuration.
 A port/address-only edit preserves a legacy body's behavior. Explicit
 length/mode editing converts it to the generated response format. Saving never
-starts or restarts the service; apply using `start http` or `restart http`.
+starts or restarts the service; apply using `start http-server` or `restart http-server`.
 
 The CLI resolves the protocol's existing workspace ID. Custom legacy IDs remain
 usable. It never creates, copies or deletes protocol configurations. A read-only
 configuration diagnostic remains read-only through the API.
 
 See [shared protocol guidance](protocol-descriptions.md) for the `describe` JSON contract, catalog maintenance and unavailable-state behavior.
+
+## HTTP Client request
+
+Use `plabctl request http-client --target-url URL` to send one request from the
+manager. The options `--method`, repeated `--header 'Name: value'`,
+`--body` or `--body-file FILE|-`, and `--timeout-ms` configure the outgoing
+request. The global `--url` points to the management API, and global `--timeout`
+sets the CLI's total wait. By default this request command waits at least
+120 seconds or the target timeout rounded up to seconds plus 30 seconds,
+whichever is longer. An explicitly shorter CLI timeout returns the submission,
+session and known run IDs. The manager does not cancel accepted work when the
+CLI stops waiting.
+
+A valid HTTP response, including a 4xx or 5xx, is returned as response data.
+Transport failure, an unknown admission result and replacement of the exact run
+are CLI errors. If the admission reply was lost, the CLI queries the original
+submission. See [HTTP Client](http-client.md) for the full API contract.
 
 ## Machine contract
 
@@ -64,7 +82,7 @@ is already the default. Errors are also JSON on stdout, with nonzero process exi
 codes. Help/version and legacy local administration retain their existing output formats.
 
 ```json
-{"schema_version":1,"ok":true,"command":"config.get","context":{"protocol":"http","instance_id":"http-demo"},"data":{"bind_ip":"0.0.0.0","port":18091,"response_length":512,"response_mode":"fixed"}}
+{"schema_version":1,"ok":true,"command":"config.get","context":{"protocol":"http-server","instance_id":"http-demo"},"data":{"bind_ip":"0.0.0.0","port":18091,"response_length":512,"response_mode":"fixed"}}
 ```
 
 | Exit code | Meaning |
@@ -107,16 +125,16 @@ Use a workspace assigned to this automation; Web edits and CLI edits share it.
 ```sh
 export PLAB_URL=http://192.0.2.20:18000
 plabctl protocols
-plabctl schema http
-plabctl config get http > saved-query.json
+plabctl schema http-server
+plabctl config get http-server > saved-query.json
 # To save a configuration from a previous query, extract its data field.
-jq '.data' saved-query.json | plabctl config set http --file -
-plabctl start http || exit $?
+jq '.data' saved-query.json | plabctl config set http-server --file -
+plabctl start http-server || exit $?
 for path in /ok /chunked /close; do
-    plabctl tests run http --method ALL --path "$path" > "result-${path#/}.json" || exit $?
+    plabctl tests run http-server --method ALL --path "$path" > "result-${path#/}.json" || exit $?
 done
-plabctl logs http > logs.json
-plabctl stop http
+plabctl logs http-server > logs.json
+plabctl stop http-server
 ```
 
 `jq` is an optional caller tool; neither the CLI nor the installed manager needs
@@ -126,9 +144,9 @@ baseline and license sidecars. The example address is reserved for documentation
 For asynchronous execution:
 
 ```sh
-plabctl tests run http --method POST --path /chunked --no-wait > accepted.json
+plabctl tests run http-server --method POST --path /chunked --no-wait > accepted.json
 test_id=$(jq -r '.data.test.test_id' accepted.json)
-plabctl tests result http --id "$test_id" --wait > result.json
+plabctl tests result http-server --id "$test_id" --wait > result.json
 ```
 
 ## Existing local administration
@@ -143,7 +161,7 @@ sudo plabctl doctor
 sudo plabctl assets import ./dist/http-assets
 ```
 
-`plabctl start http` is an API request to start HTTP. Bare `plabctl start` is a
+`plabctl start http-server` is an API request to start HTTP. Bare `plabctl start` is a
 local administrative request to start the management service. Workspace/API
 commands do not read privileged local configuration or use systemctl. Invoking
 `plabctl` without arguments prints help; the manager's own default invocation
@@ -162,16 +180,16 @@ DNS configuration. Field edits use atomic PATCH; shared binding flags remain
 HTTP response fields are rejected for DNS and DNS fields are rejected for HTTP.
 
 ```sh
-plabctl config set dns --port 15354 --udp-enabled true --tcp-enabled true
-plabctl config set dns --records-json '[{"name":"device.test","record_type":"A","value":"192.0.2.28","ttl":60},{"name":"device.test","record_type":"AAAA","value":"2001:db8::28","ttl":60}]'
-plabctl start dns
-plabctl tests list dns
-plabctl tests run dns --method UDP --name device.test
-plabctl tests run dns --method TCP --name device.test
-plabctl tests run dns --method ALL
-plabctl connection-info dns
-plabctl logs dns
-plabctl stop dns
+plabctl config set dns-server --port 15354 --udp-enabled true --tcp-enabled true
+plabctl config set dns-server --records-json '[{"name":"device.test","record_type":"A","value":"192.0.2.28","ttl":60},{"name":"device.test","record_type":"AAAA","value":"2001:db8::28","ttl":60}]'
+plabctl start dns-server
+plabctl tests list dns-server
+plabctl tests run dns-server --method UDP --name device.test
+plabctl tests run dns-server --method TCP --name device.test
+plabctl tests run dns-server --method ALL
+plabctl connection-info dns-server
+plabctl logs dns-server
+plabctl stop dns-server
 ```
 
 DNS tests default to enabled transports and all configured names. `--method` is
@@ -197,14 +215,14 @@ max_packet_size. Atomic field options are `--bind-ip`, `--port`,
 rejected. Saving does not restart the broker.
 
 ```sh
-plabctl schema mqtt
-plabctl config set mqtt --port 18884 --max-connections 2 --max-packet-size 128
-plabctl start mqtt
-plabctl tests run mqtt --method ALL
-plabctl tests run mqtt --method MQTT311_QOS2
-plabctl tests run mqtt --method MQTT5_QOS2
-plabctl logs mqtt
-plabctl stop mqtt
+plabctl schema mqtt-broker
+plabctl config set mqtt-broker --port 18884 --max-connections 2 --max-packet-size 128
+plabctl start mqtt-broker
+plabctl tests run mqtt-broker --method ALL
+plabctl tests run mqtt-broker --method MQTT311_QOS2
+plabctl tests run mqtt-broker --method MQTT5_QOS2
+plabctl logs mqtt-broker
+plabctl stop mqtt-broker
 ```
 
 The six cases are MQTT311_QOS0/1/2 and MQTT5_QOS0/1/2 (expand each suffix to one
@@ -225,14 +243,14 @@ lines are64..65536 decoded application bytes excluding the final CRLF. Other
 protocol fields are rejected. Saving does not apply changes automatically.
 
 ```sh
-plabctl config set telnet --port 23230 --banner 'Lab terminal' --max-line-bytes 64
-plabctl start telnet
-plabctl tests run telnet --method ALL
-plabctl tests run telnet --method ECHO
-plabctl tests run telnet --method OPTIONS
-plabctl connection-info telnet
-plabctl logs telnet
-plabctl stop telnet
+plabctl config set telnet-server --port 23230 --banner 'Lab terminal' --max-line-bytes 64
+plabctl start telnet-server
+plabctl tests run telnet-server --method ALL
+plabctl tests run telnet-server --method ECHO
+plabctl tests run telnet-server --method OPTIONS
+plabctl connection-info telnet-server
+plabctl logs telnet-server
+plabctl stop telnet-server
 ```
 
 Cases are CONNECT, ECHO, OPTIONS, UNKNOWN_OPTION and ALL, using the fixed
@@ -253,15 +271,15 @@ point table). Other protocol fields are rejected. Saving preserves the applied
 service until an explicit start/restart.
 
 ```sh
-plabctl schema iec104
-plabctl config set iec104 --port 24040 --max-connections 1
-plabctl config set iec104 --points-json '{"single":{"ca":1,"ioa":1,"value":false},"measured":{"ca":1,"ioa":100,"value":12.5},"command":{"ca":2,"ioa":1}}'
-plabctl start iec104
-plabctl tests run iec104 --method ALL
-plabctl tests run iec104 --method GI
-plabctl tests run iec104 --method COMMAND
-plabctl logs iec104
-plabctl stop iec104
+plabctl schema iec104-server
+plabctl config set iec104-server --port 24040 --max-connections 1
+plabctl config set iec104-server --points-json '{"single":{"ca":1,"ioa":1,"value":false},"measured":{"ca":1,"ioa":100,"value":12.5},"command":{"ca":2,"ioa":1}}'
+plabctl start iec104-server
+plabctl tests run iec104-server --method ALL
+plabctl tests run iec104-server --method GI
+plabctl tests run iec104-server --method COMMAND
+plabctl logs iec104-server
+plabctl stop iec104-server
 ```
 
 CA is1..65534, IOA is1..16777215 and all three (CA,IOA) pairs must be unique;
@@ -296,16 +314,16 @@ addresses express native wildcard listening and private loopback isolation.
 `--bind-ip`/`--broker-host` cannot select different addresses.
 
 ```sh
-plabctl schema mqtt-sn
-plabctl config set mqtt-sn --port 18998 --discovery-port 18999 --broker-port 28997
-plabctl config set mqtt-sn --predefined-topics-json '[{"topic_id":1,"topic":"lab/predefined"}]'
-plabctl start mqtt-sn
-plabctl tests run mqtt-sn --method REGISTER_PUBLISH
-plabctl tests run mqtt-sn --method PREDEFINED_PUBLISH
-plabctl tests run mqtt-sn --method DISCOVERY
-plabctl tests run mqtt-sn --method ALL
-plabctl logs mqtt-sn
-plabctl stop mqtt-sn
+plabctl schema mqtt-sn-gateway
+plabctl config set mqtt-sn-gateway --port 18998 --discovery-port 18999 --broker-port 28997
+plabctl config set mqtt-sn-gateway --predefined-topics-json '[{"topic_id":1,"topic":"lab/predefined"}]'
+plabctl start mqtt-sn-gateway
+plabctl tests run mqtt-sn-gateway --method REGISTER_PUBLISH
+plabctl tests run mqtt-sn-gateway --method PREDEFINED_PUBLISH
+plabctl tests run mqtt-sn-gateway --method DISCOVERY
+plabctl tests run mqtt-sn-gateway --method ALL
+plabctl logs mqtt-sn-gateway
+plabctl stop mqtt-sn-gateway
 ```
 
 The two UDP ports must differ; TCP broker port is a separate transport. Gateway
@@ -346,13 +364,13 @@ identity/source/destination checks or change host routing.
 ## RTP automation (manager 0.11.0)
 
 ```sh
-plabctl config set rtp --bind-ip 0.0.0.0 --port 15004 --max-packet-size 2048
-plabctl start rtp
-plabctl tests list rtp
-plabctl tests run rtp --method ALL
-plabctl connection-info rtp
-plabctl logs rtp
-plabctl stop rtp
+plabctl config set rtp-receiver --bind-ip 0.0.0.0 --port 15004 --max-packet-size 2048
+plabctl start rtp-receiver
+plabctl tests list rtp-receiver
+plabctl tests run rtp-receiver --method ALL
+plabctl connection-info rtp-receiver
+plabctl logs rtp-receiver
+plabctl stop rtp-receiver
 ```
 
 RTP uses the same schema/config/lifecycle/query commands. Full JSON has
@@ -373,12 +391,12 @@ separate-node reachability.
 ## RTCP automation (manager 0.12.0)
 
 ```sh
-plabctl config set rtcp --port 15005 --max-packet-size 2048
-plabctl start rtcp
-plabctl tests run rtcp --method ALL
-plabctl connection-info rtcp
-plabctl logs rtcp
-plabctl stop rtcp
+plabctl config set rtcp-receiver --port 15005 --max-packet-size 2048
+plabctl start rtcp-receiver
+plabctl tests run rtcp-receiver --method ALL
+plabctl connection-info rtcp-receiver
+plabctl logs rtcp-receiver
+plabctl stop rtcp-receiver
 ```
 
 Full JSON requires `bind_ip`, `port`, `max_packet_size` and the literal
@@ -396,15 +414,15 @@ success; users cannot override the derived observer through configuration.
 ## DL/T645 automation (manager 0.13.0)
 
 ```sh
-plabctl config set dlt645 --port 20646 --meter-address 000000000001
-plabctl start dlt645
-plabctl tests run dlt645 --method ALL
-plabctl connection-info dlt645
-plabctl logs dlt645
-plabctl stop dlt645
+plabctl config set dlt645-meter --port 20646 --meter-address 000000000001
+plabctl start dlt645-meter
+plabctl tests run dlt645-meter --method ALL
+plabctl connection-info dlt645-meter
+plabctl logs dlt645-meter
+plabctl stop dlt645-meter
 ```
 
-Full JSON requires all fields shown by `schema dlt645`, including literal
+Full JSON requires all fields shown by `schema dlt645-meter`, including literal
 `wire_profile:"dlt645-2007-tcp"` and `security:{"mode":"reject"}`. Field flags
 include `--energy-hundredths`, `--period-minutes`, `--max-connections`,
 `--programming-key-enabled` and `--security-json` (replaces the complete tagged
@@ -446,16 +464,16 @@ schema/config before editing. For example, a complete replacement file is:
 ```
 
 ```sh
-plabctl schema iec101
-plabctl config set iec101 --file dual-config.json
-plabctl config set iec101 --single-port 24751 --double-port 24752
-plabctl config set iec101 --double-json '{"point":{"ioa":100,"value":false}}'
-plabctl start iec101
-plabctl tests run iec101 --method ALL --path dual
-plabctl tests run iec101 --method GI --path double
-plabctl connection-info iec101
-plabctl logs iec101
-plabctl stop iec101
+plabctl schema iec101-slave
+plabctl config set iec101-slave --file dual-config.json
+plabctl config set iec101-slave --single-port 24751 --double-port 24752
+plabctl config set iec101-slave --double-json '{"point":{"ioa":100,"value":false}}'
+plabctl start iec101-slave
+plabctl tests run iec101-slave --method ALL --path dual
+plabctl tests run iec101-slave --method GI --path double
+plabctl connection-info iec101-slave
+plabctl logs iec101-slave
+plabctl stop iec101-slave
 ```
 
 IEC101-specific atomic field options are `--single-port`, `--double-port`,
@@ -523,17 +541,17 @@ operation.
 ## BFD automation (manager 0.15.0)
 
 ```sh
-plabctl schema bfd
-plabctl config get bfd
-plabctl config set bfd --bind-ip 127.0.0.1 --peer-ip 127.0.0.2 --interface lo
-plabctl config set bfd --source-port 55028 --local-discriminator 1111901224
-plabctl config set bfd --min-tx-us 1000000 --min-rx-us 1000000 --detect-mult 3
-plabctl config set bfd --scenario-json '{"mode":"quiet","after_up_ms":1000,"duration_ms":4000}'
-plabctl start bfd
-plabctl runtime bfd
-plabctl tests run bfd --method ALL
-plabctl logs bfd
-plabctl stop bfd
+plabctl schema bfd-peer
+plabctl config get bfd-peer
+plabctl config set bfd-peer --bind-ip 127.0.0.1 --peer-ip 127.0.0.2 --interface lo
+plabctl config set bfd-peer --source-port 55028 --local-discriminator 1111901224
+plabctl config set bfd-peer --min-tx-us 1000000 --min-rx-us 1000000 --detect-mult 3
+plabctl config set bfd-peer --scenario-json '{"mode":"quiet","after_up_ms":1000,"duration_ms":4000}'
+plabctl start bfd-peer
+plabctl runtime bfd-peer
+plabctl tests run bfd-peer --method ALL
+plabctl logs bfd-peer
+plabctl stop bfd-peer
 ```
 
 Full JSON requires wire_profile, bind_ip, peer_ip, interface, source_port,
@@ -552,7 +570,7 @@ Binding and peer addresses must be different explicit IPv4 unicast addresses;
 the interface must have the configured local address at start. The manager uses
 installed iproute2 for read-only OS checks, never to add addresses or routes.
 
-`runtime bfd` reads the exact owned worker's private state. It shows current
+`runtime bfd-peer` reads the exact owned worker's private state. It shows current
 local/remote BFD state, epoch/scenario, actual bind metadata, counters and
 main-loop heartbeat separately from process running. A legitimate peer Down is
 not a missing worker or a fabricated Up. The query creates no BFD peer.
@@ -582,15 +600,15 @@ contracts still apply, with a512KiB report cap.
 
 ## VXLAN
 
-Use `plabctl config set vxlan` with `--bind-ip`, `--port`, `--peer-ip`,
+Use `plabctl config set vxlan-arp-responder` with `--bind-ip`, `--port`, `--peer-ip`,
 `--peer-port`, `--source-port`, `--vni`, `--inner-ip`, `--inner-mac`,
 `--requester-ip`, `--requester-mac`, `--reply-padding` (0 or18), and
 `--scenario-json '{"mode":"normal"}'`. MAC values are normalized to lowercase.
 VNI0 is legal, and requester0.0.0.0 preserves ARP probing. Same outer address
 requires separate listen/source/counterpart receive ports.
 
-`plabctl runtime vxlan` reads current local readiness and counters without sending
-ARP. `plabctl tests run vxlan --method ALL` runs four cases twice for the applied
+`plabctl runtime vxlan-arp-responder` reads current local readiness and counters without sending
+ARP. `plabctl tests run vxlan-arp-responder --method ALL` runs four cases twice for the applied
 mode: ARP, RESERVED_BITS, REQUEST_THA and INVALID_REQUEST. Each checks fresh source
 causality and actual wire bytes or a bounded silent observation. Configure each
 of the eleven target modes explicitly for the full mode matrix. The disposable
@@ -625,19 +643,19 @@ legal very short/long runtime timers may be unavailable for a bounded test.
 ## Custom Ethernet
 
 ```sh
-plabctl schema custom-ethernet
-plabctl config get custom-ethernet
-plabctl config set custom-ethernet --packet-filter 'ether proto 0x88b5 and ether src 02:00:00:00:02:10'
-plabctl config set custom-ethernet --response-json '{"mode":"frame"}'
-plabctl config set custom-ethernet --response-json '{"mode":"payload","payload":{"vlan":{"enabled":true,"vid":7,"pcp":0,"dei":false}}}'
-plabctl config set custom-ethernet --request-marker-json null
-plabctl config set custom-ethernet --file custom-ethernet.json
-plabctl start custom-ethernet
-plabctl runtime custom-ethernet
-plabctl tests run custom-ethernet --method ALL
-plabctl tests run custom-ethernet --method REPEAT --path frame
-plabctl logs custom-ethernet
-plabctl stop custom-ethernet
+plabctl schema custom-ethernet-responder
+plabctl config get custom-ethernet-responder
+plabctl config set custom-ethernet-responder --packet-filter 'ether proto 0x88b5 and ether src 02:00:00:00:02:10'
+plabctl config set custom-ethernet-responder --response-json '{"mode":"frame"}'
+plabctl config set custom-ethernet-responder --response-json '{"mode":"payload","payload":{"vlan":{"enabled":true,"vid":7,"pcp":0,"dei":false}}}'
+plabctl config set custom-ethernet-responder --request-marker-json null
+plabctl config set custom-ethernet-responder --file custom-ethernet.json
+plabctl start custom-ethernet-responder
+plabctl runtime custom-ethernet-responder
+plabctl tests run custom-ethernet-responder --method ALL
+plabctl tests run custom-ethernet-responder --method REPEAT --path frame
+plabctl logs custom-ethernet-responder
+plabctl stop custom-ethernet-responder
 ```
 
 Save only changes the draft; start/restart applies it after live kernel-filter
@@ -663,14 +681,14 @@ placeholders and optional observer-only SSH forwarding.
 ## IGMP native kernel member
 
 ```sh
-plabctl schema igmp
-plabctl config get igmp
-plabctl config set igmp --groups-json '["239.192.19.1","239.192.19.2"]'
-plabctl start igmp
-plabctl runtime igmp
-plabctl --timeout 150 tests run igmp --method ALL --path membership
-plabctl logs igmp
-plabctl stop igmp
+plabctl schema igmp-member
+plabctl config get igmp-member
+plabctl config set igmp-member --groups-json '["239.192.19.1","239.192.19.2"]'
+plabctl start igmp-member
+plabctl runtime igmp-member
+plabctl --timeout 150 tests run igmp-member --method ALL --path membership
+plabctl logs igmp-member
+plabctl stop igmp-member
 ```
 
 `--link-json` replaces the entire tagged link object; `--groups-json` preserves
@@ -699,7 +717,7 @@ sudo plabctl igmp link stop --spec-file peer-link.json
 ```
 
 The typed spec and explicit peer setup commands are shown by `connection-info
-igmp`. Replace the peer underlay interface explicitly; its name need not equal
+igmp-member`. Replace the peer underlay interface explicitly; its name need not equal
 the target interface. The helper configures only newly created, durably owned
 devices and their automatic kernel routes. Existing physical interfaces,
 global/default sysctls and firewall rules remain read-only. Web does not execute
@@ -722,33 +740,33 @@ the package; they are not discovered by a filesystem scan.
 ## MPLS
 
 ```sh
-plabctl schema mpls
-plabctl config get mpls
-plabctl config set mpls --label 58 --reply-ttl 64 --scenario-json '{"mode":"normal"}'
-plabctl start mpls
-plabctl runtime mpls
-plabctl tests run mpls --method ALL --path echo
-plabctl logs mpls
-plabctl stop mpls
+plabctl schema mpls-icmp-echo-responder
+plabctl config get mpls-icmp-echo-responder
+plabctl config set mpls-icmp-echo-responder --label 58 --reply-ttl 64 --scenario-json '{"mode":"normal"}'
+plabctl start mpls-icmp-echo-responder
+plabctl runtime mpls-icmp-echo-responder
+plabctl tests run mpls-icmp-echo-responder --method ALL --path echo
+plabctl logs mpls-icmp-echo-responder
+plabctl stop mpls-icmp-echo-responder
 ```
 
 The fixed workspace is a finite single-label MPLS request/plain IPv4 ICMP response target. Role IPs are simulated packet fields, not assigned OS addresses. Configuration saves a draft; explicit restart applies it. Host mode requires existing UP Ethernet interfaces matching the configured MACs; the built-in client needs a different peer NIC, otherwise use the explicit external command in connection information. Client tests verify the current applied scenario. Short Ethernet output can produce a real TX error; it is never reported as successful silence. See [MPLS](mpls.md) for packet, ownership and validation boundaries.
 
 ## PROFINET
 
-`plabctl config set profinet` accepts a full configuration using `--file`/`--data`,
+`plabctl config set profinet-target` accepts a full configuration using `--file`/`--data`,
 or atomic `--dcp-json`, `--ptcp-n-json`, `--ptcp-f-json`, `--link-json`,
 `--wire-profile` and `--test-peer-mac` fields. The three nodes run concurrently.
 
 ```sh
-plabctl config get profinet
-plabctl start profinet
-plabctl runtime profinet
-plabctl connection-info profinet
-plabctl tests list profinet
-plabctl tests run profinet --method ALL
-plabctl logs profinet
-plabctl stop profinet
+plabctl config get profinet-target
+plabctl start profinet-target
+plabctl runtime profinet-target
+plabctl connection-info profinet-target
+plabctl tests list profinet-target
+plabctl tests run profinet-target --method ALL
+plabctl logs profinet-target
+plabctl stop profinet-target
 ```
 
 `ALL` is read-only: 24 checks and 26 transmitted request frames. The optional
@@ -760,7 +778,7 @@ restarting the source retains that storage. External tools may join the data
 network; the management network is reserved for the source and owned peers.
 See [PROFINET](profinet.md) for the native/software scope and external commands.
 
-MPLS manager0.24.0/image0.1.1 adds `tests run mpls --method TX_BOUNDARY`
+MPLS manager0.24.0/image0.1.1 adds `tests run mpls-icmp-echo-responder --method TX_BOUNDARY`
 for applied short-ethernet. This separate six-check real kernel-rejection test
 never replaces ALL or proves peer reception. Schema2 reports contain
 verification_layer/outcome and partition environment_limited checks. The waiting

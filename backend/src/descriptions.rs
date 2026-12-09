@@ -16,6 +16,21 @@ pub const SECTIONS: [(&str, &str); 5] = [
 pub fn catalog() -> Value {
     let mut result = TEXT.clone();
     result["manager_version"] = env!("CARGO_PKG_VERSION").into();
+    fn expose_roles(protocols: &mut Value) {
+        for id in protocols.as_array_mut().expect("guidance protocol IDs") {
+            let asset = id.as_str().expect("guidance protocol ID");
+            if let Some(entry) = crate::roles::WORKERS
+                .iter()
+                .find(|entry| entry.asset == Some(asset))
+            {
+                *id = entry.id.into();
+            }
+        }
+    }
+    expose_roles(&mut result["protocols"]);
+    for entry in result["entries"].as_array_mut().expect("guidance entries") {
+        expose_roles(&mut entry["protocols"]);
+    }
     result
 }
 pub fn sections(protocol: &str) -> Vec<Value> {
@@ -67,7 +82,23 @@ mod tests {
             .iter()
             .map(|v| v.as_str().unwrap())
             .collect::<Vec<_>>();
-        assert_eq!(ids, crate::model::PROTOCOLS);
+        assert_eq!(ids[..17], crate::model::PROTOCOLS);
+        assert_eq!(ids.last(), Some(&crate::roles::HTTP_CLIENT.id));
+        let public = catalog();
+        for role in crate::roles::WORKERS {
+            assert!(
+                public["protocols"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!(role.id))
+            );
+            assert!(public["entries"].as_array().unwrap().iter().any(|entry| {
+                entry["protocols"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!(role.id))
+            }));
+        }
         let mut seen = std::collections::HashSet::new();
         for e in TEXT["entries"].as_array().unwrap() {
             assert!(seen.insert(e["id"].as_str().unwrap()));
