@@ -15,10 +15,7 @@ const statuses: Record<ArpRun["status"], string> = {
   running: "执行中", stopping: "停止中", completed: "已完成", stopped: "已停止", failed: "执行失败",
 };
 
-export default function ArpClientWorkspace({ visible, onFormChange }: {
-  visible: boolean;
-  onFormChange: (form: ArpRequestForm | null) => void;
-}) {
+export default function ArpClientWorkspace({ visible }: { visible: boolean }) {
   const [form, setForm] = useState<ArpRequestForm>(arpRequestDefaults);
   const [state, setState] = useState<ArpWorkspace | null>(null);
   const [busy, setBusy] = useState(false);
@@ -94,10 +91,6 @@ export default function ArpClientWorkspace({ visible, onFormChange }: {
     return () => { current = false; };
   }, [visible, host, interfaceRevision, state?.session_id]);
 
-  useEffect(() => {
-    onFormChange(state ? arpRequestPayload(form) : null);
-  }, [form, Boolean(state), onFormChange]);
-
   function edit(patch: Partial<ArpRequestForm>) {
     edited.current = true;
     setForm(value => ({ ...value, ...patch }));
@@ -162,9 +155,9 @@ export default function ArpClientWorkspace({ visible, onFormChange }: {
   }
 
   return <div className="arp-client-workspace" ref={fields}>
-    <section className="panel arp-request-panel" aria-labelledby="workspace-operations">
+    <section className="panel arp-request-panel" aria-labelledby="arp-client-request">
       <div className="arp-operation">
-        <h2 id="workspace-operations" tabIndex={-1}>请求</h2>
+        <h2 id="arp-client-request" tabIndex={-1}>请求</h2>
         <label>选择操作<select value={form.mode} onChange={event => {
           edited.current = true;
           const next = switchArpMode(form, event.target.value as ArpClientMode, drafts.current);
@@ -271,6 +264,8 @@ export default function ArpClientWorkspace({ visible, onFormChange }: {
         {state?.environment_error && <p className="action-feedback error" role="alert">{state.environment_error}</p>}
         {notice && <p className="action-feedback" role="status">{notice}</p>}
         {state?.storage_error && <p className="muted" role="status">上次请求参数无法读取。</p>}
+        {state?.busy && !active && !busy && !handoff &&
+          <p className="muted" role="status">ARP 工作台正忙，空闲后可发送请求。</p>}
         {handoff && legacy && <div className="arp-handoff">
           <span>旧 ARP 实例待交接。{legacy.error || legacy.runtime_error}</span>
           <button type="button" className="button" disabled={busy || Boolean(legacy.operation)}
@@ -280,7 +275,7 @@ export default function ArpClientWorkspace({ visible, onFormChange }: {
     </section>
     <section className="panel arp-details" aria-label="请求结构">
       <h2>请求结构</h2>
-      <p>{guideText("arp-client.configuration.arpclientconfigform.025")}</p>
+      {form.request_scenario.mode === "short-arp" && <p>{guideText("arp-client.configuration.arpclientconfigform.025")}</p>}
       <p>{guideText("arp-client.configuration.arpclientconfigform.026")}</p>
     </section>
     <section className="panel arp-details" aria-labelledby="arp-client-result">

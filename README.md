@@ -665,23 +665,23 @@ tunnel. This profile provides ARP behavior rather than a general L2 bridge or
 IPv4/ICMP service. See [VXLAN details](docs/vxlan.md) and
 [acceptance scope](docs/vxlan-acceptance.md).
 
-## Active ARP, RARP and InARP target
+## ARP Client
 
-The ARP-client workspace continuously sends real Ethernet requests in four modes
-and fifteen legal mode/scenario combinations. Its disposable same-image test tool
-is the inverse responder. The default uses a deployment-owned internal Docker
-bridge with actual separate veth interfaces and configured actual NIC MACs.
+The ARP Client workspace sends one request or a configured number of requests in
+four modes and fifteen valid mode/scenario combinations. It shows request
+parameters, request structure and results. The default link is a deployment-owned
+internal Docker bridge with separate veth interfaces and configured NIC MACs.
 The host-interface mode uses an existing Ethernet NIC and its actual MAC.
 
 Role IP fields describe the experiment. They do not configure OS addresses, and
-this link-layer protocol has no application TCP/UDP port. Runtime readiness proves
-packet socket, interface/filter, source identity and main-loop health. A previous
-mapping is historical; it does not mean every subsequent query succeeds. There
-is no ARP wire transaction ID or response ACK.
+this link-layer protocol has no application TCP/UDP port. Each result reports
+how its request round ended. Late identical replies are ambiguous because ARP has
+no wire transaction ID or response acknowledgement.
 
-`plabctl tests run arp-client --method ALL` runs four cases twice for the current
-applied pair. It does not reconfigure the requester. Legal service timers that
-cannot fit the bounded test are rejected before creating the temporary peer.
+`plabctl tests run arp-client --method ALL` runs four cases twice for one
+mode/scenario pair. For the request workspace, the CLI uses the last accepted
+request or falls back to the saved legacy configuration. Tests whose timers
+exceed the validation budget are rejected before creating the temporary peer.
 Builtin host-interface tests require a unique different real peer NIC on the
 manager host; an external peer must specify its own actual interface. See the
 [ARP-client guide](docs/arp-client.md) and [acceptance scope](docs/arp-client-acceptance.md).

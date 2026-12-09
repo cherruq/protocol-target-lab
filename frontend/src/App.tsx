@@ -65,19 +65,8 @@ import {
   type CustomEthernetConfig,
   type CustomEthernetDraft,
 } from "./custom-ethernet-config";
-import ArpClientConnectionHelp from "./ArpClientConnectionHelp";
-import { ArpClientBudgetNotice } from "./ArpClientConfigForm";
-import ArpClientRuntimePanel from "./ArpClientRuntimePanel";
 import ArpClientWorkspace from "./ArpClientWorkspace";
-import { arpEndpoint, type ArpRequestForm } from "./arp-client-workspace";
-import {
-  arpClientCaseLabels,
-  isArpClientConfig,
-  arpClientDescription,
-  arpClientReportLabel,
-  arpClientLinkDescription,
-  type ArpClientConfig,
-} from "./arp-client-config";
+import { isArpClientConfig } from "./arp-client-config";
 import VxlanConfigForm from "./VxlanConfigForm";
 import VxlanRuntimePanel from "./VxlanRuntimePanel";
 import {
@@ -284,10 +273,6 @@ type IgmpInstance = Omit<Instance, "config" | "applied_config"> & {
 type CustomEthernetInstance = Omit<Instance, "config" | "applied_config"> & {
   config: CustomEthernetConfig;
   applied_config: CustomEthernetConfig | null;
-};
-type ArpClientInstance = Omit<Instance, "config" | "applied_config"> & {
-  config: ArpClientConfig;
-  applied_config: ArpClientConfig | null;
 };
 type Environment = {
   docker_available: boolean;
@@ -653,7 +638,6 @@ export default function App() {
   const [connectionError, setConnectionError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState("");
-  const [arpRequestForm, setArpRequestForm] = useState<ArpRequestForm | null>(null);
   const refreshGeneration = useRef(0);
   const refreshInFlight = useRef<Promise<void> | null>(null);
   const [connection, setConnection] = useState<Connection | null>(null);
@@ -666,7 +650,9 @@ export default function App() {
     (protocol) => protocol.id === selectedProtocolId,
   );
   const activeHttpClient = selectedProtocol?.id === "http-client";
-  const selected = selectedProtocol?.workspace || null;
+  const isArpClient = selectedProtocol?.id === "arp-client";
+  const isRequestWorkspace = activeHttpClient || isArpClient;
+  const selected = isRequestWorkspace ? null : selectedProtocol?.workspace || null;
   const selectedId = selected?.id || null;
   const logLines = logSnapshot?.instanceId === selectedId ? logSnapshot.lines : emptyLogLines;
   const saveFeedback = configFeedback?.instanceId === selectedId ? configFeedback : null;
@@ -680,7 +666,6 @@ export default function App() {
   const isRtp = selectedProtocol?.id === "rtp-receiver";
   const isRtcp = selectedProtocol?.id === "rtcp-receiver";
   const isDlt645 = selectedProtocol?.id === "dlt645-meter";
-  const isArpClient = selectedProtocol?.id === "arp-client";
   const isCustomEthernet = selectedProtocol?.id === "custom-ethernet-responder";
   const isIgmp = selectedProtocol?.id === "igmp-member";
   const isMpls = selectedProtocol?.id === "mpls-icmp-echo-responder";
@@ -773,13 +758,6 @@ export default function App() {
     (!selected.applied_config || isVxlanConfig(selected.applied_config))
       ? (selected as VxlanInstance)
       : null;
-  const arpClientSelected =
-    isArpClient &&
-    selected?.protocol_id === "arp-client" &&
-    isArpClientConfig(selected.config) &&
-    (!selected.applied_config || isArpClientConfig(selected.applied_config))
-      ? (selected as ArpClientInstance)
-      : null;
   const customEthernetSelected =
     isCustomEthernet &&
     selected?.protocol_id === "custom-ethernet-responder" &&
@@ -822,7 +800,6 @@ export default function App() {
     iec101Selected ||
     bfdSelected ||
     vxlanSelected ||
-    arpClientSelected ||
     customEthernetSelected ||
     igmpSelected ||
     mplsSelected ||
@@ -1152,7 +1129,6 @@ export default function App() {
       else if (
         !isDns &&
         !isVxlan &&
-        !isArpClient &&
         !isCustomEthernet &&
         !isIgmp &&
         !isMpls &&
@@ -1392,13 +1368,13 @@ export default function App() {
 
         {selected && knownWorkspace && (
           <nav className="workspace-sections" aria-label="工作台区块">
-            <button type="button" aria-label={isArpClient ? "跳到请求" : "跳到运行操作"} onClick={() => focusSection("workspace-operations")}>{isArpClient ? "请求" : "运行"}</button>
-            {!isArpClient && <button type="button" aria-label="跳到配置" onClick={() => focusSection("workspace-configuration")}>配置</button>}
+            <button type="button" aria-label="跳到运行操作" onClick={() => focusSection("workspace-operations")}>运行</button>
+            <button type="button" aria-label="跳到配置" onClick={() => focusSection("workspace-configuration")}>配置</button>
             <button type="button" aria-label="跳到日志" onClick={() => focusSection("workspace-logs")}>日志</button>
             <button type="button" aria-label="跳到验证" onClick={() => focusSection("workspace-verification")}>验证</button>
           </nav>
         )}
-        {!activeHttpClient && !isArpClient && <section className="summary-grid" aria-label="环境概况">
+        {!isRequestWorkspace && <section className="summary-grid" aria-label="环境概况">
           <div className="summary-card">
             <span className="summary-icon">
               <Icon name="box" />
@@ -1462,11 +1438,11 @@ export default function App() {
             <HttpClientWorkspace visible={Boolean(activeHttpClient)} onRunChange={() => void refresh(true)} />
           </div>
           <div hidden={!isArpClient}>
-            <ArpClientWorkspace visible={isArpClient} onFormChange={setArpRequestForm} />
+            <ArpClientWorkspace visible={isArpClient} />
           </div>
-          {activeHttpClient ? null : selected && knownWorkspace ? (
+          {isRequestWorkspace ? null : selected && knownWorkspace ? (
             <div className="instance-detail">
-              {!isArpClient && <section className="panel detail-top">
+              <section className="panel detail-top">
                 <div className="detail-heading">
                   <div className="instance-title">
                     <span className="protocol-badge">{protocolName}</span>
@@ -1484,8 +1460,6 @@ export default function App() {
                         ? `${selectedProtocol?.implementation || "Linux kernel IP_ADD_MEMBERSHIP"}${guideText("igmp.overview.app.022")}`
                         : isCustomEthernet
                           ? `${selectedProtocol?.implementation || "libpcap 1.10.5 / AF_PACKET"}${guideText("custom-ethernet.overview.app.023")}`
-                          : isArpClient
-                            ? `${selectedProtocol?.implementation || guideText("arp-client.overview.app.024")}${guideText("arp-client.overview.app.025")}`
                             : isVxlan
                               ? `${selectedProtocol?.implementation || "VXLAN IPv4 ARP responder"}${guideText("vxlan.overview.app.026")}`
                               : isBfd
@@ -1520,8 +1494,6 @@ export default function App() {
                           ? guideText("igmp.overview.app.081")
                           : isCustomEthernet
                             ? guideText("custom-ethernet.overview.app.082")
-                            : isArpClient
-                              ? guideText("arp-client.overview.app.083")
                               : isVxlan
                                 ? guideText("vxlan.overview.app.084")
                                 : isBfd
@@ -1577,13 +1549,6 @@ export default function App() {
                                 guideText("custom-ethernet.overview.app.111"),
                                 guideText("custom-ethernet.overview.app.112"),
                               ]
-                            : isArpClient
-                              ? [
-                                  "ARP / RARP / InARP",
-                                  guideText("arp-client.overview.app.113"),
-                                  guideText("arp-client.overview.app.114"),
-                                  guideText("arp-client.overview.app.115"),
-                                ]
                               : isVxlan
                                 ? [
                                     guideText("vxlan.overview.app.116"),
@@ -1674,8 +1639,6 @@ export default function App() {
                           ? guideText("igmp.overview.app.037")
                           : isCustomEthernet
                             ? guideText("custom-ethernet.overview.app.038")
-                            : isArpClient
-                              ? guideText("arp-client.overview.app.039")
                               : isVxlan
                                 ? guideText("vxlan.overview.app.040")
                                 : isBfd
@@ -1752,10 +1715,10 @@ export default function App() {
                     {selected.error}
                   </div>
                 )}
-              </section>}
+              </section>
 
-              <div className={isArpClient ? undefined : "detail-columns"}>
-                {!isArpClient && <section className="panel config-panel">
+              <div className="detail-columns">
+                <section className="panel config-panel">
                   <div className="panel-heading">
                     <h2 id="workspace-configuration" tabIndex={-1}>{protocolName}{guideText("shared.configuration.app.136")}</h2>
                     <span className={`draft-label ${dirty ? "dirty" : ""}`}>
@@ -1982,8 +1945,7 @@ export default function App() {
                       <dl>
                         <div>
                           <dt>
-                            {isArpClient ||
-                            isCustomEthernet ||
+                            {isCustomEthernet ||
                             isIgmp ||
                             isMpls ||
                             isProfinet
@@ -2003,11 +1965,7 @@ export default function App() {
                                     ? customEthernetLinkDescription(
                                         selected.applied_config,
                                       )
-                                    : isArpClientConfig(selected.applied_config)
-                                      ? arpClientLinkDescription(
-                                          selected.applied_config,
-                                        )
-                                      : selected.applied_config.bind_ip}
+                                    : workspaceIpEndpoint(selected.applied_config)?.bind_ip}
                           </dd>
                         </div>
                         {!isArpClientConfig(selected.applied_config) &&
@@ -2046,8 +2004,6 @@ export default function App() {
                                   ? guideText("igmp.configuration.app.162")
                                   : isCustomEthernet
                                     ? guideText("custom-ethernet.configuration.app.163")
-                                    : isArpClient
-                                      ? guideText("arp-client.configuration.app.164")
                                       : isVxlan
                                         ? guideText("vxlan.configuration.app.165")
                                         : isBfd
@@ -2083,10 +2039,6 @@ export default function App() {
                                     ? customEthernetDescription(
                                         selected.applied_config,
                                       )
-                                    : isArpClientConfig(selected.applied_config)
-                                      ? arpClientDescription(
-                                          selected.applied_config,
-                                        )
                                       : isVxlanConfig(selected.applied_config)
                                         ? vxlanDescription(
                                             selected.applied_config,
@@ -2159,7 +2111,9 @@ export default function App() {
                                                                   selected.applied_config,
                                                                 )
                                                               ? `${guideText("shared.configuration.app.182")}${new TextEncoder().encode(selected.applied_config.response_body).length.toLocaleString()}${guideText("shared.configuration.app.183")}`
-                                                              : `${selected.applied_config.response_length.toLocaleString()}${guideText("shared.configuration.app.186")}${selected.applied_config.response_mode === "fixed" ? guideText("shared.configuration.app.184") : guideText("shared.configuration.app.185")}`}
+                                                              : isHttpConfig(selected.applied_config)
+                                                                ? `${selected.applied_config.response_length.toLocaleString()}${guideText("shared.configuration.app.186")}${selected.applied_config.response_mode === "fixed" ? guideText("shared.configuration.app.184") : guideText("shared.configuration.app.185")}`
+                                                                : null}
                           </dd>
                         </div>
                         {isMqttSnConfig(selected.applied_config) && (
@@ -2208,7 +2162,7 @@ export default function App() {
                       <p>{guideText("shared.configuration.app.055")}</p>
                     )}
                   </div>
-                </section>}
+                </section>
 
                 <section className="panel log-panel">
                   <div className="panel-heading">
@@ -2324,15 +2278,6 @@ export default function App() {
                   disconnected={Boolean(connectionError)}
                 />
               )}
-              {arpClientSelected && (
-                <ArpClientRuntimePanel
-                  key={arpClientSelected.id}
-                  id={arpClientSelected.id}
-                  containerId={arpClientSelected.container_id}
-                  status={arpClientSelected.status}
-                  disconnected={Boolean(connectionError)}
-                />
-              )}
               {vxlanSelected && (
                 <VxlanRuntimePanel
                   key={vxlanSelected.id}
@@ -2351,7 +2296,7 @@ export default function App() {
                   disconnected={Boolean(connectionError)}
                 />
               )}
-              <section className={arpClientSelected ? "panel connection-panel arp-connection-panel" : "panel connection-panel"}>
+              <section className="panel connection-panel">
                 <div className="panel-heading">
                   <h2 id="workspace-verification" tabIndex={-1}>{guideText("shared.connection.app.203")}</h2>
                   <span className="muted">{guideText("shared.connection.app.204")}</span>
@@ -2440,33 +2385,6 @@ export default function App() {
                       pathLabel="显式请求fixture"
                       reportLabel={customEthernetReportLabel}
                       showActualExchanges
-                    />
-                  </>
-                ) : arpClientSelected ? (
-                  <>
-                    {arpClientSelected.enabled && arpClientSelected.applied_config && (
-                      <ArpClientBudgetNotice config={arpClientSelected.applied_config} />
-                    )}
-                    <p className="arp-panel-note field-help">
-                      {(arpClientSelected.enabled ? arpClientSelected.applied_config : arpRequestForm)?.link.mode === "host-interface"
-                        ? guideText("arp-client.connection.app.062")
-                        : guideText("arp-client.connection.app.063")}
-                    </p>
-                    <ProtocolClientTests
-                      key={arpClientSelected.id}
-                      instance={arpClientSelected}
-                      protocolName="ARP Client"
-                      hasUnappliedConfig={arpClientSelected.enabled && appliedDiffers}
-                      operationsLocked={locked || displayedStatus === "sending" || displayedStatus === "stopping"}
-                      standalone={arpClientSelected.enabled ? undefined : {
-                        ready: Boolean(arpRequestForm && !arpClientSelected.current_operation),
-                        start: method => ({ endpoint: arpEndpoint + "/tests", body: { method, form: arpRequestForm } }),
-                        stopEndpoint: id => `${arpEndpoint}/tests/${encodeURIComponent(id)}/stop`,
-                      }}
-                      caseLabels={arpClientCaseLabels}
-                      pathLabel="反向对端"
-                      describeConfig={arpClientDescription}
-                      reportLabel={arpClientReportLabel}
                     />
                   </>
                 ) : vxlanSelected ? (
@@ -2620,8 +2538,6 @@ export default function App() {
                           ? guideText("igmp.connection.app.216")
                           : isCustomEthernet
                             ? guideText("custom-ethernet.connection.app.217")
-                            : isArpClient
-                              ? guideText("arp-client.connection.app.218")
                               : isVxlan
                                 ? guideText("vxlan.connection.app.219")
                                 : isBfd
@@ -2672,12 +2588,6 @@ export default function App() {
                                     customEthernetSelected.applied_config ||
                                       customEthernetSelected.config,
                                   )
-                                : arpClientSelected
-                                  ? connection?.endpoint ||
-                                    arpClientLinkDescription(
-                                      arpClientSelected.applied_config ||
-                                        arpClientSelected.config,
-                                    )
                                   : (isIec101
                                       ? connection?.endpoints?.single
                                       : null) ||
@@ -2694,8 +2604,6 @@ export default function App() {
                               ? guideText("igmp.connection.app.068")
                               : isCustomEthernet
                                 ? guideText("custom-ethernet.connection.app.069")
-                                : isArpClient
-                                  ? guideText("arp-client.connection.app.070")
                                   : isVxlan
                                     ? guideText("vxlan.connection.app.071")
                                     : isBfd
@@ -2739,10 +2647,6 @@ export default function App() {
                                 ? [
                                     guideText("custom-ethernet.connection.app.237"),
                                   ]
-                                : isArpClient
-                                  ? [
-                                      guideText("arp-client.connection.app.238"),
-                                    ]
                                   : isVxlan
                                     ? [guideText("vxlan.connection.app.239")]
                                     : isBfd
@@ -2824,12 +2728,6 @@ export default function App() {
                         onCopy={copy}
                       />
                     )}
-                    {isArpClient && (
-                      <ArpClientConnectionHelp
-                        connection={connection}
-                        onCopy={copy}
-                      />
-                    )}
                   </div>
                 </details>
               </section>
@@ -2873,11 +2771,6 @@ export default function App() {
                   <>
                     <code>{guideText("custom-ethernet.overview.app.257")}</code>
                     <span>{guideText("custom-ethernet.overview.app.258")}</span>
-                  </>
-                ) : isArpClient ? (
-                  <>
-                    <code>{guideText("arp-client.overview.app.259")}</code>
-                    <span>{guideText("arp-client.overview.app.260")}</span>
                   </>
                 ) : isVxlan ? (
                   <>

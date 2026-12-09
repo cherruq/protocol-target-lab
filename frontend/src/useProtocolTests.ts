@@ -134,7 +134,7 @@ export default function useProtocolTests<C>(instanceId: string) {
       window.clearInterval(timer);
     };
   }, [instanceId]);
-  async function start(method: string, override?: { endpoint: string; body: unknown }) {
+  async function start(method: string) {
     setSubmitting(true);
     setWaitingId("submitting");
     accepted.current = null;
@@ -144,7 +144,7 @@ export default function useProtocolTests<C>(instanceId: string) {
       const result = await testRequest<{
         test_id: string;
         session_id?: string;
-      }>(override?.endpoint ?? endpoint, override?.body ?? { method, path });
+      }>(endpoint, { method, path });
       if (!mounted.current) return;
       if (!result.test_id)
         throw new Error("测试接口没有返回受理 ID，请检查当前测试状态后重试。");
@@ -160,15 +160,6 @@ export default function useProtocolTests<C>(instanceId: string) {
       if (mounted.current) setSubmitting(false);
     }
   }
-  async function stop(stopEndpoint: string) {
-    try {
-      setStartError("");
-      await testRequest<void>(stopEndpoint, {});
-      await refresh(true);
-    } catch (error) {
-      if (mounted.current) setStartError((error as Error).message);
-    }
-  }
   return {
     snapshot,
     path,
@@ -179,6 +170,5 @@ export default function useProtocolTests<C>(instanceId: string) {
     submitting,
     waitingId,
     start,
-    stop,
   };
 }

@@ -15,11 +15,6 @@ import {
   positiveArpClientScenario,
   type ArpClientConfig,
 } from "../src/arp-client-config.ts";
-import {
-  currentArpClientRuntime,
-  arpPendingRemainingMs,
-  type ArpClientRuntimeEnvelope,
-} from "../src/arp-client-runtime.ts";
 import { workspaceIpEndpoint } from "../src/workspace-config.ts";
 import { defaults } from "../src/config.ts";
 import { bfdDefaults } from "../src/bfd-config.ts";
@@ -249,106 +244,5 @@ test("ARP report labels retain own applied mode/scenario/link and old IP endpoin
   assert.equal(
     workspaceIpEndpoint(iec101Defaults)?.port,
     iec101Defaults.single.port,
-  );
-});
-test("ARP pending deadline display stays distinct from last historical mapping and local IDs are never ACKs", () => {
-  const value: ArpClientRuntimeEnvelope = {
-    available: true,
-    source_container_id: "owned",
-    runtime: {
-      schema_version: 1,
-      protocol: "arp-client",
-      boot_id: "boot",
-      runtime_id: "nonce",
-      worker_ready_after_bind: true,
-      event_loop_age_ms: 5,
-      uptime_ms: 1000,
-      interface: {
-        name: "eth0",
-        ifindex: 2,
-        hardware_type: 1,
-        mac: arpClientDefaults.source_mac,
-      },
-      link_mode: "docker-bridge",
-      mode: "whois",
-      request_scenario: "normal",
-      pending: {
-        query_id: 2,
-        retry_index: 0,
-        sent_ms: 900,
-        deadline_ms: 1900,
-        expected_response: true,
-        unexpected_responses: 0,
-      },
-      last_mapping: {
-        query_id: 1,
-        received_ms: 500,
-        mapping_kind: "server_mac_for_target_ip",
-        mapping_mac: arpClientDefaults.server_mac,
-        mapping_ip: arpClientDefaults.server_ip,
-        response_sha256: "sha",
-      },
-      counters: {
-        queries_sent: 2,
-        resolved: 1,
-        timeouts: 0,
-        negative_silent: 0,
-        unexpected_responses: 0,
-        observed_frames: 1,
-        incoming_frames: 1,
-        rejected_frames: 0,
-        ignored_control: 0,
-        ignored_outgoing: 0,
-        log_dropped: 0,
-      },
-      next_event_id: 3,
-      cache_evictions: 0,
-      protocol_has_transaction_id: false,
-      late_identical_response_is_ambiguous: true,
-      response_ack_sent: false,
-      filter: { name: "arp-rarp-ethertype-v1", attached: true, sha256: "hash" },
-    },
-  };
-  const r = currentArpClientRuntime(value, "owned")!;
-  assert.equal(r.pending?.query_id, 2);
-  assert.equal(
-    currentArpClientRuntime(
-      {
-        ...value,
-        runtime: { ...r, pending: { ...r.pending!, expected_response: false } },
-      },
-      "owned",
-    )?.pending?.expected_response,
-    false,
-  );
-  assert.equal(
-    currentArpClientRuntime(
-      {
-        ...value,
-        runtime: { ...r, pending: { ...r.pending!, expected_response: null } },
-      } as unknown as ArpClientRuntimeEnvelope,
-      "owned",
-    ),
-    null,
-  );
-  assert.equal(r.last_mapping?.query_id, 1);
-  assert.equal(arpPendingRemainingMs(r, 200), 700);
-  assert.equal(arpPendingRemainingMs(r, 1000), 0);
-  assert.equal(r.counters.timeouts, 0);
-  assert.equal(arpPendingRemainingMs({ ...r, pending: null }, 0), null);
-  assert.equal(currentArpClientRuntime(value, "other"), null);
-  assert.equal(
-    currentArpClientRuntime({ ...value, available: false }, "owned"),
-    null,
-  );
-  assert.equal(
-    currentArpClientRuntime(
-      {
-        ...value,
-        runtime: { ...r, response_ack_sent: true },
-      } as unknown as ArpClientRuntimeEnvelope,
-      "owned",
-    ),
-    null,
   );
 });
