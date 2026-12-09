@@ -18,7 +18,7 @@
 #### Scenario: 角色名称和实际操作
 - **WHEN** 用户在 Web、目录 API 或 `plabctl` 中查看 MQTT、MQTT-SN、BFD 或 ARP
 - **THEN** 对应名称为 MQTT Broker、MQTT-SN Gateway、BFD Peer 和 ARP Client，角色依次为 `service`、`service`、`peer` 和 `client`
-- **AND** 工作区展示自己支持的操作。BFD Peer 和 ARP Client 提供各自的常驻实例操作，HTTP Client 提供请求操作
+- **AND** 工作区展示自己支持的操作。BFD Peer 提供常驻实例操作，HTTP Client 和 ARP Client 提供请求操作。仍在交接的旧 ARP 实例提供状态和显式停止入口
 
 ### Requirement: 公开 ID 切换
 
