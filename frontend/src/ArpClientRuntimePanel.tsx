@@ -34,19 +34,19 @@ export default function ArpClientRuntimePanel(target: RuntimeTarget) {
       age <= 2000,
     remaining = runtime ? arpPendingRemainingMs(runtime, elapsed) : null;
   return (
-    <section className="panel" aria-label="ARP-client 只读运行态">
+    <section className="panel arp-runtime-panel" aria-labelledby="arp-runtime-title">
       <div className="panel-heading">
-        <h2>{guideText("arp-client.runtime.arpclientruntimepanel.011")}</h2>
+        <h2 id="arp-runtime-title">{guideText("arp-client.runtime.arpclientruntimepanel.011")}</h2>
         <span className="muted">{guideText("arp-client.runtime.arpclientruntimepanel.012")}</span>
       </div>
-      <p>{guideText("arp-client.runtime.arpclientruntimepanel.001")}</p>
+      <p className="arp-panel-note field-help">{guideText("arp-client.runtime.arpclientruntimepanel.001")}</p>
       {error && (
-        <div className="test-error" role="alert">
+        <div className="arp-panel-note test-error" role="alert">
           {error}
         </div>
       )}
       {!runtime ? (
-        <p role="status">
+        <p className="arp-panel-note field-help" role="status">
           {target.disconnected
             ? guideText("arp-client.runtime.arpclientruntimepanel.002")
             : target.status !== "running"

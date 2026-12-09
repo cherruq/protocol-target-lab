@@ -2351,7 +2351,7 @@ export default function App() {
                   disconnected={Boolean(connectionError)}
                 />
               )}
-              <section className="panel connection-panel">
+              <section className={arpClientSelected ? "panel connection-panel arp-connection-panel" : "panel connection-panel"}>
                 <div className="panel-heading">
                   <h2 id="workspace-verification" tabIndex={-1}>{guideText("shared.connection.app.203")}</h2>
                   <span className="muted">{guideText("shared.connection.app.204")}</span>
@@ -2447,7 +2447,7 @@ export default function App() {
                     {arpClientSelected.enabled && arpClientSelected.applied_config && (
                       <ArpClientBudgetNotice config={arpClientSelected.applied_config} />
                     )}
-                    <p className="field-help">
+                    <p className="arp-panel-note field-help">
                       {(arpClientSelected.enabled ? arpClientSelected.applied_config : arpRequestForm)?.link.mode === "host-interface"
                         ? guideText("arp-client.connection.app.062")
                         : guideText("arp-client.connection.app.063")}

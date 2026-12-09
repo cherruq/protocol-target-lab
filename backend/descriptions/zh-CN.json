@@ -770,7 +770,7 @@
       ],
       "section": "connection",
       "topic": "连接与接入",
-      "text": "host内置测试只读按server_mac找本机唯一不同的真实Ethernet接口，无匹配/多匹配/同接口会明确不可用；实际还需真实L2路径。异机反向peer须显式选择自己的接口，Web不会自动SSH。"
+      "text": "宿主机链路的内置测试需要另一块与发送接口处于同一二层网络的本机网卡，且只有该网卡的 MAC 与表单中的对端 MAC 匹配。对端在另一台主机时，请在对端主机上手动运行反向工具。"
     },
     {
       "id": "arp-client.connection.app.063",
@@ -1322,7 +1322,7 @@
       ],
       "section": "runtime",
       "topic": "运行态与证据",
-      "text": "目标持续主动请求，无反向对端时重试和超时是正常运行行为。运行不等于已解析；pending与最近历史映射分别记录，不提供连接Up或响应ACK。"
+      "text": "此处显示旧版常驻 ARP 实例的运行态。有限次发送的进度和应答见上方「请求结果」。"
     },
     {
       "id": "arp-client.runtime.arpclientruntimepanel.002",
@@ -1340,7 +1340,7 @@
       ],
       "section": "runtime",
       "topic": "运行态与证据",
-      "text": "服务未运行，主动请求状态不可用。"
+      "text": "旧版常驻 ARP 实例未运行。"
     },
     {
       "id": "arp-client.runtime.arpclientruntimepanel.004",
@@ -9516,7 +9516,7 @@
       ],
       "section": "runtime",
       "topic": "运行态与证据",
-      "text": "ARP-client 只读运行态"
+      "text": "ARP Client 旧版运行态"
     },
     {
       "id": "arp-client.runtime.arpclientruntimepanel.012",
@@ -9525,7 +9525,7 @@
       ],
       "section": "runtime",
       "topic": "运行态与证据",
-      "text": "约每2秒采样 · 不生成回应"
+      "text": "只读 · 约每 2 秒更新"
     },
     {
       "id": "arp-client.runtime.arpclientruntimepanel.013",

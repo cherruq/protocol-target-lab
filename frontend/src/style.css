@@ -2394,6 +2394,36 @@ select:disabled {
   scrollbar-gutter: stable;
 }
 
+.arp-form-group {
+  min-width: 0;
+  margin: 0;
+  padding: 6px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+
+.arp-form-group + .arp-form-group { margin-block-start: 9px; }
+
+.arp-form-group legend {
+  padding-inline: 4px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.arp-interface-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px;
+}
+
+.arp-interface-picker .button {
+  min-height: 36px;
+  padding-block: 6px;
+  padding-inline: 8px;
+}
+
 .arp-form-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
@@ -2410,6 +2440,23 @@ select:disabled {
 .arp-send-area, .arp-details { display: grid; gap: 10px; }
 .arp-send-area p, .arp-details p { margin: 0; overflow-wrap: anywhere; }
 .arp-handoff { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.arp-panel-note {
+  margin: 10px 20px;
+  overflow-wrap: anywhere;
+}
+
+.arp-runtime-panel .arp-panel-note + .arp-panel-note { margin-block-start: 6px; }
+.arp-connection-panel .arp-panel-note { margin-block-end: 0; }
+.arp-connection-panel > .test-config-notice { margin-inline: 20px; }
+
+@media (max-width: 650px) {
+  .arp-runtime-panel .panel-heading,
+  .arp-connection-panel .panel-heading,
+  .arp-runtime-panel .applied-config { padding-inline: 16px; }
+  .arp-panel-note,
+  .arp-connection-panel > .test-config-notice { margin-inline: 16px; }
+}
 
 @media (max-width: 560px) {
   .arp-operation, .arp-request-fields, .arp-send-area, .arp-details { padding-inline: 14px; }

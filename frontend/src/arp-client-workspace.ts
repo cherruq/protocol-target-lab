@@ -13,6 +13,25 @@ export type ArpRequestForm = Omit<ArpClientConfig, "wire_profile" | "retries" | 
   count: number;
 };
 
+export type ArpInterface = {
+  name: string;
+  mac: string;
+  ipv4: string[];
+  up: boolean;
+};
+
+export function arpInterfaceSource(iface?: ArpInterface): Pick<ArpRequestForm, "source_mac" | "source_ip"> {
+  return {
+    source_mac: iface?.mac ?? "",
+    source_ip: iface?.ipv4.length === 1 ? iface.ipv4[0] : null,
+  };
+}
+
+export function arpRequestPayload(form: ArpRequestForm): ArpRequestForm {
+  // Host source IPv4 stays in the draft so it can be restored when leaving RARP.
+  return form.mode === "rarp" && form.source_ip !== null ? { ...form, source_ip: null } : form;
+}
+
 export type ArpLimits = {
   min_timeout_ms: number;
   max_timeout_ms: number;
@@ -86,11 +105,15 @@ export type ModeDrafts = Partial<Record<ArpClientMode, ModeFields>>;
 export function switchArpMode(form: ArpRequestForm, mode: ArpClientMode, drafts: ModeDrafts): ArpRequestForm {
   if (mode === form.mode) return form;
   const { source_ip, server_mac, server_ip, assigned_ip, request_scenario } = form;
-  drafts[form.mode] = { source_ip, server_mac, server_ip, assigned_ip, request_scenario };
+  const host = form.link.mode === "host-interface";
+  drafts[form.mode] = {
+    source_ip: host ? drafts[form.mode]?.source_ip ?? null : source_ip,
+    server_mac, server_ip, assigned_ip, request_scenario,
+  };
   const saved = drafts[mode];
   return {
     ...form,
-    source_ip: saved?.source_ip ?? (mode === "rarp" ? null : arpClientDefaults.source_ip),
+    source_ip: host ? source_ip : saved?.source_ip ?? (mode === "rarp" ? null : arpClientDefaults.source_ip),
     server_mac: saved?.server_mac ?? arpClientDefaults.server_mac,
     server_ip: saved?.server_ip ?? arpClientDefaults.server_ip,
     assigned_ip: mode === "rarp" ? saved?.assigned_ip ?? arpClientDefaults.assigned_ip : null,
@@ -121,7 +144,7 @@ export function prepareArpSingle(form: ArpRequestForm, saved: ArpRequestForm, li
 
 export function validateArpRequest(form: ArpRequestForm, limits: ArpLimits) {
   if (form.link.mode === "host-interface" && !/^[a-z0-9_][a-z0-9_.-]{0,14}$/i.test(form.link.interface))
-    return { field: "interface", message: "请填写现有的以太网接口名称。" };
+    return { field: "interface", message: "请选择以太网接口。" };
   if (!isMac(form.source_mac)) return { field: "source_mac", message: "请输入有效的源 MAC。" };
   if (!isMac(form.server_mac) || form.server_mac.toLowerCase() === form.source_mac.toLowerCase())
     return { field: "server_mac", message: "请输入有效且不同于源 MAC 的对端 MAC。" };
