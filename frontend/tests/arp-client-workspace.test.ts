@@ -60,3 +60,15 @@ test("host operation switches retain the chosen source without submitting a hidd
   assert.equal(inarp.source_ip, initial.source_ip);
   assert.deepEqual(switchArpMode(inarp, "whois", drafts), initial);
 });
+
+test("normal WHOIS strips a previously saved peer while explicit test modes still need it", () => {
+  const old = { ...arpRequestDefaults, server_mac: "02:00:00:00:01:20" };
+  assert.equal(arpRequestPayload(old).server_mac, null);
+  assert.equal(validateArpRequest(arpRequestPayload(old), limits), null);
+  const abnormal = { ...old, request_scenario: { mode: "wrong-target-ip" as const } };
+  assert.equal(arpRequestPayload(abnormal).server_mac, old.server_mac);
+  assert.equal(validateArpRequest({ ...abnormal, server_mac: null }, limits)?.field, "server_mac");
+  for (const mode of ["inarp", "rarp", "response-fuzz"] as const) {
+    assert.equal(validateArpRequest({ ...switchArpMode(old, mode, {}), server_mac: null }, limits)?.field, "server_mac");
+  }
+});

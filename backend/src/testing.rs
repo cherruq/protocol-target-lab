@@ -574,6 +574,9 @@ async fn prepare_arp_test(
         manager.arp_workspace.saved().await.unwrap_or(seed)
     };
     let config = form.worker_config()?;
+    config
+        .peer_mac()
+        .context("ARP verification requires a test form with an explicit responder MAC")?;
     request.validate_for(&ProtocolConfig::ArpClient(config.clone()))?;
     if !config.link.is_bridge() {
         crate::l2::host_interface(&config, true).await?;
@@ -1016,7 +1019,7 @@ async fn run_client(
             ),
         ];
         if c.link.is_bridge() {
-            flags.extend(["--mac-address".into(), c.server_mac.clone()]);
+            flags.extend(["--mac-address".into(), c.peer_mac()?.into()]);
         }
         args.splice(index..index, flags);
         args.extend([

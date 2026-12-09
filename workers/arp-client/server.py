@@ -92,7 +92,7 @@ class Worker:
             "query_sent", qid, attempt_id=qid, retry_index=self.retry,
             sent_ms=self.ms(sent), deadline_ms=self.ms(deadline),
             expected_response=positive(self.cfg),
-            expected_mapping=mapping(self.cfg) if positive(self.cfg) else None,
+            expected_mapping=mapping(self.cfg) if positive(self.cfg) and self.cfg["server_mac"] is not None else None,
             wire=summary(raw), request_intent=summary(intent),
         )
 
@@ -169,7 +169,7 @@ class Worker:
                 validate_reply(frame,self.cfg)
             except PacketError as error:
                 self.counters['rejected_frames']+=1;self.event('rejected',qid,reason=str(error),received_event_id=received['event_id'],response_sha256=sha,unexpected=unexpected);return
-            value={'query_id':qid,'received_ms':self.ms(now),**mapping(self.cfg),'response_sha256':sha}
+            value={'query_id':qid,'received_ms':self.ms(now),**mapping(self.cfg, frame['sender_mac']),'response_sha256':sha}
             self.last_mapping=value;self.counters['resolved']+=1
             self.event('mapping_resolved',qid,mapping=value,received_event_id=received['event_id'],response_sha256=sha,protocol_has_transaction_id=False,response_ack_sent=False)
             self.finish_round(p, now, "mapped", mapping=value)
@@ -314,6 +314,8 @@ def main():
         parser.error("--round requires --control")
     try:
         cfg=load_config(args.config_json);runtime=os.environ.get('PLAB_RUNTIME_ID','')
+        if cfg['server_mac'] is None and args.finite_count is None:
+            raise ValueError('WHOIS without a peer MAC requires finite mode')
         if not re.fullmatch('[0-9a-f]{32}',runtime):raise ValueError('PLAB_RUNTIME_ID requires32 lowercase hex')
     except (ValueError,TypeError) as error:print(json.dumps({'event':'config_error','error':str(error)[:256]}),flush=True);return 2
     worker=Worker(cfg,runtime,args.finite_count)

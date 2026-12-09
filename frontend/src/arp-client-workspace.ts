@@ -7,7 +7,8 @@ import { validIpv4 } from "./dns-config.ts";
 
 export const arpEndpoint = "/api/clients/arp-client";
 
-export type ArpRequestForm = Omit<ArpClientConfig, "wire_profile" | "retries" | "source_ip" | "assigned_ip"> & {
+export type ArpRequestForm = Omit<ArpClientConfig, "wire_profile" | "retries" | "source_ip" | "assigned_ip" | "server_mac"> & {
+  server_mac: string | null;
   source_ip: string | null;
   assigned_ip: string | null;
   count: number;
@@ -27,7 +28,12 @@ export function arpInterfaceSource(iface?: ArpInterface): Pick<ArpRequestForm, "
   };
 }
 
+export function isNormalWhois(form: ArpRequestForm) {
+  return form.mode === "whois" && form.request_scenario.mode === "normal";
+}
+
 export function arpRequestPayload(form: ArpRequestForm): ArpRequestForm {
+  if (isNormalWhois(form)) return { ...form, server_mac: null };
   // Host source IPv4 stays in the draft so it can be restored when leaving RARP.
   return form.mode === "rarp" && form.source_ip !== null ? { ...form, source_ip: null } : form;
 }
@@ -83,7 +89,7 @@ export const arpRequestDefaults: ArpRequestForm = {
   link: arpClientDefaults.link,
   source_mac: arpClientDefaults.source_mac,
   source_ip: arpClientDefaults.source_ip,
-  server_mac: arpClientDefaults.server_mac,
+  server_mac: null,
   server_ip: arpClientDefaults.server_ip,
   assigned_ip: null,
   mode: arpClientDefaults.mode,
@@ -114,7 +120,7 @@ export function switchArpMode(form: ArpRequestForm, mode: ArpClientMode, drafts:
   return {
     ...form,
     source_ip: host ? source_ip : saved?.source_ip ?? (mode === "rarp" ? null : arpClientDefaults.source_ip),
-    server_mac: saved?.server_mac ?? arpClientDefaults.server_mac,
+    server_mac: saved ? saved.server_mac : mode === "whois" ? null : arpClientDefaults.server_mac,
     server_ip: saved?.server_ip ?? arpClientDefaults.server_ip,
     assigned_ip: mode === "rarp" ? saved?.assigned_ip ?? arpClientDefaults.assigned_ip : null,
     request_scenario: saved?.request_scenario ?? { mode: arpClientAllowedScenarios[mode][0] },
@@ -146,7 +152,8 @@ export function validateArpRequest(form: ArpRequestForm, limits: ArpLimits) {
   if (form.link.mode === "host-interface" && !/^[a-z0-9_][a-z0-9_.-]{0,14}$/i.test(form.link.interface))
     return { field: "interface", message: "请选择以太网接口。" };
   if (!isMac(form.source_mac)) return { field: "source_mac", message: "请输入有效的源 MAC。" };
-  if (!isMac(form.server_mac) || form.server_mac.toLowerCase() === form.source_mac.toLowerCase())
+  if (!isNormalWhois(form) &&
+      (form.server_mac === null || !isMac(form.server_mac) || form.server_mac.toLowerCase() === form.source_mac.toLowerCase()))
     return { field: "server_mac", message: "请输入有效且不同于源 MAC 的对端 MAC。" };
   if (!isRoleIp(form.server_ip)) return { field: "server_ip", message: "请输入有效的对端 IPv4 地址。" };
   if (form.mode !== "rarp" && (!isRoleIp(form.source_ip) || form.source_ip === form.server_ip))

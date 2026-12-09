@@ -12,8 +12,14 @@ Web SHALL 提供 ARP WHOIS、ARP 应答测试、RARP 和 InARP。所选操作决
 
 #### Scenario: 切换查询操作
 - **WHEN** 用户切换 ARP WHOIS、ARP 应答测试、InARP 和 RARP
-- **THEN** WHOIS 与 ARP 应答测试显示目标 IP 和预期对端 MAC，InARP 显示已知对端 MAC 和预期对端 IP，RARP 显示预期分配 IP 和应答方身份
+- **THEN** WHOIS 正常查询显示目标 IP，WHOIS 其他场景与 ARP 应答测试显示目标 IP 和预期对端 MAC，InARP 显示已知对端 MAC 和预期对端 IP，RARP 显示预期分配 IP 和应答方身份
 - **AND** 页面展示与所选操作相容的请求场景，提交使用当前操作的地址规则
+
+#### Scenario: WHOIS 查询未知 MAC
+- **WHEN** 用户为正常 WHOIS 选择链路、填写目标 IPv4 并发送
+- **THEN** 请求页无需对端 MAC，工作区按提交的目标 IPv4 广播查询
+- **AND** 每轮从符合请求地址和本机收件条件的首个有效 ARP 应答提取 MAC，且应答的以太网源 MAC 必须与 ARP 发送方 MAC 一致
+- **AND** 本轮未收到符合条件的应答时显示超时
 
 #### Scenario: 请求使用宿主机接口
 - **WHEN** 用户选择宿主机链路

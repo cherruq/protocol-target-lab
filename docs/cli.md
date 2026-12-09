@@ -634,7 +634,9 @@ The default link is `{"mode":"docker-bridge"}`; explicit existing-NIC mode is
 source_mac. `runtime arp-client` reads a legacy instance's readiness, pending
 attempt and mapping history. `tests run arp-client --method ALL` uses the last
 accepted request, or the saved ARP instance configuration when no request has
-been accepted. An enabled legacy instance is verified against its applied pair.
+been accepted. After a discovery with no peer MAC, submit an explicit form with
+a responder MAC through the verification API. An enabled legacy instance is
+verified against its applied pair.
 OBSERVE_REQUEST, MAPPING, REJECT_REPLY and TIMEOUT each run twice. Negative
 MAPPING injects a complete normal reply and proves it cannot resolve; TIMEOUT
 requires the actual pending deadline, with ordinary kernel ARP control traffic

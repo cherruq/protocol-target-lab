@@ -7,6 +7,7 @@ use std::time::Duration;
 
 pub const TASK_LABEL: &str = "io.protocol-target-lab.arp-client-task";
 const CAPABILITY: &str = "io.protocol-target-lab.arp-client-finite-schema";
+const WHOIS_DISCOVERY: &str = "io.protocol-target-lab.arp-client-whois-discovery-schema";
 const CONTROL: &str = "/opt/protocol-target-lab/server.py";
 
 pub fn task_instance(deployment: &str) -> String {
@@ -46,14 +47,22 @@ impl Source {
         let instance = task_instance(deployment);
         let protocol = ProtocolConfig::ArpClient(config.clone());
         let image = docker::prepare_image(settings.image_for("arp-client"), &protocol).await?;
-        if count.is_some() {
+        if count.is_none() {
+            config.peer_mac()?;
+        } else {
             let rows: Vec<Value> =
                 serde_json::from_str(&docker::cmd(&["image", "inspect", &image]).await?)?;
-            if rows
+            let row = rows
                 .first()
-                .is_none_or(|row| row["Config"]["Labels"][CAPABILITY] != "1")
-            {
+                .context("ARP image inspect returned no metadata")?;
+            let labels = &row["Config"]["Labels"];
+            if labels[CAPABILITY] != "1" {
                 bail!("ARP image does not support finite requests; import matching assets");
+            }
+            if config.server_mac.is_none() && labels[WHOIS_DISCOVERY] != "1" {
+                bail!(
+                    "ARP image does not support WHOIS without a peer MAC; import matching assets"
+                );
             }
         }
         l2::preflight(deployment, &instance, config, None, None).await?;
@@ -175,7 +184,7 @@ mod tests {
     #[ignore = "requires the local Docker daemon and the built ARP image"]
     async fn finite_resource_lifecycle() -> Result<()> {
         let mut settings = Settings::env()?;
-        settings.arp_client_image = "protocol-target-lab/arp-client:0.2.0".into();
+        settings.arp_client_image = "protocol-target-lab/arp-client:0.3.0".into();
         let mut config = ArpClientConfig {
             timeout_ms: 250,
             ..ArpClientConfig::default()

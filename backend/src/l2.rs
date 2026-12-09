@@ -132,7 +132,9 @@ async fn validate_members(
             || labels[PARENT_NONCE].as_str()
                 != source.and_then(|s| s["Config"]["Labels"][RUNTIME_LABEL].as_str())
             || peer["Image"] != source.unwrap()["Image"]
-            || endpoint["MacAddress"] != c.server_mac
+            || c.server_mac
+                .as_deref()
+                .is_none_or(|mac| endpoint["MacAddress"] != mac)
         {
             bail!(
                 "config.link: foreign endpoint on owned ARP network; refusing to detach or remove it"
@@ -149,14 +151,12 @@ fn check_mac_conflicts(n: &Value, c: &ArpClientConfig, source: Option<&str>) -> 
             .context("ARP bridge device missing")?
     ))
     .context("config.link: owned bridge actual MAC unavailable")?;
-    if [c.source_mac.as_str(), c.server_mac.as_str()].contains(&gateway_mac.trim()) {
+    let matches_role = |mac: &str| mac == c.source_mac || c.server_mac.as_deref() == Some(mac);
+    if matches_role(gateway_mac.trim()) {
         bail!("config.mac: source/server MAC conflicts with owned bridge gateway MAC");
     }
     for (cid, e) in members(n)? {
-        if Some(cid.as_str()) != source
-            && [c.source_mac.as_str(), c.server_mac.as_str()]
-                .contains(&e["MacAddress"].as_str().unwrap_or(""))
-        {
+        if Some(cid.as_str()) != source && e["MacAddress"].as_str().is_some_and(matches_role) {
             bail!("config.mac: role conflicts with an existing link endpoint");
         }
     }
@@ -350,9 +350,10 @@ fn ethernet(v: &Value, mac: &str) -> bool {
 pub async fn host_interface(c: &ArpClientConfig, peer: bool) -> Result<String> {
     let rows = interfaces().await?;
     if peer {
+        let peer_mac = c.peer_mac()?;
         let matches = rows
             .iter()
-            .filter(|v| ethernet(v, &c.server_mac))
+            .filter(|v| ethernet(v, peer_mac))
             .collect::<Vec<_>>();
         if matches.len() != 1 || matches[0]["ifname"] == c.link.interface() {
             bail!(

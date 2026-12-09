@@ -43,12 +43,16 @@ def validate_config(value):
     if c['link'].get('mode')=='docker-bridge':exact(c['link'],('mode',))
     elif c['link'].get('mode')=='host-interface':exact(c['link'],('mode','interface'));iface(c['link']['interface'])
     else:raise ValueError('unsupported link mode')
-    for k in ('source_mac','server_mac'):c[k]=mac_text(mac(c[k]))
+    c['source_mac']=mac_text(mac(c['source_mac']))
+    if c['server_mac'] is not None:
+        c['server_mac']=mac_text(mac(c['server_mac']))
     for k in ('source_ip','server_ip','assigned_ip'):c[k]=ipv4(c[k])
     if c['source_mac']==c['server_mac'] or c['source_ip']==c['server_ip']:raise ValueError('source/server roles must differ')
     if type(c['mode']) is not str or c['mode'] not in MODES:raise ValueError('unsupported mode')
     exact(c['request_scenario'],('mode',));s=c['request_scenario']['mode']
     if type(s) is not str or s not in SCENARIOS:raise ValueError('unsupported request scenario')
+    if c['server_mac'] is None and (c['mode']!='whois' or s!='normal'):
+        raise ValueError('peer MAC required outside normal WHOIS')
     if s in ('wrong-target-ip','nonzero-whois-tha') and c['mode'] not in ('whois','response-fuzz'):raise ValueError('scenario requires whois role')
     if s in ('unknown-tha','nonzero-rarp-proto') and c['mode']!='rarp':raise ValueError('scenario requires rarp')
     if s=='wrong-target-mac' and c['mode']!='inarp':raise ValueError('scenario requires inarp')
@@ -63,9 +67,11 @@ def encode(dst,src,et,op,sha,spa,tha,tpa,padding=b''):
     raw=dst+src+struct.pack('!HHHBBH',et,1,0x0800,6,4,op)+sha+spa+tha+tpa+padding
     return raw+bytes(max(0,60-len(raw)))
 def request(c):
-    sm=mac(c['source_mac']);dm=mac(c['server_mac']);sip=socket.inet_aton(c['source_ip']);dip=socket.inet_aton(c['server_ip']);mode=c['mode']
+    sm=mac(c['source_mac']);sip=socket.inet_aton(c['source_ip']);dip=socket.inet_aton(c['server_ip']);mode=c['mode']
     if mode=='rarp':dst,et,op,spa,tha,tpa=BROADCAST,0x8035,3,bytes(4),sm,bytes(4)
-    elif mode=='inarp':dst,et,op,spa,tha,tpa=dm,0x0806,8,sip,dm,bytes(4)
+    elif mode=='inarp':
+        dm=mac(c['server_mac'])
+        dst,et,op,spa,tha,tpa=dm,0x0806,8,sip,dm,bytes(4)
     else:dst,et,op,spa,tha,tpa=BROADCAST,0x0806,1,sip,bytes(6),dip
     intent=encode(dst,sm,et,op,sm,spa,tha,tpa);s=c['request_scenario']['mode']
     if s=='wrong-target-ip':tpa=tpa[:3]+bytes([tpa[3]^1])
@@ -86,12 +92,27 @@ def decode(raw):
     if (hw,pr,hl,pl)!=(1,0x0800,6,4):raise PacketError('unsupported_address_declaration')
     if len(raw)<42:raise PacketError('short_arp_addresses')
     return {'ethernet_destination':mac_text(raw[:6]),'ethernet_source':mac_text(raw[6:12]),'ether_type':et,'hardware_type':hw,'protocol_type':pr,'hardware_size':hl,'protocol_size':pl,'opcode':op,'sender_mac':mac_text(raw[22:28]),'sender_ip':socket.inet_ntoa(raw[28:32]),'target_mac':mac_text(raw[32:38]),'target_ip':socket.inet_ntoa(raw[38:42]),'padding':summary(raw[42:])}
-def mapping(c):
-    mode=c['mode'];return {'mapping_kind':'assigned_ip_for_target_mac' if mode=='rarp' else 'server_ip_for_known_mac' if mode=='inarp' else 'server_mac_for_target_ip','mapping_mac':c['source_mac'] if mode=='rarp' else c['server_mac'],'mapping_ip':c['assigned_ip'] if mode=='rarp' else c['server_ip']}
+def mapping(c, sender_mac=None):
+    mode=c['mode'];return {'mapping_kind':'assigned_ip_for_target_mac' if mode=='rarp' else 'server_ip_for_known_mac' if mode=='inarp' else 'server_mac_for_target_ip','mapping_mac':c['source_mac'] if mode=='rarp' else sender_mac or c['server_mac'],'mapping_ip':c['assigned_ip'] if mode=='rarp' else c['server_ip']}
 def validate_reply(p,c):
-    et,op=(0x8035,4) if c['mode']=='rarp' else (0x0806,9 if c['mode']=='inarp' else 2)
-    for k,v in [('ether_type',et),('opcode',op),('ethernet_source',c['server_mac']),('ethernet_destination',c['source_mac']),('sender_mac',c['server_mac']),('sender_ip',c['server_ip']),('target_mac',c['source_mac']),('target_ip',c['assigned_ip'] if c['mode']=='rarp' else c['source_ip'])]:
-        if p[k]!=v:raise PacketError('wrong_'+k)
+    et, op = (0x8035, 4) if c['mode'] == 'rarp' else (0x0806, 9 if c['mode'] == 'inarp' else 2)
+    sender = p['sender_mac']
+    peer = c['server_mac'] or sender
+    target_ip = c['assigned_ip'] if c['mode'] == 'rarp' else c['source_ip']
+    for key, expected in (
+        ('ether_type', et), ('opcode', op), ('ethernet_source', peer),
+        ('ethernet_destination', c['source_mac']), ('sender_mac', peer),
+        ('sender_ip', c['server_ip']), ('target_mac', c['source_mac']), ('target_ip', target_ip),
+    ):
+        if p[key] != expected:
+            raise PacketError('wrong_' + key)
+    if c['server_mac'] is None:
+        try:
+            mac(sender)
+        except ValueError as error:
+            raise PacketError('invalid_sender_mac') from error
+        if sender == c['source_mac']:
+            raise PacketError('sender_mac_equals_source')
 
 def classify(raw,meta,c,interface):
     """Candidate ownership is narrower than peer MAC: control ARP is unrelated."""
@@ -100,14 +121,19 @@ def classify(raw,meta,c,interface):
     if meta['interface']!=interface['name'] or meta['ifindex']!=interface['ifindex'] or meta['hardware_type']!=1:return 'malformed'
     if len(raw)<14:return 'malformed'
     if meta['hardware_address']!=mac_text(raw[6:12]):return 'malformed'
-    if raw[6:12]!=mac(c['server_mac']) or raw[:6] not in (mac(c['source_mac']),BROADCAST):return 'unrelated'
+    peer = c['server_mac']
+    if (peer is not None and raw[6:12] != mac(peer)) or raw[:6] not in (mac(c['source_mac']), BROADCAST):
+        return 'unrelated'
     if len(raw)<22:return 'malformed'
     et=int.from_bytes(raw[12:14],'big');hw,pr,hl,pl,op=struct.unpack('!HHBBH',raw[14:22])
     if et not in (0x0806,0x8035) or op not in (2,4,9):return 'unrelated'
     if (hw,pr,hl,pl)!=(1,0x0800,6,4) or len(raw)<32:return 'malformed'
     target=c['assigned_ip'] if c['mode']=='rarp' else c['source_ip']
-    if raw[28:32]!=socket.inet_aton(c['server_ip']) and not (len(raw)>=42 and raw[38:42]==socket.inet_aton(target)):return 'unrelated'
-    return 'candidate'
+    sender_ip_matches = raw[28:32] == socket.inet_aton(c['server_ip'])
+    target_ip_matches = len(raw) >= 42 and raw[38:42] == socket.inet_aton(target)
+    if peer is None:
+        return 'candidate' if (et, op) == (0x0806, 2) and sender_ip_matches and target_ip_matches else 'unrelated'
+    return 'candidate' if sender_ip_matches or target_ip_matches else 'unrelated'
 
 def case_budgets(c,method):
     if method not in METHODS+('ALL',):raise ValueError('unsupported test method')

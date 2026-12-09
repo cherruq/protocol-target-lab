@@ -1,4 +1,7 @@
-use super::{ArpClientConfig, Link, Mode, Scenario, WireProfile, deserialize_mac, role_ip};
+use super::{
+    ArpClientConfig, Link, Mode, Scenario, WireProfile, deserialize_mac, deserialize_optional_mac,
+    role_ip,
+};
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 
@@ -14,8 +17,8 @@ pub struct Form {
     #[serde(deserialize_with = "deserialize_mac")]
     pub source_mac: String,
     pub source_ip: Option<String>,
-    #[serde(deserialize_with = "deserialize_mac")]
-    pub server_mac: String,
+    #[serde(default, deserialize_with = "deserialize_optional_mac")]
+    pub server_mac: Option<String>,
     pub server_ip: String,
     pub assigned_ip: Option<String>,
     pub mode: Mode,
@@ -158,6 +161,29 @@ mod tests {
             interface: "../ens3".into(),
         };
         assert!(form.worker_config().is_err());
+    }
+
+    #[test]
+    fn normal_whois_can_omit_peer_mac_without_changing_legacy_config() {
+        let legacy = ArpClientConfig::default();
+        let known = Form::from_legacy(&legacy);
+        assert_eq!(known.worker_config().unwrap().server_mac, legacy.server_mac);
+        let mut request = serde_json::to_value(&known).unwrap();
+        request.as_object_mut().unwrap().remove("server_mac");
+        let mut discovery: Form = serde_json::from_value(request).unwrap();
+        let worker = discovery.worker_config().unwrap();
+        assert!(worker.server_mac.is_none());
+        assert!(worker.validate_legacy().is_err());
+        assert!(worker.test_budget("ALL").is_err());
+
+        discovery.request_scenario = Scenario::WrongTargetIp {};
+        assert!(discovery.worker_config().is_err());
+        discovery.request_scenario = Scenario::Normal {};
+        for mode in [Mode::ResponseFuzz, Mode::Inarp, Mode::Rarp] {
+            discovery.mode = mode;
+            discovery.assigned_ip = (mode == Mode::Rarp).then(|| "198.18.1.11".into());
+            assert!(discovery.worker_config().is_err());
+        }
     }
 
     #[test]

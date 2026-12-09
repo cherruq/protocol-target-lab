@@ -14,6 +14,6 @@ install -m0644 LICENSE "$context/LICENSE"
 install -m0644 workers/arp-client/server.py workers/arp-client/client.py workers/arp-client/arp_wire.py "$context/workers/arp-client/"
 install -m0644 images/arp-client/Dockerfile images/arp-client/dependencies.lock.json images/arp-client/NOTICE "$context/images/arp-client/"
 docker build --network=none --pull=false --build-arg "BASE_IMAGE=$base_image" --tag "$image" \
-    --label org.opencontainers.image.title=protocol-target-lab-arp-client --label org.opencontainers.image.version=0.2.0 \
+    --label org.opencontainers.image.title=protocol-target-lab-arp-client --label org.opencontainers.image.version=0.3.0 \
     -f "$context/images/arp-client/Dockerfile" "$context"
 docker image inspect "$image" > dist/arp-client-image-inspect.json

@@ -59,6 +59,31 @@ class Tests(unittest.TestCase):
         tick(w, 15)
         self.assertEqual(len(w.transport.sent), 2)
 
+    def test_whois_reports_the_first_matching_observed_mac_in_each_round(self):
+        config = a.validate_config(dict(a.DEFAULT_CONFIG, server_mac=None))
+        w = worker(config, finite_count=2)
+        for number, actual_mac in enumerate(("02:00:00:00:aa:20", "02:00:00:00:bb:20"), 1):
+            with patch("server.time.monotonic", return_value=10 + number):
+                w.control_round("send", w.runtime, number)
+            request = a.decode(w.transport.sent[-1])
+            self.assertEqual(request["ethernet_destination"], "ff:ff:ff:ff:ff:ff")
+            self.assertEqual(request["target_ip"], config["server_ip"])
+            peer = dict(config, server_mac=actual_mac)
+            reply = response_bytes(peer)
+            wrong_sender = reply[:22] + a.mac("02:00:00:00:aa:21") + reply[28:]
+            bad_ip = reply[:28] + socket.inet_aton("198.18.1.21") + reply[32:]
+            local_claim = response_bytes(dict(peer, server_mac=config["source_mac"]))
+            zero_mac = reply[:6] + bytes(6) + reply[12:22] + bytes(6) + reply[28:]
+            for unrelated in (wrong_sender, bad_ip, local_claim, zero_mac):
+                process(w, unrelated, t=10 + number + 0.1)
+            process(w, reply, t=10 + number + 0.2, packet_type=4)
+            self.assertEqual(w.control_round("get", w.runtime, number)["status"], "pending")
+            process(w, reply, t=10 + number + 0.3)
+            result = w.control_round("get", w.runtime, number)
+            self.assertEqual(result["status"], "mapped")
+            self.assertEqual(result["mapping"]["mapping_mac"], actual_mac)
+            self.assertEqual(result["mapping"]["mapping_ip"], config["server_ip"])
+
     def test_finite_failed_send_is_retained_without_retry(self):
         w = worker(finite_count=1)
         with patch.object(w.transport, "send", side_effect=OSError("interface down")) as send:

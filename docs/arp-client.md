@@ -14,9 +14,15 @@ control repeated sending.
 
 | Operation | Request fields | Expected reply fields |
 |---|---|---|
-| ARP WHOIS and ARP response testing | Source IP, target IP | Peer MAC |
+| ARP WHOIS, normal query | Source IPv4, target IPv4 | First matching reply supplies the MAC |
+| ARP WHOIS, other scenarios, and ARP response testing | Source IPv4, target IPv4 | Peer MAC |
 | RARP | The source MAC identifies the queried host | Responder MAC and IP, assigned IP |
 | InARP | Source IP, known peer MAC | Peer IP |
+
+Normal WHOIS broadcasts for the selected target IPv4 on the selected link. It
+reports the first matching received reply in each round. The reply must address
+the local request and its Ethernet source must match its ARP sender MAC. The
+isolated Docker Bridge is limited to its own Layer 2 network.
 
 The Web form omits source IPv4 for RARP. The normal RARP request uses the
 protocol address defined by the wire profile.
@@ -150,7 +156,8 @@ control ARP and role/OS-IP collisions are not filtered away to manufacture a pas
 
 ## Finite worker image
 
-Finite runs require image 0.2.0 with the ARP finite capability label. Each task
+Image 0.3.0 supports normal WHOIS discovery. Finite requests with a configured
+peer also work with image 0.2.0. Each task
 uses a checked source container and its configured L2 path. The manager issues
 one round at a time through a socket internal to that container. The existing
 TCP observer serves read-only state. The manager confirms missing round
@@ -182,6 +189,10 @@ form, limits, legacy status, and current run. Submit to
 `request_scenario`, `timeout_ms`, `count`, and `interval_ms`. Only
 RARP uses `assigned_ip`. RARP also accepts an omitted `source_ip`.
 
+For a normal WHOIS run, omit `server_mac` or send it as `null` to discover
+the peer MAC. Existing callers that send a peer MAC still pin the reply to
+that address. Other modes and scenarios require a peer MAC.
+
 A 202 receipt identifies the run. Use `GET /api/clients/arp-client/runs/{id}`
 to read its results. Stop it with `POST /api/clients/arp-client/runs/{id}/stop`.
 A planned round can be skipped before dispatch. A dispatched round can settle
@@ -198,7 +209,9 @@ incomplete run and retains the last accepted form.
 To run verification via the API, submit the form and a case name to
 `POST /api/clients/arp-client/tests`. With no legacy requester running,
 `plabctl tests run arp-client` uses the last accepted form or the saved legacy
-configuration as its initial parameters. The manager prepares its own requester
+configuration as its initial parameters. If the last request was a discovery
+with no peer MAC, submit an explicit test form with the responder MAC through
+the verification API. The manager prepares its own requester
 and inverse peer and releases both after validation. The normal request and
 verification tasks exclude each other. The verification receipt provides a
 `test_id`, the existing instance test status reports progress, and
