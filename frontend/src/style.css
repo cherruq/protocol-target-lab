@@ -748,6 +748,11 @@ select {
   height: 36px;
 }
 
+select {
+  /* Leave room for fallback font glyphs in the native control. */
+  padding-block: 4px;
+}
+
 input:hover,
 textarea:hover,
 select:hover:not(:disabled) {
