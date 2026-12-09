@@ -743,13 +743,13 @@ select {
   transition: border-color 0.15s;
 }
 
-input,
-select {
+input {
   height: 36px;
 }
 
 select {
   /* Leave room for fallback font glyphs in the native control. */
+  min-height: 38px;
   padding-block: 4px;
 }
 
