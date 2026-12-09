@@ -112,7 +112,7 @@ impl Scenario {
         }
     }
 }
-fn normalized_mac(value: &str) -> Result<String> {
+pub(super) fn normalized_mac(value: &str) -> Result<String> {
     let octets = value.split(':').collect::<Vec<_>>();
     if octets.len() != 6
         || octets
@@ -135,12 +135,25 @@ fn deserialize_mac<'de, D: serde::Deserializer<'de>>(
 ) -> std::result::Result<String, D::Error> {
     normalized_mac(&String::deserialize(d)?).map_err(serde::de::Error::custom)
 }
-fn role_ip(value: &str) -> Result<std::net::Ipv4Addr> {
+pub(super) fn role_ip(value: &str) -> Result<std::net::Ipv4Addr> {
     let ip: std::net::Ipv4Addr = value.parse().context("config.ipv4: expected dotted IPv4")?;
     if ip.octets()[0] == 0 || ip.is_multicast() || ip.is_broadcast() {
         bail!("config.ipv4: nonzero unicast role required");
     }
     Ok(ip)
+}
+pub(super) fn validate_interface_name(interface: &str) -> Result<()> {
+    let name = interface.as_bytes();
+    if name.is_empty()
+        || name.len() > 15
+        || !(name[0].is_ascii_alphanumeric() || name[0] == b'_')
+        || !name
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || [b'_', b'.', b'-'].contains(b))
+    {
+        bail!("config.link.interface: expected existing kernel interface name1..15 ASCII bytes");
+    }
+    Ok(())
 }
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -198,18 +211,7 @@ impl ArpClientConfig {
         {
             bail!("config.mac: distinct canonical source and server MAC required");
         }
-        let name = self.link.interface().as_bytes();
-        if name.is_empty()
-            || name.len() > 15
-            || !(name[0].is_ascii_alphanumeric() || name[0] == b'_')
-            || !name
-                .iter()
-                .all(|b| b.is_ascii_alphanumeric() || [b'_', b'.', b'-'].contains(b))
-        {
-            bail!(
-                "config.link.interface: expected existing kernel interface name1..15 ASCII bytes"
-            );
-        }
+        validate_interface_name(self.link.interface())?;
         if !(10..=60000).contains(&self.interval_ms)
             || !(10..=60000).contains(&self.timeout_ms)
             || self.retries > 10

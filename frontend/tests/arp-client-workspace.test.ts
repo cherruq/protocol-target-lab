@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  arpRequestDefaults, prepareArpSingle, switchArpMode, validateArpRequest, type ModeDrafts,
+  arpInterfaceSource, arpRequestDefaults, arpRequestPayload, prepareArpSingle, switchArpMode,
+  validateArpRequest, type ArpRequestForm, type ModeDrafts,
 } from "../src/arp-client-workspace.ts";
 
 const limits = { min_timeout_ms: 10, max_timeout_ms: 60000, max_count: 100, max_interval_ms: 60000 };
@@ -35,4 +36,27 @@ test("empty repeat controls do not block single sending or replace valid saved o
   const saved = { ...arpRequestDefaults, count: 6, interval_ms: 1200 };
   assert.deepEqual(prepareArpSingle(draft, saved, limits), saved);
   assert.equal(validateArpRequest(prepareArpSingle(draft, saved, limits), limits), null);
+});
+
+test("a chosen interface fills its MAC and only an unambiguous local IPv4", () => {
+  const iface = { name: "enp2s0", mac: "02:aa:00:00:00:02", ipv4: ["192.0.2.2"], up: true };
+  assert.deepEqual(arpInterfaceSource(iface), { source_mac: iface.mac, source_ip: "192.0.2.2" });
+  for (const ipv4 of [[], ["192.0.2.2", "192.0.2.22"]]) {
+    assert.deepEqual(arpInterfaceSource({ ...iface, ipv4 }), { source_mac: iface.mac, source_ip: null });
+  }
+  assert.deepEqual(arpInterfaceSource(), { source_mac: "", source_ip: null });
+});
+
+test("host operation switches retain the chosen source without submitting a hidden RARP IPv4", () => {
+  const drafts: ModeDrafts = {};
+  const initial: ArpRequestForm = {
+    ...arpRequestDefaults, link: { mode: "host-interface", interface: "enp2s0" },
+    source_mac: "02:aa:00:00:00:02", source_ip: "192.0.2.2",
+  };
+  const rarp = switchArpMode(initial, "rarp", drafts);
+  assert.equal(arpRequestPayload(rarp).source_ip, null);
+  assert.equal(arpRequestPayload(rarp).source_mac, initial.source_mac);
+  const inarp = switchArpMode(rarp, "inarp", drafts);
+  assert.equal(inarp.source_ip, initial.source_ip);
+  assert.deepEqual(switchArpMode(inarp, "whois", drafts), initial);
 });

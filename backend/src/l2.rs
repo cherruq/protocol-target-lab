@@ -269,11 +269,11 @@ pub fn container_matches(v: &Value, c: &ArpClientConfig) -> bool {
             v["HostConfig"]["NetworkMode"] == "host"
         }
 }
-pub async fn interfaces() -> Result<Vec<Value>> {
+async fn ip_rows(args: &[&str]) -> Result<Vec<Value>> {
     let out = tokio::time::timeout(
         std::time::Duration::from_secs(3),
         tokio::process::Command::new("ip")
-            .args(["-j", "link", "show"])
+            .args(args)
             .kill_on_drop(true)
             .output(),
     )
@@ -284,6 +284,62 @@ pub async fn interfaces() -> Result<Vec<Value>> {
     }
     Ok(serde_json::from_slice(&out.stdout)?)
 }
+pub async fn interfaces() -> Result<Vec<Value>> {
+    ip_rows(&["-j", "link", "show"]).await
+}
+
+pub async fn arp_interface_choices() -> Result<Vec<ArpInterfaceChoice>> {
+    Ok(arp_choices(ip_rows(&["-j", "address", "show"]).await?))
+}
+
+#[derive(serde::Serialize)]
+pub struct ArpInterfaceChoice {
+    name: String,
+    mac: String,
+    ipv4: std::collections::BTreeSet<std::net::Ipv4Addr>,
+    up: bool,
+}
+
+fn arp_choices(rows: Vec<Value>) -> Vec<ArpInterfaceChoice> {
+    let mut choices = rows
+        .iter()
+        .filter_map(|row| {
+            let name = row["ifname"].as_str()?;
+            crate::arp_client::validate_interface_name(name).ok()?;
+            let address = row["address"].as_str()?;
+            if !ethernet(row, address) {
+                return None;
+            }
+            let mac = crate::arp_client::normalized_mac(address).ok()?;
+            let ipv4 = row["addr_info"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|entry| {
+                    entry["family"] == "inet"
+                        && entry["tentative"] != true
+                        && entry["dadfailed"] != true
+                })
+                .filter_map(|entry| crate::arp_client::role_ip(entry["local"].as_str()?).ok())
+                .collect();
+            Some(ArpInterfaceChoice {
+                name: name.into(),
+                mac,
+                ipv4,
+                up: interface_up(row),
+            })
+        })
+        .collect::<Vec<_>>();
+    choices.sort_unstable_by(|a, b| b.up.cmp(&a.up).then_with(|| a.name.cmp(&b.name)));
+    choices
+}
+
+fn interface_up(row: &Value) -> bool {
+    row["flags"]
+        .as_array()
+        .is_some_and(|flags| flags.iter().any(|flag| flag == "UP"))
+}
+
 fn ethernet(v: &Value, mac: &str) -> bool {
     v["link_type"] == "ether"
         && v["address"]
@@ -315,10 +371,7 @@ pub async fn host_interface(c: &ArpClientConfig, peer: bool) -> Result<String> {
     if !ethernet(iface, &c.source_mac) {
         bail!("config.link.interface/source_mac: actual Ethernet interface/MAC mismatch");
     }
-    if iface["flags"]
-        .as_array()
-        .is_none_or(|f| !f.iter().any(|s| s == "UP"))
-    {
+    if !interface_up(iface) {
         bail!("config.link.interface: interface is administratively down");
     }
     Ok(c.link.interface().into())
@@ -694,6 +747,37 @@ pub async fn client_preflight(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn arp_choices_keep_usable_ethernet_names_and_distinct_ipv4_addresses() {
+        let rows = json!([
+            {"ifindex":1,"ifname":"lo","link_type":"loopback","address":"00:00:00:00:00:00"},
+            {"ifindex":2,"ifname":"enp2s0","link_type":"ether","address":"02:AA:00:00:00:02",
+                "flags":["UP"],"addr_info":[
+                    {"family":"inet","local":"192.0.2.22","secondary":true},
+                    {"family":"inet","local":"192.0.2.2"},
+                    {"family":"inet","local":"192.0.2.2"},
+                    {"family":"inet","local":"192.0.2.8","tentative":true},
+                    {"family":"inet","local":"192.0.2.9","dadfailed":true},
+                    {"family":"inet","local":"224.0.2.1"},
+                    {"family":"inet6","local":"fe80::1"}
+                ]},
+            {"ifindex":3,"ifname":"enp3s0","link_type":"ether","address":"02:aa:00:00:00:03","flags":[]},
+            {"ifindex":4,"ifname":"veth0","link_type":"ether","address":"02:aa:00:00:00:04","flags":["UP"]},
+            {"ifindex":5,"ifname":".invalid","link_type":"ether","address":"02:aa:00:00:00:05"},
+            {"ifindex":6,"ifname":"enp6s0","link_type":"ether","address":"ff:ff:ff:ff:ff:ff"}
+        ]);
+        let choices = arp_choices(serde_json::from_value(rows).unwrap());
+        assert_eq!(
+            serde_json::to_value(choices).unwrap(),
+            json!([
+                {"name":"enp2s0","mac":"02:aa:00:00:00:02","ipv4":["192.0.2.2","192.0.2.22"],"up":true},
+                {"name":"veth0","mac":"02:aa:00:00:00:04","ipv4":[],"up":true},
+                {"name":"enp3s0","mac":"02:aa:00:00:00:03","ipv4":[],"up":false}
+            ])
+        );
+    }
+
     #[test]
     fn observer_conflicts_include_mapped_and_full_ipv6_wildcards() {
         for ip in [

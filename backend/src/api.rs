@@ -96,6 +96,10 @@ pub fn router(manager: Shared) -> Router {
         .route("/api/instances/{id}/tests", get(tests).post(start_test))
         .route("/api/instances/{id}/{action}", post(action))
         .route("/api/clients/arp-client", get(arp_workspace_state))
+        .route(
+            "/api/clients/arp-client/interfaces",
+            get(arp_interface_choices),
+        )
         .route("/api/clients/arp-client/tests", post(arp_workspace_test))
         .route(
             "/api/clients/arp-client/tests/{id}/stop",
@@ -218,6 +222,12 @@ async fn arp_workspace_test_stop(
 
 async fn arp_workspace_state(State(m): State<Shared>) -> Json<Value> {
     Json(m.arp_workspace.snapshot(&m).await)
+}
+
+async fn arp_interface_choices() -> Result<Json<Vec<crate::l2::ArpInterfaceChoice>>, ApiError> {
+    Ok(Json(crate::l2::arp_interface_choices().await.map_err(
+        |error| ApiError(StatusCode::SERVICE_UNAVAILABLE, format!("{error:#}")),
+    )?))
 }
 
 async fn arp_workspace_submit(

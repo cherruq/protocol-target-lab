@@ -5,8 +5,9 @@ import {
   type ArpClientMode, type ArpClientScenario,
 } from "./arp-client-config";
 import {
-  arpEndpoint, arpRequestDefaults, isActiveArpRun, legacyArpPending, prepareArpSingle, switchArpMode, validateArpRequest,
-  type ArpRequestForm, type ArpRun, type ArpWorkspace, type ModeDrafts,
+  arpEndpoint, arpInterfaceSource, arpRequestDefaults, arpRequestPayload,
+  isActiveArpRun, legacyArpPending, prepareArpSingle, switchArpMode, validateArpRequest,
+  type ArpInterface, type ArpRequestForm, type ArpRun, type ArpWorkspace, type ModeDrafts,
 } from "./arp-client-workspace";
 import { requestApi, requestId, submitClientRequest } from "./http-client";
 
@@ -24,7 +25,11 @@ export default function ArpClientWorkspace({ visible, onFormChange }: {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [syncError, setSyncError] = useState("");
+  const [interfaces, setInterfaces] = useState<ArpInterface[] | null>(null);
+  const [interfaceError, setInterfaceError] = useState(false);
+  const [interfaceRevision, setInterfaceRevision] = useState(0);
   const fields = useRef<HTMLDivElement>(null);
+  const bridgeSource = useRef<Pick<ArpRequestForm, "source_mac" | "source_ip">>(arpRequestDefaults);
   const drafts = useRef<ModeDrafts>({});
   const edited = useRef(false);
   const mounted = useRef(false);
@@ -70,8 +75,27 @@ export default function ArpClientWorkspace({ visible, onFormChange }: {
     };
   }, [visible]);
 
+  const host = form.link.mode === "host-interface";
+  const interfaceName = form.link.mode === "host-interface" ? form.link.interface : "";
+  const selectedInterface = interfaces?.find(iface => iface.name === interfaceName);
+  const interfaceProblem = host && interfaces && interfaceName && !selectedInterface?.up
+    ? selectedInterface ? "所选接口已停用，请选择其他接口。" : "上次所选接口已不可用，请重新选择。"
+    : "";
+
   useEffect(() => {
-    onFormChange(state ? form : null);
+    if (!visible || !host) return;
+    let current = true;
+    setInterfaces(null);
+    setInterfaceError(false);
+    requestApi<ArpInterface[]>(arpEndpoint + "/interfaces").then(
+      rows => { if (current) setInterfaces(rows); },
+      () => { if (current) setInterfaceError(true); },
+    );
+    return () => { current = false; };
+  }, [visible, host, interfaceRevision, state?.session_id]);
+
+  useEffect(() => {
+    onFormChange(state ? arpRequestPayload(form) : null);
   }, [form, Boolean(state), onFormChange]);
 
   function edit(patch: Partial<ArpRequestForm>) {
@@ -83,7 +107,8 @@ export default function ArpClientWorkspace({ visible, onFormChange }: {
   const active = isActiveArpRun(run);
   const legacy = state?.legacy;
   const handoff = legacyArpPending(legacy);
-  const disabled = !state || busy || active || state.busy || handoff || Boolean(syncError || state.environment_error);
+  const disabled = !state || busy || active || state.busy || handoff
+    || Boolean(syncError || state.environment_error) || (host && !interfaces);
 
   async function act(action: () => Promise<void>) {
     if (busy) return;
@@ -104,8 +129,12 @@ export default function ArpClientWorkspace({ visible, onFormChange }: {
 
   function send(repeat: boolean) {
     if (disabled || !state) return;
-    const outgoing = repeat ? form : prepareArpSingle(form, state.last_form ?? arpRequestDefaults, state.limits);
-    const problem = validateArpRequest(outgoing, state.limits);
+    const request = arpRequestPayload(form);
+    const outgoing = repeat ? request : prepareArpSingle(request, state.last_form ?? arpRequestDefaults, state.limits);
+    const problem = interfaceProblem ? { field: "interface", message: interfaceProblem }
+      : validateArpRequest(outgoing, state.limits)
+        ?? (selectedInterface && outgoing.source_mac.toLowerCase() !== selectedInterface.mac
+          ? { field: "source_mac", message: "源 MAC 须与所选接口的实际 MAC 一致。" } : null);
     if (problem) {
       setError(problem.message);
       const target = fields.current?.querySelector<HTMLElement>(`#arp-request-${problem.field}`);
@@ -122,8 +151,8 @@ export default function ArpClientWorkspace({ visible, onFormChange }: {
     });
   }
 
-  function address(field: "source_mac" | "source_ip" | "server_mac" | "server_ip" | "assigned_ip", label: string) {
-    return <label>{label}<input id={`arp-request-${field}`} spellCheck={false} autoComplete="off"
+  function address(field: "source_mac" | "source_ip" | "server_mac" | "server_ip" | "assigned_ip", label: string, list?: string) {
+    return <label>{label}<input id={`arp-request-${field}`} spellCheck={false} autoComplete="off" list={list}
       value={form[field] ?? ""} onChange={event => edit({ [field]: event.target.value })} /></label>;
   }
 
@@ -138,33 +167,93 @@ export default function ArpClientWorkspace({ visible, onFormChange }: {
         <h2 id="workspace-operations" tabIndex={-1}>请求</h2>
         <label>选择操作<select value={form.mode} onChange={event => {
           edited.current = true;
-          setForm(switchArpMode(form, event.target.value as ArpClientMode, drafts.current));
+          const next = switchArpMode(form, event.target.value as ArpClientMode, drafts.current);
+          setForm(host && form.mode === "rarp" && next.source_ip === null
+            ? { ...next, source_ip: arpInterfaceSource(selectedInterface).source_ip } : next);
           setError("");
         }}>
           {arpClientModes.map(mode => <option key={mode} value={mode}>{arpClientModeLabels[mode]}</option>)}
         </select></label>
       </div>
       <div className="arp-request-fields" role="region" aria-label="请求参数" tabIndex={0}>
-        <div className="arp-form-grid">
-          <label>链路<select value={form.link.mode} onChange={event =>
-            edit({ link: event.target.value === "host-interface"
-              ? { mode: "host-interface", interface: "" } : { mode: "docker-bridge" } })}>
-            <option value="docker-bridge">隔离 Docker Bridge</option>
-            <option value="host-interface">宿主机以太网接口</option>
-          </select></label>
-          {form.link.mode === "host-interface" && <label>接口名称<input id="arp-request-interface" maxLength={15}
-            value={form.link.interface} onChange={event => edit({ link: { mode: "host-interface", interface: event.target.value } })} /></label>}
-          {address("source_mac", form.mode === "rarp" ? "源 MAC（查询对象）" : "源 MAC")}
-          {form.mode !== "rarp" && address("source_ip", "源 IP")}
-          {address("server_ip", form.mode === "whois" || form.mode === "response-fuzz" ? "目标 IP" : "预期对端 IP")}
-          {address("server_mac", form.mode === "inarp" ? "已知对端 MAC" : "预期对端 MAC")}
-          {form.mode === "rarp" && address("assigned_ip", "预期分配 IP")}
-          <label>请求场景<select id="arp-request-scenario" value={form.request_scenario.mode}
-            onChange={event => edit({ request_scenario: { mode: event.target.value as ArpClientScenario } })}>
-            {arpClientAllowedScenarios[form.mode].map(scenario => <option value={scenario} key={scenario}>{arpClientScenarioLabels[scenario]}</option>)}
-          </select></label>
-          {numeric("timeout_ms", "应答超时（毫秒）", state?.limits.min_timeout_ms ?? 10, state?.limits.max_timeout_ms ?? 60000)}
-        </div>
+        <fieldset className="arp-form-group">
+          <legend>发送接口与源地址</legend>
+          <div className="arp-form-grid">
+            <label>链路<select value={form.link.mode} onChange={event => {
+              if (event.target.value === "host-interface") {
+                bridgeSource.current = { source_mac: form.source_mac, source_ip: form.source_ip };
+                setInterfaces(null);
+                setInterfaceError(false);
+                edit({ link: { mode: "host-interface", interface: "" }, ...arpInterfaceSource() });
+              } else {
+                const source = bridgeSource.current;
+                edit({
+                  link: { mode: "docker-bridge" },
+                  source_mac: source.source_mac,
+                  source_ip: form.mode === "rarp" ? null : source.source_ip ?? arpRequestDefaults.source_ip,
+                });
+              }
+              setError("");
+            }}>
+              <option value="docker-bridge">隔离 Docker Bridge</option>
+              <option value="host-interface">宿主机以太网接口</option>
+            </select></label>
+            {host && <div className="arp-interface-picker">
+              <label>接口名称<select id="arp-request-interface" value={interfaceName} disabled={!interfaces}
+                onChange={event => {
+                  const name = event.target.value;
+                  edit({
+                    link: { mode: "host-interface", interface: name },
+                    ...arpInterfaceSource(interfaces?.find(iface => iface.name === name)),
+                  });
+                  setError("");
+                }}>
+                <option value="">{interfaceError ? "接口列表读取失败" : interfaces ? "请选择接口" : "正在读取接口…"}</option>
+                {interfaceName && !selectedInterface && <option value={interfaceName} disabled>
+                  {interfaceName}{interfaces ? "（不可用）" : ""}
+                </option>}
+                {interfaces?.map(iface => <option key={iface.name} value={iface.name} disabled={!iface.up}>
+                  {iface.name}{iface.up ? "" : "（已停用）"}
+                </option>)}
+              </select></label>
+              <button className="button" type="button" aria-label="刷新接口列表"
+                disabled={!interfaces && !interfaceError}
+                onClick={() => setInterfaceRevision(value => value + 1)}>刷新</button>
+            </div>}
+            {address("source_mac", form.mode === "rarp" ? "源 MAC（查询对象）" : "源 MAC")}
+            {form.mode !== "rarp" && address("source_ip", "源 IPv4",
+              selectedInterface?.ipv4.length ? "arp-source-ip-options" : undefined)}
+          </div>
+          {host && selectedInterface && form.mode !== "rarp" && <datalist id="arp-source-ip-options">
+            {selectedInterface.ipv4.map(ip => <option key={ip} value={ip} />)}
+          </datalist>}
+          {host && interfaceProblem && <p className="field-help" role="status">{interfaceProblem}</p>}
+          {host && interfaces && !interfaces.some(iface => iface.up) &&
+            <p className="field-help" role="status">当前没有已启用的以太网接口。</p>}
+          {host && interfaceError && <p className="field-help" role="alert">无法读取宿主机接口，请刷新后重试。</p>}
+          {selectedInterface?.up && form.mode !== "rarp" && selectedInterface.ipv4.length !== 1 &&
+            <p className="field-help">{selectedInterface.ipv4.length ? "此接口有多个 IPv4 地址，请从源 IPv4 候选中选择或手动填写。"
+              : "此接口没有配置 IPv4 地址，请填写本次请求使用的源 IPv4。"}</p>}
+        </fieldset>
+        <fieldset className="arp-form-group">
+          <legend>{form.mode === "rarp" ? "应答方与预期分配" : "目标与应答匹配"}</legend>
+          <div className="arp-form-grid">
+            {form.mode === "inarp" && address("server_mac", "已知对端 MAC")}
+            {form.mode === "rarp" && address("assigned_ip", "预期分配 IP")}
+            {address("server_ip", form.mode === "whois" || form.mode === "response-fuzz" ? "目标 IP" : "预期对端 IP")}
+            {form.mode !== "inarp" && address("server_mac", "预期对端 MAC")}
+          </div>
+        </fieldset>
+        <fieldset className="arp-form-group">
+          <legend>请求选项</legend>
+          <div className="arp-form-grid">
+            <label>请求场景<select id="arp-request-scenario" value={form.request_scenario.mode}
+              onChange={event => edit({ request_scenario: { mode: event.target.value as ArpClientScenario } })}>
+              {arpClientAllowedScenarios[form.mode].map(scenario => <option value={scenario} key={scenario}>{arpClientScenarioLabels[scenario]}</option>)}
+            </select></label>
+            {numeric("timeout_ms", "应答超时（毫秒）", state?.limits.min_timeout_ms ?? 10, state?.limits.max_timeout_ms ?? 60000)}
+          </div>
+        </fieldset>
       </div>
       <div className="arp-send-area">
         <div className="arp-form-grid">
