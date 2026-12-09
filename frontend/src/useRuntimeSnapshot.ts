@@ -8,6 +8,7 @@ export default function useRuntimeSnapshot<R>(
     snapshot: RuntimeEnvelope<R> | null,
     containerId: string | null,
   ) => R | null,
+  refreshIntervalMs = 2000,
 ) {
   const [snapshot, setSnapshot] = useState<RuntimeEnvelope<R> | null>(null);
   const [error, setError] = useState("");
@@ -55,7 +56,7 @@ export default function useRuntimeSnapshot<R>(
       }
     }
     void refresh();
-    const interval = window.setInterval(() => void refresh(), 2000);
+    const interval = window.setInterval(() => void refresh(), refreshIntervalMs);
     const clock = window.setInterval(() => setNow(performance.now()), 1000);
     return () => {
       disposed = true;
@@ -63,7 +64,7 @@ export default function useRuntimeSnapshot<R>(
       window.clearInterval(clock);
       controller?.abort();
     };
-  }, [id, containerId, status, disconnected, selectRuntime]);
+  }, [id, containerId, status, disconnected, selectRuntime, refreshIntervalMs]);
   const snapshotExpired = now - receivedAt > 5000 || now < receivedAt;
   const runtime =
     !disconnected && status === "running" && !snapshotExpired

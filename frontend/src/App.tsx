@@ -78,15 +78,11 @@ import {
   vxlanReportLabel,
   type VxlanConfig,
 } from "./vxlan-config";
-import BfdConfigForm from "./BfdConfigForm";
-import BfdRuntimePanel from "./BfdRuntimePanel";
+import BfdWorkspace from "./BfdWorkspace";
 import {
   bfdDefaults,
-  bfdCaseLabels,
   isBfdConfig,
   validateBfdConfig,
-  bfdDescription,
-  bfdReportLabel,
   type BfdConfig,
 } from "./bfd-config";
 import {
@@ -992,7 +988,7 @@ export default function App() {
 
   useEffect(() => {
     setConnection(null);
-    if (!selectedId) return;
+    if (!selectedId || isBfd) return;
     let active = true;
     api<Connection>(
       `/api/instances/${encodeURIComponent(selectedId)}/connection-info`,
@@ -1004,7 +1000,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [selectedId, effectiveConfigKey]);
+  }, [selectedId, effectiveConfigKey, isBfd]);
 
   useEffect(() => {
     setLogSnapshot(null);
@@ -1207,6 +1203,85 @@ export default function App() {
   const legacyApplied = isLegacyConfig(selected?.applied_config);
   const legacySaved = isLegacyConfig(selected?.config);
 
+  const logPanel = selectedId ? (
+    <section className="panel log-panel">
+      <div className="panel-heading">
+        <div className="log-title">
+          <h2 id="workspace-logs" tabIndex={-1}>{isBfd ? "A 端日志" : guideText("shared.runtime.app.192")}</h2>
+          <span
+            className={`stream-dot ${logConnected && !paused ? "connected" : ""}`}
+          />
+          <span className="stream-status">
+            {paused
+              ? guideText("shared.runtime.app.193")
+              : logConnected
+                ? guideText("shared.runtime.app.194")
+                : guideText("shared.runtime.app.195")}
+          </span>
+        </div>
+        <div className="log-tools">
+          <button
+            className={`icon-button ${paused ? "active" : ""}`}
+            title={paused ? "恢复跟随" : "暂停跟随"}
+            aria-label={paused ? "恢复跟随" : "暂停跟随"}
+            onClick={() => {
+              pausedRef.current = !paused;
+              setPaused(!paused);
+            }}
+          >
+            <Icon name={paused ? "play" : "pause"} size={16} />
+          </button>
+          <button
+            className="icon-button"
+            title="复制日志"
+            aria-label="复制日志"
+            disabled={!logLines.length}
+            onClick={() => void copy(logLines.join("\n"))}
+          >
+            <Icon name="copy" size={16} />
+          </button>
+          <button
+            className="icon-button"
+            title="下载日志"
+            aria-label="下载日志"
+            disabled={!logLines.length}
+            onClick={() => {
+              const url = URL.createObjectURL(
+                new Blob([logLines.join("\n") + "\n"], {
+                  type: "text/plain;charset=utf-8",
+                }),
+              );
+              const link = document.createElement("a");
+              link.href = url;
+              link.download = `${selectedId}.log`;
+              link.click();
+              URL.revokeObjectURL(url);
+            }}
+          >
+            <Icon name="download" size={16} />
+          </button>
+        </div>
+      </div>
+      <div className="log-meta">
+        <span>{guideText("shared.runtime.app.196")}</span>
+        <span>{guideText("shared.runtime.app.197")}</span>
+      </div>
+      <pre
+        className="log-content"
+        ref={logRef}
+        tabIndex={0}
+        aria-label={`${protocolName}${guideText("shared.runtime.app.198")}`}
+      >
+        {logLines.length
+          ? logLines.join("\n")
+          : `${guideText("shared.runtime.app.199")}${protocolName}${guideText("shared.runtime.app.200")}${protocolName}${guideText("shared.runtime.app.201")}`}
+      </pre>
+      <div className="log-footer">
+        <span>{guideText("shared.runtime.app.202")}</span>
+      </div>
+    </section>
+  ) : null;
+
   return (
     <div className="app-shell">
       <a className="skip-workspace" href="#workbench-title" onClick={(event) => {
@@ -1329,6 +1404,7 @@ export default function App() {
             </h1>
             <p>{activeHttpClient ? "从管理机发送 HTTP 请求并查看结果。"
               : isArpClient ? "选择链路和查询操作，发送请求并查看结果。"
+              : isBfd ? "查看双端会话、管理和验证 A 端。"
               : guideText("shared.overview.app.013")}</p>
           </div>
         </header>
@@ -1374,7 +1450,7 @@ export default function App() {
             <button type="button" aria-label="跳到验证" onClick={() => focusSection("workspace-verification")}>验证</button>
           </nav>
         )}
-        {!isRequestWorkspace && <section className="summary-grid" aria-label="环境概况">
+        {!isRequestWorkspace && !bfdSelected && <section className="summary-grid" aria-label="环境概况">
           <div className="summary-card">
             <span className="summary-icon">
               <Icon name="box" />
@@ -1440,7 +1516,23 @@ export default function App() {
           <div hidden={!isArpClient}>
             <ArpClientWorkspace visible={isArpClient} />
           </div>
-          {isRequestWorkspace ? null : selected && knownWorkspace ? (
+          {isRequestWorkspace ? null : bfdSelected ? (
+            <BfdWorkspace
+              key={bfdSelected.id}
+              instance={bfdSelected}
+              status={<Status value={displayedStatus} />}
+              draft={bfdDraft}
+              dirty={dirty}
+              disconnected={Boolean(connectionError)}
+              locked={locked || Boolean(environment?.config_error)}
+              busy={busy}
+              feedback={saveFeedback}
+              onEdit={edit}
+              onSave={(event) => void save(event)}
+              onOperate={(kind) => void operate(kind)}
+              logs={logPanel}
+            />
+          ) : selected && knownWorkspace ? (
             <div className="instance-detail">
               <section className="panel detail-top">
                 <div className="detail-heading">
@@ -1462,8 +1554,6 @@ export default function App() {
                           ? `${selectedProtocol?.implementation || "libpcap 1.10.5 / AF_PACKET"}${guideText("custom-ethernet.overview.app.023")}`
                             : isVxlan
                               ? `${selectedProtocol?.implementation || "VXLAN IPv4 ARP responder"}${guideText("vxlan.overview.app.026")}`
-                              : isBfd
-                                ? `${selectedProtocol?.implementation || "Python stdlib BFD"}${guideText("bfd.overview.app.027")}`
                                 : isIec101
                                   ? `${selectedProtocol?.implementation || "lib60870-C 2.4.1"}${guideText("iec101.overview.app.028")}`
                                   : isDlt645
@@ -1496,8 +1586,6 @@ export default function App() {
                             ? guideText("custom-ethernet.overview.app.082")
                               : isVxlan
                                 ? guideText("vxlan.overview.app.084")
-                                : isBfd
-                                  ? guideText("bfd.overview.app.085")
                                   : isIec101
                                     ? guideText("iec101.overview.app.086")
                                     : isDlt645
@@ -1556,13 +1644,6 @@ export default function App() {
                                     guideText("vxlan.overview.app.117"),
                                     guideText("vxlan.overview.app.118"),
                                   ]
-                                : isBfd
-                                  ? [
-                                      "BFD Control",
-                                      "UDP 3784",
-                                      "Active",
-                                      guideText("bfd.overview.app.119"),
-                                    ]
                                   : isIec101
                                     ? [
                                         guideText("iec101.overview.app.120"),
@@ -1641,8 +1722,6 @@ export default function App() {
                             ? guideText("custom-ethernet.overview.app.038")
                               : isVxlan
                                 ? guideText("vxlan.overview.app.040")
-                                : isBfd
-                                  ? guideText("bfd.overview.app.041")
                                   : isIec101
                                     ? guideText("iec101.overview.app.042")
                                     : isDlt645
@@ -1796,14 +1875,6 @@ export default function App() {
                     ) : isVxlan ? (
                       <VxlanConfigForm
                         config={vxlanDraft}
-                        onChange={edit}
-                        disabled={
-                          Boolean(environment?.config_error) || busy === "save"
-                        }
-                      />
-                    ) : isBfd ? (
-                      <BfdConfigForm
-                        config={bfdDraft}
                         onChange={edit}
                         disabled={
                           Boolean(environment?.config_error) || busy === "save"
@@ -1977,7 +2048,7 @@ export default function App() {
                               <dt>
                                 {isIec101
                                   ? guideText("iec101.configuration.app.155")
-                                  : isVxlan || isBfd || isRtp || isRtcp
+                                  : isVxlan || isRtp || isRtcp
                                     ? guideText("shared.configuration.app.156")
                                     : isMqttSn
                                       ? guideText("mqtt-sn.configuration.app.157")
@@ -1989,7 +2060,7 @@ export default function App() {
                                 {isIec101Config(selected.applied_config)
                                   ? `single ${selected.applied_config.single.port} / double ${selected.applied_config.double.port}`
                                   : isBfdConfig(selected.applied_config)
-                                    ? 3784
+                                    ? effectivePort
                                     : selected.applied_config.port}
                               </dd>
                             </div>
@@ -2006,8 +2077,6 @@ export default function App() {
                                     ? guideText("custom-ethernet.configuration.app.163")
                                       : isVxlan
                                         ? guideText("vxlan.configuration.app.165")
-                                        : isBfd
-                                          ? guideText("bfd.configuration.app.166")
                                           : isIec101
                                             ? guideText("iec101.configuration.app.167")
                                             : isDlt645
@@ -2043,10 +2112,6 @@ export default function App() {
                                         ? vxlanDescription(
                                             selected.applied_config,
                                           )
-                                        : isBfdConfig(selected.applied_config)
-                                          ? bfdDescription(
-                                              selected.applied_config,
-                                            )
                                           : isIec101Config(
                                                 selected.applied_config,
                                               )
@@ -2164,82 +2229,7 @@ export default function App() {
                   </div>
                 </section>
 
-                <section className="panel log-panel">
-                  <div className="panel-heading">
-                    <div className="log-title">
-                      <h2 id="workspace-logs" tabIndex={-1}>{guideText("shared.runtime.app.192")}</h2>
-                      <span
-                        className={`stream-dot ${logConnected && !paused ? "connected" : ""}`}
-                      />
-                      <span className="stream-status">
-                        {paused
-                          ? guideText("shared.runtime.app.193")
-                          : logConnected
-                            ? guideText("shared.runtime.app.194")
-                            : guideText("shared.runtime.app.195")}
-                      </span>
-                    </div>
-                    <div className="log-tools">
-                      <button
-                        className={`icon-button ${paused ? "active" : ""}`}
-                        title={paused ? "恢复跟随" : "暂停跟随"}
-                        aria-label={paused ? "恢复跟随" : "暂停跟随"}
-                        onClick={() => {
-                          pausedRef.current = !paused;
-                          setPaused(!paused);
-                        }}
-                      >
-                        <Icon name={paused ? "play" : "pause"} size={16} />
-                      </button>
-                      <button
-                        className="icon-button"
-                        title="复制日志"
-                        aria-label="复制日志"
-                        disabled={!logLines.length}
-                        onClick={() => void copy(logLines.join("\n"))}
-                      >
-                        <Icon name="copy" size={16} />
-                      </button>
-                      <button
-                        className="icon-button"
-                        title="下载日志"
-                        aria-label="下载日志"
-                        disabled={!logLines.length}
-                        onClick={() => {
-                          const url = URL.createObjectURL(
-                            new Blob([logLines.join("\n") + "\n"], {
-                              type: "text/plain;charset=utf-8",
-                            }),
-                          );
-                          const link = document.createElement("a");
-                          link.href = url;
-                          link.download = `${selected.id}.log`;
-                          link.click();
-                          URL.revokeObjectURL(url);
-                        }}
-                      >
-                        <Icon name="download" size={16} />
-                      </button>
-                    </div>
-                  </div>
-                  <div className="log-meta">
-                    <span>{guideText("shared.runtime.app.196")}</span>
-                    <span>{guideText("shared.runtime.app.197")}</span>
-                  </div>
-                  <pre
-                    className="log-content"
-                    ref={logRef}
-                    tabIndex={0}
-                    aria-label={`${protocolName}${guideText("shared.runtime.app.198")}`}
-                  >
-                    {logLines.length
-                      ? logLines.join("\n")
-                      : `${guideText("shared.runtime.app.199")}${protocolName}${guideText("shared.runtime.app.200")}${protocolName}${guideText("shared.runtime.app.201")}`}
-                  </pre>
-                  <div className="log-footer">
-                    <span>{guideText("shared.runtime.app.202")}</span>
-                  </div>
-                </section>
+                {logPanel}
               </div>
 
               {profinetSelected && (
@@ -2284,15 +2274,6 @@ export default function App() {
                   id={vxlanSelected.id}
                   containerId={vxlanSelected.container_id}
                   status={vxlanSelected.status}
-                  disconnected={Boolean(connectionError)}
-                />
-              )}
-              {bfdSelected && (
-                <BfdRuntimePanel
-                  key={bfdSelected.id}
-                  id={bfdSelected.id}
-                  containerId={bfdSelected.container_id}
-                  status={bfdSelected.status}
                   disconnected={Boolean(connectionError)}
                 />
               )}
@@ -2400,21 +2381,6 @@ export default function App() {
                       pathLabel="ARP 角色"
                       describeConfig={vxlanDescription}
                       reportLabel={vxlanReportLabel}
-                    />
-                  </>
-                ) : bfdSelected ? (
-                  <>
-                    <p className="test-config-notice">{guideText("bfd.connection.app.065")}</p>
-                    <ProtocolClientTests
-                      key={bfdSelected.id}
-                      instance={bfdSelected}
-                      protocolName="BFD"
-                      hasUnappliedConfig={dirty || appliedDiffers}
-                      operationsLocked={locked}
-                      caseLabels={bfdCaseLabels}
-                      pathLabel="会话范围"
-                      describeConfig={bfdDescription}
-                      reportLabel={bfdReportLabel}
                     />
                   </>
                 ) : iec101Selected ? (
@@ -2540,8 +2506,6 @@ export default function App() {
                             ? guideText("custom-ethernet.connection.app.217")
                               : isVxlan
                                 ? guideText("vxlan.connection.app.219")
-                                : isBfd
-                                  ? guideText("bfd.connection.app.220")
                                   : isIec101
                                     ? guideText("iec101.connection.app.221")
                                     : isDlt645
@@ -2593,7 +2557,7 @@ export default function App() {
                                       : null) ||
                                     connection?.base_url ||
                                     connection?.endpoint ||
-                                    `${isIec101 || isDlt645 ? "tcp://" : isVxlan || isBfd || isRtp || isRtcp || isMqttSn ? "udp://" : isIec104 ? "iec104://" : isTelnet ? "telnet://" : isDns ? "" : isMqtt ? "mqtt://" : httpTls ? "https://" : "http://"}${effectiveIp?.bind_ip}:${effectivePort}`}
+                                    `${isIec101 || isDlt645 ? "tcp://" : isVxlan || isRtp || isRtcp || isMqttSn ? "udp://" : isIec104 ? "iec104://" : isTelnet ? "telnet://" : isDns ? "" : isMqtt ? "mqtt://" : httpTls ? "https://" : "http://"}${effectiveIp?.bind_ip}:${effectivePort}`}
                       </code>
                       <p>
                         {isProfinet
@@ -2606,8 +2570,6 @@ export default function App() {
                                 ? guideText("custom-ethernet.connection.app.069")
                                   : isVxlan
                                     ? guideText("vxlan.connection.app.071")
-                                    : isBfd
-                                      ? guideText("bfd.connection.app.072")
                                       : guideText("shared.connection.app.073")}
                       </p>
                     </div>
@@ -2649,8 +2611,6 @@ export default function App() {
                                   ]
                                   : isVxlan
                                     ? [guideText("vxlan.connection.app.239")]
-                                    : isBfd
-                                      ? [guideText("bfd.connection.app.240")]
                                       : isIec101
                                         ? [
                                             guideText("iec101.connection.app.241"),
@@ -2776,11 +2736,6 @@ export default function App() {
                   <>
                     <code>{guideText("vxlan.overview.app.261")}</code>
                     <span>{guideText("vxlan.overview.app.262")}</span>
-                  </>
-                ) : isBfd ? (
-                  <>
-                    <code>{guideText("bfd.overview.app.263")}</code>
-                    <span>{guideText("bfd.overview.app.264")}</span>
                   </>
                 ) : isIec101 ? (
                   <>

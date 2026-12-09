@@ -485,6 +485,100 @@ h1 {
   display: block;
 }
 
+.bfd-workspace,
+.bfd-peer-grid {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.bfd-peer-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+
+.bfd-peer-body,
+.bfd-verification-body,
+.bfd-runtime-empty {
+  padding: 16px 20px;
+  overflow-wrap: anywhere;
+}
+
+.bfd-peer-body dl {
+  margin: 12px 0;
+  font-size: 13px;
+}
+
+.bfd-peer-body dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 6px 0;
+}
+
+.bfd-peer-body dt,
+.bfd-endpoint span {
+  color: var(--text-muted);
+}
+
+.bfd-peer-body dd {
+  margin: 0;
+}
+
+.bfd-endpoint code {
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.bfd-peer-body .instance-actions {
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.bfd-external-setup {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.bfd-config-group {
+  min-width: 0;
+  border: 0;
+  padding: 8px 0 0;
+  margin: 0 0 14px;
+  border-top: 1px solid var(--line);
+}
+
+.bfd-config-group legend {
+  font-size: 13px;
+  font-weight: 650;
+  padding-right: 10px;
+}
+
+.bfd-runtime-details.applied-config {
+  border-top: 0;
+}
+
+.bfd-runtime-details dt {
+  flex-basis: 12em;
+}
+
+.bfd-verification-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 12px 0;
+}
+
+.bfd-verification-actions .button.primary:disabled {
+  color: var(--disabled-text);
+  background: var(--disabled-surface);
+  border-color: var(--disabled-line);
+}
+
+.bfd-verification-phases {
+  padding-left: 24px;
+}
+
 .panel {
   background: var(--surface);
   border: 1px solid var(--line);
