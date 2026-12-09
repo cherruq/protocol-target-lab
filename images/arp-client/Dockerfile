@@ -5,6 +5,7 @@ LABEL io.protocol-target-lab.arp-client-request-schema="1" \
       io.protocol-target-lab.arp-client-client-schema="1" \
       io.protocol-target-lab.arp-client-control-schema="1" \
       io.protocol-target-lab.arp-client-finite-schema="1" \
+      io.protocol-target-lab.arp-client-whois-discovery-schema="1" \
       io.protocol-target-lab.arp-client-observer-schema="1" \
       org.opencontainers.image.licenses="MIT AND Python-2.0"
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1

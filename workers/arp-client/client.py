@@ -217,7 +217,10 @@ def main():
         except SystemExit as error:
             if error.code==0:return 0
             raise ValueError('invalid inverse client arguments') from None
-        c=load_config(args.config_json);budgets,total=case_budgets(c,args.method);report['computed_budget_ms']=total
+        c=load_config(args.config_json)
+        if c['server_mac'] is None:
+            raise ValueError('ARP verification requires an explicit responder MAC')
+        budgets,total=case_budgets(c,args.method);report['computed_budget_ms']=total
         ip=ipaddress.IPv4Address(args.observer_host)
         if ip.is_unspecified or ip.is_multicast or int(ip)==0xffffffff or not 1<=args.observer_port<=65535:raise ValueError('explicit observer IPv4/port required')
         if c['link']['mode']=='docker-bridge':

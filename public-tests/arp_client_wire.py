@@ -33,7 +33,7 @@ def capture(interface, mac, ip):
     process = subprocess.Popen(
         ["docker", "run", "--rm", "--name", name, "--network", "host",
          "--cap-drop", "ALL", "--cap-add", "NET_RAW", "--entrypoint", "python3",
-         "protocol-target-lab/arp-client:0.2.0", "-c", CAPTURE, interface, mac, ip],
+         "protocol-target-lab/arp-client:0.3.0", "-c", CAPTURE, interface, mac, ip],
         stdout=subprocess.PIPE, text=True,
     )
     records = Queue()

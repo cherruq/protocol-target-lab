@@ -135,6 +135,15 @@ fn deserialize_mac<'de, D: serde::Deserializer<'de>>(
 ) -> std::result::Result<String, D::Error> {
     normalized_mac(&String::deserialize(d)?).map_err(serde::de::Error::custom)
 }
+fn deserialize_optional_mac<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> std::result::Result<Option<String>, D::Error> {
+    Option::<String>::deserialize(d)?
+        .as_deref()
+        .map(normalized_mac)
+        .transpose()
+        .map_err(serde::de::Error::custom)
+}
 pub(super) fn role_ip(value: &str) -> Result<std::net::Ipv4Addr> {
     let ip: std::net::Ipv4Addr = value.parse().context("config.ipv4: expected dotted IPv4")?;
     if ip.octets()[0] == 0 || ip.is_multicast() || ip.is_broadcast() {
@@ -163,8 +172,8 @@ pub struct ArpClientConfig {
     #[serde(deserialize_with = "deserialize_mac")]
     pub source_mac: String,
     pub source_ip: String,
-    #[serde(deserialize_with = "deserialize_mac")]
-    pub server_mac: String,
+    #[serde(deserialize_with = "deserialize_optional_mac")]
+    pub server_mac: Option<String>,
     pub server_ip: String,
     pub assigned_ip: String,
     pub mode: Mode,
@@ -180,7 +189,7 @@ impl Default for ArpClientConfig {
             link: Link::DockerBridge {},
             source_mac: "02:00:00:00:01:10".into(),
             source_ip: "198.18.1.10".into(),
-            server_mac: "02:00:00:00:01:20".into(),
+            server_mac: Some("02:00:00:00:01:20".into()),
             server_ip: "198.18.1.20".into(),
             assigned_ip: "198.18.1.10".into(),
             mode: Mode::Whois,
@@ -205,11 +214,15 @@ impl ArpClientConfig {
         if source == server {
             bail!("config.roles: source_ip must differ from server_ip");
         }
-        if self.source_mac != normalized_mac(&self.source_mac)?
-            || self.server_mac != normalized_mac(&self.server_mac)?
-            || self.source_mac == self.server_mac
-        {
-            bail!("config.mac: distinct canonical source and server MAC required");
+        if self.source_mac != normalized_mac(&self.source_mac)? {
+            bail!("config.source_mac: canonical MAC required");
+        }
+        if let Some(peer) = &self.server_mac {
+            if *peer != normalized_mac(peer)? || self.source_mac == *peer {
+                bail!("config.server_mac: canonical MAC distinct from source_mac required");
+            }
+        } else if self.mode != Mode::Whois || self.request_scenario != (Scenario::Normal {}) {
+            bail!("config.server_mac: peer MAC required outside normal WHOIS");
         }
         validate_interface_name(self.link.interface())?;
         if !(10..=60000).contains(&self.interval_ms)
@@ -227,6 +240,15 @@ impl ArpClientConfig {
         }
         Ok(())
     }
+    pub fn peer_mac(&self) -> Result<&str> {
+        self.server_mac
+            .as_deref()
+            .context("config.server_mac: this operation requires an explicit peer MAC")
+    }
+    pub fn validate_legacy(&self) -> Result<()> {
+        self.peer_mac()?;
+        self.validate()
+    }
     pub fn patch(&self, patch: Value) -> Result<Self> {
         let p = patch
             .as_object()
@@ -243,7 +265,7 @@ impl ArpClientConfig {
         }
         let c: Self =
             serde_json::from_value(v).context("config.patch: invalid ARP-client configuration")?;
-        c.validate()?;
+        c.validate_legacy()?;
         Ok(c)
     }
     pub fn observer_hash(&self) -> String {
@@ -256,7 +278,7 @@ impl ArpClientConfig {
         )
     }
     pub fn test_budget(&self, method: &str) -> Result<TestBudget> {
-        self.validate()?;
+        self.validate_legacy()?;
         if !CASES.contains(&method) {
             bail!("config.test: choose ARP-client case or ALL");
         }

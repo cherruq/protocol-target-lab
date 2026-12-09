@@ -42,7 +42,7 @@ class Deployment:
             self.address = f"127.0.0.1:{probe.getsockname()[1]}"
         self.env = dict(os.environ, PLAB_LISTEN=self.address, PLAB_ENV_FILE=str(root / "defaults"),
                         PLAB_CONFIG_FILE=str(self.config), PLAB_DATA_DIR=str(self.data),
-                        PLAB_ARP_CLIENT_IMAGE="protocol-target-lab/arp-client:0.2.0")
+                        PLAB_ARP_CLIENT_IMAGE="protocol-target-lab/arp-client:0.3.0")
         self.process = None
 
     def start(self, binary=None):
@@ -119,15 +119,16 @@ def check_runs(deployment):
     assert deployment.call(ENDPOINT)["last_form"] == initial
     assert deployment.containers() == []
 
+    discovery = dict(form, server_mac=None)
     request_id = str(uuid.uuid4())
-    single = deployment.submit(form, request_id=request_id)
+    single = deployment.submit(discovery, request_id=request_id)
     receipt = deployment.call(f"{ENDPOINT}/submissions/{request_id}")
     assert receipt["run_id"] == single["run_id"] and receipt["run_available"]
-    assert deployment.submit(form, request_id=request_id) == single
+    assert deployment.submit(discovery, request_id=request_id) == single
     first = deployment.current(single["run_id"], lambda run: run["status"] in TERMINAL)
     assert first["status"] == "completed" and first["sent"] == 1, first
     assert first["attempts"][0]["status"] == "timeout", first
-    assert deployment.call(ENDPOINT)["last_form"] == form
+    assert deployment.call(ENDPOINT)["last_form"] == discovery
 
     more = deployment.submit(form, repeat=True)
     deployment.submit(dict(form, server_ip="198.18.1.25"), expected=409)
@@ -182,7 +183,7 @@ def check_runs(deployment):
               "--label", "io.protocol-target-lab.arp-client-task=1"]
     try:
         for _ in range(2):
-            conflict.append(docker("create", *labels, "protocol-target-lab/arp-client:0.2.0"))
+            conflict.append(docker("create", *labels, "protocol-target-lab/arp-client:0.3.0"))
         deployment.submit(initial, expected=409)
         assert set(deployment.containers()) == {item[:12] for item in conflict}
     finally:
@@ -206,7 +207,7 @@ def check_upgrade(deployment, baseline):
     deployment.call(path + "/config", {"timeout_ms": 888}, expected=200, method="PATCH")
     old = deployment.call(path)
     deployment.stop()
-    deployment.env["PLAB_ARP_CLIENT_IMAGE"] = "protocol-target-lab/arp-client:0.2.0"
+    deployment.env["PLAB_ARP_CLIENT_IMAGE"] = "protocol-target-lab/arp-client:0.3.0"
     deployment.start()
     adopted = wait_for(running)
     assert adopted["container_id"] == old_cid
@@ -217,7 +218,7 @@ def check_upgrade(deployment, baseline):
 
     network = docker("network", "ls", "-q", "--filter", f"label=io.protocol-target-lab.deployment={deployment.deployment}")
     foreign = docker("run", "-d", "--label", f"io.protocol-target-lab.deployment={deployment.deployment}",
-                     "--network", network, "--entrypoint", "sleep", "protocol-target-lab/arp-client:0.2.0", "60")
+                     "--network", network, "--entrypoint", "sleep", "protocol-target-lab/arp-client:0.3.0", "60")
     try:
         deployment.call(path + "/stop", {}, expected=202)
         wait_for(lambda: deployment.call(path)["status"] == "error")

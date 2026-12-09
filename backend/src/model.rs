@@ -390,7 +390,7 @@ impl ProtocolConfig {
             Self::Iec101(c) => c.validate(),
             Self::Bfd(c) => c.validate(),
             Self::Vxlan(c) => c.validate(),
-            Self::ArpClient(c) => c.validate(),
+            Self::ArpClient(c) => c.validate_legacy(),
             Self::CustomEthernet(c) => c.validate(),
             Self::Igmp(c) => c.validate(),
             Self::Mpls(c) => c.validate(),

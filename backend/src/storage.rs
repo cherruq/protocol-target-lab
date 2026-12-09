@@ -130,7 +130,7 @@ impl Settings {
             ),
             arp_client_image: value(
                 "PLAB_ARP_CLIENT_IMAGE",
-                "protocol-target-lab/arp-client:0.2.0",
+                "protocol-target-lab/arp-client:0.3.0",
             ),
         })
     }

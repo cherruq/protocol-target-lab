@@ -6,7 +6,7 @@ import {
 } from "./arp-client-config";
 import {
   arpEndpoint, arpInterfaceSource, arpRequestDefaults, arpRequestPayload,
-  isActiveArpRun, legacyArpPending, prepareArpSingle, switchArpMode, validateArpRequest,
+  isActiveArpRun, isNormalWhois, legacyArpPending, prepareArpSingle, switchArpMode, validateArpRequest,
   type ArpInterface, type ArpRequestForm, type ArpRun, type ArpWorkspace, type ModeDrafts,
 } from "./arp-client-workspace";
 import { requestApi, requestId, submitClientRequest } from "./http-client";
@@ -229,12 +229,12 @@ export default function ArpClientWorkspace({ visible }: { visible: boolean }) {
               : "此接口没有配置 IPv4 地址，请填写本次请求使用的源 IPv4。"}</p>}
         </fieldset>
         <fieldset className="arp-form-group">
-          <legend>{form.mode === "rarp" ? "应答方与预期分配" : "目标与应答匹配"}</legend>
+          <legend>{isNormalWhois(form) ? "查询目标" : form.mode === "rarp" ? "应答方与预期分配" : "目标与应答匹配"}</legend>
           <div className="arp-form-grid">
             {form.mode === "inarp" && address("server_mac", "已知对端 MAC")}
             {form.mode === "rarp" && address("assigned_ip", "预期分配 IP")}
             {address("server_ip", form.mode === "whois" || form.mode === "response-fuzz" ? "目标 IP" : "预期对端 IP")}
-            {form.mode !== "inarp" && address("server_mac", "预期对端 MAC")}
+            {form.mode !== "inarp" && !isNormalWhois(form) && address("server_mac", "预期对端 MAC")}
           </div>
         </fieldset>
         <fieldset className="arp-form-group">
