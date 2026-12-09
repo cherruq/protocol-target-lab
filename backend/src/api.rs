@@ -129,7 +129,7 @@ async fn protocols(State(m): State<Shared>) -> Json<Value> {
     }));
     drop(d);
     let entry = crate::roles::HTTP_CLIENT;
-    let status = m.http_client.protocol_status().await;
+    let status = m.http_client.protocol_status();
     descriptors.push(
         json!({"id":entry.id,"protocol":entry.protocol,"role":entry.role,
         "name":entry.name,"implementation":"原生 HTTP/HTTPS 请求客户端",
