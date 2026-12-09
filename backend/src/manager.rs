@@ -148,7 +148,7 @@ impl Manager {
             arp_gate = if i.protocol_id == "arp-client" {
                 if kind != "stop" && !i.enabled {
                     bail!(
-                        "旧 ARP 实例已经停止（already stopped）。请使用 ARP Client 请求工作台发送。"
+                        "legacy ARP instance already stopped. Use the ARP Client request workspace."
                     );
                 }
                 Some(self.arp_workspace.acquire()?)
@@ -829,7 +829,8 @@ impl Manager {
             Ok(resources) => {
                 if let Some(v) = resources.first().filter(|v| {
                     active_arp_task.is_none()
-                        || v["Config"]["Labels"][crate::arp_client::source::TASK_LABEL] == "1"
+                        || (resources.len() == 1
+                            && v["Config"]["Labels"][crate::arp_client::source::TASK_LABEL] == "1")
                 }) {
                     let cid = docker::container_id(v)?;
                     let output =

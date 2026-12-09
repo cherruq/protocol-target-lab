@@ -175,6 +175,20 @@ def check_runs(deployment):
     assert result["id"] == cancelled and result["cleanup_complete"] and "取消" in result["error"], result
     assert not deployment.containers()
     print("ARP independent verification, mutual exclusion, cancellation and cleanup passed")
+    conflict = []
+    labels = ["--label", f"io.protocol-target-lab.deployment={deployment.deployment}",
+              "--label", f"io.protocol-target-lab.instance=arp-task-{deployment.deployment}",
+              "--label", "io.protocol-target-lab.managed=true",
+              "--label", "io.protocol-target-lab.arp-client-task=1"]
+    try:
+        for _ in range(2):
+            conflict.append(docker("create", *labels, "protocol-target-lab/arp-client:0.2.0"))
+        deployment.submit(initial, expected=409)
+        assert set(deployment.containers()) == {item[:12] for item in conflict}
+    finally:
+        for item in conflict:
+            docker("rm", item)
+    print("ARP ambiguous task ownership rejected without removing either container")
 
 
 def check_upgrade(deployment, baseline):

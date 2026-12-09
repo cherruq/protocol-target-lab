@@ -16,11 +16,14 @@ pub fn task_instance(deployment: &str) -> String {
 pub async fn cleanup(deployment: &str) -> Result<()> {
     let instance = task_instance(deployment);
     let resources = docker::owned(deployment, Some(&instance)).await?;
-    for resource in resources {
+    if resources.len() > 1 {
+        bail!("multiple ARP task sources found; cleanup requires unique ownership");
+    }
+    if let Some(resource) = resources.first() {
         if resource["Config"]["Labels"][TASK_LABEL] != "1" {
             bail!("ARP task container ownership is ambiguous");
         }
-        docker::remove(&resource, deployment, &instance).await?;
+        docker::remove(resource, deployment, &instance).await?;
     }
     l2::cleanup_empty(deployment, &instance, true).await
 }

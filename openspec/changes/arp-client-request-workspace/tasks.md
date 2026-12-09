@@ -23,7 +23,7 @@
 
 - [x] 4.1 用受控 Ethernet 对端观测实际帧数和时间，覆盖单次、重复、超时、跨标签页停止，以及管理端重启无续发。完成软件桥接和可控宿主接口验证，记录所用网络和结果证据。
 - [x] 4.2 用隔离部署验证当前主线升级到新版本的旧活跃容器接续、停用实例的表单回填、显式停止后切换与回退数据兼容。运行 `make test` 和 `openspec validate arp-client-request-workspace --strict`，检查差异并在 PR 中汇总验证证据。
-- [ ] 4.3 基于独立 worktree 的 `codex/arp-client-request-workspace` 分支向 `main` 发 PR。review 核对发帧和停止竞态、数据及资源迁移、界面滚动和 HTTP 回归，修复后按同样条件复验。以 PR 检查和复验结果为交付依据。
+- [x] 4.3 基于独立 worktree 的 `codex/arp-client-request-workspace` 分支向 `main` 发 PR。review 核对发帧和停止竞态、数据及资源迁移、界面滚动和 HTTP 回归，修复后按同样条件复验。以 PR 检查和复验结果为交付依据。
 
 ## Workflow follow-up
 
