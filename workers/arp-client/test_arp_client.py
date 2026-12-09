@@ -19,10 +19,11 @@ class FakeTransport:
     interface={'name':'eth0','ifindex':7,'hardware_type':1,'mac':a.DEFAULT_CONFIG['source_mac']}
     def __init__(self):self.sent=[]
     def send(self,raw):self.sent.append(raw)
+    def verify_binding(self):pass
     def proof(self):return {'name':'arp-rarp-ethertype-v1','instructions':a.FILTER,'sha256':a.filter_hash(a.FILTER),'attached':True,'packet_socket_inode':123}
 
-def worker(config=None):
-    w=Worker.__new__(Worker);w.cfg=copy.deepcopy(config or a.DEFAULT_CONFIG);w.runtime='a'*32;w.boot='boot';w.born=10.;w.heartbeat=10.;w.lock=threading.RLock();w.ready=True;w.events=deque(maxlen=256);w.next_id=1;w.next_query=1;w.evictions=0;w.pending=None;w.retry=0;w.next_send=10.;w.last_mapping=None;w.transport=FakeTransport();w.logs=queue.Queue(256);w.counters={k:0 for k in ('queries_sent','resolved','timeouts','negative_silent','unexpected_responses','observed_frames','incoming_frames','rejected_frames','ignored_control','ignored_outgoing','log_dropped')};return w
+def worker(config=None, finite_count=None):
+    w=Worker.__new__(Worker);w.finite_count=finite_count;w.rounds={};w.stopping=threading.Event();w.cfg=copy.deepcopy(config or a.DEFAULT_CONFIG);w.runtime='a'*32;w.boot='boot';w.born=10.;w.heartbeat=10.;w.lock=threading.RLock();w.ready=True;w.events=deque(maxlen=256);w.next_id=1;w.next_query=1;w.evictions=0;w.pending=None;w.retry=0;w.next_send=10.;w.last_mapping=None;w.transport=FakeTransport();w.logs=queue.Queue(256);w.counters={k:0 for k in ('queries_sent','resolved','timeouts','negative_silent','unexpected_responses','observed_frames','incoming_frames','rejected_frames','ignored_control','ignored_outgoing','log_dropped')};return w
 
 def meta(raw,**changes):
     m={'interface':'eth0','ifindex':7,'packet_type':0,'hardware_type':1,'hardware_address':a.mac_text(raw[6:12]),'protocol':0x0806,'truncated':False};m.update(changes);return m
@@ -34,6 +35,42 @@ def process(w,raw,t=10.1,**changes):
     with patch('server.time.monotonic',return_value=t):w.process(raw,meta(raw,**changes),t)
 
 class Tests(unittest.TestCase):
+    def test_finite_worker_waits_for_dispatch_and_never_repeats(self):
+        w = worker(finite_count=2)
+        tick(w, 10)
+        self.assertEqual(w.transport.sent, [])
+        with patch("server.time.monotonic", return_value=10):
+            first = w.control_round("send", w.runtime, 1)
+            self.assertEqual(w.control_round("send", w.runtime, 1), first)
+            with self.assertRaises(ValueError):
+                w.control_round("send", w.runtime, 2)
+        process(w, response_bytes(w.cfg))
+        result = w.control_round("get", w.runtime, 1)
+        self.assertEqual(result["status"], "mapped")
+        self.assertEqual(result["mapping"]["mapping_ip"], w.cfg["server_ip"])
+        tick(w, 11)
+        self.assertEqual(len(w.transport.sent), 1)
+        with patch("server.time.monotonic", return_value=11):
+            w.control_round("send", w.runtime, 2)
+        tick(w, 12)
+        result = w.control_round("get", w.runtime, 2)
+        self.assertEqual(result["status"], "timeout")
+        self.assertTrue(result["sent"])
+        tick(w, 15)
+        self.assertEqual(len(w.transport.sent), 2)
+
+    def test_finite_failed_send_is_retained_without_retry(self):
+        w = worker(finite_count=1)
+        with patch.object(w.transport, "send", side_effect=OSError("interface down")) as send:
+            result = w.control_round("send", w.runtime, 1)
+            self.assertEqual(w.control_round("send", w.runtime, 1), result)
+            send.assert_called_once()
+        self.assertEqual(result["status"], "send_error")
+        self.assertFalse(result["sent"])
+        self.assertIsNone(w.pending)
+        with self.assertRaises(ValueError):
+            w.control_round("get", "wrong runtime", 1)
+
     def test_01_required_literal_and_fields(self):
         for key in a.DEFAULT_CONFIG:
             c=copy.deepcopy(a.DEFAULT_CONFIG);c.pop(key)

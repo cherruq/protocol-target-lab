@@ -15,7 +15,7 @@ async function testRequest<T>(endpoint: string, body?: unknown): Promise<T> {
     const text = await response.text();
     let value;
     try {
-      value = JSON.parse(text);
+      value = response.status === 204 ? undefined : JSON.parse(text);
     } catch {
       throw new Error(`测试接口返回异常（HTTP ${response.status}）`);
     }
@@ -134,7 +134,7 @@ export default function useProtocolTests<C>(instanceId: string) {
       window.clearInterval(timer);
     };
   }, [instanceId]);
-  async function start(method: string) {
+  async function start(method: string, override?: { endpoint: string; body: unknown }) {
     setSubmitting(true);
     setWaitingId("submitting");
     accepted.current = null;
@@ -144,7 +144,7 @@ export default function useProtocolTests<C>(instanceId: string) {
       const result = await testRequest<{
         test_id: string;
         session_id?: string;
-      }>(endpoint, { method, path });
+      }>(override?.endpoint ?? endpoint, override?.body ?? { method, path });
       if (!mounted.current) return;
       if (!result.test_id)
         throw new Error("测试接口没有返回受理 ID，请检查当前测试状态后重试。");
@@ -160,6 +160,15 @@ export default function useProtocolTests<C>(instanceId: string) {
       if (mounted.current) setSubmitting(false);
     }
   }
+  async function stop(stopEndpoint: string) {
+    try {
+      setStartError("");
+      await testRequest<void>(stopEndpoint, {});
+      await refresh(true);
+    } catch (error) {
+      if (mounted.current) setStartError((error as Error).message);
+    }
+  }
   return {
     snapshot,
     path,
@@ -170,5 +179,6 @@ export default function useProtocolTests<C>(instanceId: string) {
     submitting,
     waitingId,
     start,
+    stop,
   };
 }

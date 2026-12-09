@@ -66,15 +66,13 @@ import {
   type CustomEthernetDraft,
 } from "./custom-ethernet-config";
 import ArpClientConnectionHelp from "./ArpClientConnectionHelp";
-import ArpClientConfigForm, {
-  ArpClientBudgetNotice,
-} from "./ArpClientConfigForm";
+import { ArpClientBudgetNotice } from "./ArpClientConfigForm";
 import ArpClientRuntimePanel from "./ArpClientRuntimePanel";
+import ArpClientWorkspace from "./ArpClientWorkspace";
+import { arpEndpoint, type ArpRequestForm } from "./arp-client-workspace";
 import {
-  arpClientDefaults,
   arpClientCaseLabels,
   isArpClientConfig,
-  normalizeArpClientConfig,
   arpClientDescription,
   arpClientReportLabel,
   arpClientLinkDescription,
@@ -655,6 +653,7 @@ export default function App() {
   const [connectionError, setConnectionError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState("");
+  const [arpRequestForm, setArpRequestForm] = useState<ArpRequestForm | null>(null);
   const refreshGeneration = useRef(0);
   const refreshInFlight = useRef<Promise<void> | null>(null);
   const [connection, setConnection] = useState<Connection | null>(null);
@@ -885,9 +884,6 @@ export default function App() {
   const vxlanDraft: VxlanConfig = isVxlanConfig(cachedDraft)
     ? cachedDraft
     : vxlanSelected?.config || vxlanDefaults;
-  const arpClientDraft: ArpClientConfig = isArpClientConfig(cachedDraft)
-    ? cachedDraft
-    : arpClientSelected?.config || arpClientDefaults;
   const customEthernetDraft: CustomEthernetDraft = isCustomEthernetDraft(
     cachedDraft,
   )
@@ -1121,31 +1117,29 @@ export default function App() {
             ? normalizeIgmpConfig(igmpDraft)
             : isCustomEthernet
               ? customPrepared!.config
-              : isArpClient
-                ? normalizeArpClientConfig(arpClientDraft)
-                : isVxlan
-                  ? normalizeVxlanConfig(vxlanDraft)
-                  : isBfd
-                    ? bfdDraft
-                    : isDns
-                      ? normalizeDnsConfig(dnsDraft)
-                      : isMqtt
-                        ? mqttDraft
-                        : isTelnet
-                          ? telnetDraft
-                          : isIec104
-                            ? iec104Draft
-                            : isMqttSn
-                              ? mqttSnDraft
-                              : isRtp
-                                ? rtpDraft
-                                : isRtcp
-                                  ? rtcpDraft
-                                  : isDlt645
-                                    ? dlt645Draft
-                                    : isIec101
-                                      ? iec101Draft
-                                      : draft;
+              : isVxlan
+                ? normalizeVxlanConfig(vxlanDraft)
+                : isBfd
+                  ? bfdDraft
+                  : isDns
+                    ? normalizeDnsConfig(dnsDraft)
+                    : isMqtt
+                      ? mqttDraft
+                      : isTelnet
+                        ? telnetDraft
+                        : isIec104
+                          ? iec104Draft
+                          : isMqttSn
+                            ? mqttSnDraft
+                            : isRtp
+                              ? rtpDraft
+                              : isRtcp
+                                ? rtcpDraft
+                                : isDlt645
+                                  ? dlt645Draft
+                                  : isIec101
+                                    ? iec101Draft
+                                    : draft;
       if (isBfd) validateBfdConfig(bfdDraft);
       else if (isIec101) validateIec101Config(iec101Draft);
       else if (isDlt645) validateDlt645Config(dlt645Draft);
@@ -1357,7 +1351,9 @@ export default function App() {
                 ? selectedProtocol.name
                 : "协议工作台"}
             </h1>
-            <p>{activeHttpClient ? "从管理机发送 HTTP 请求并查看结果。" : guideText("shared.overview.app.013")}</p>
+            <p>{activeHttpClient ? "从管理机发送 HTTP 请求并查看结果。"
+              : isArpClient ? "选择链路和查询操作，发送请求并查看结果。"
+              : guideText("shared.overview.app.013")}</p>
           </div>
         </header>
 
@@ -1396,13 +1392,13 @@ export default function App() {
 
         {selected && knownWorkspace && (
           <nav className="workspace-sections" aria-label="工作台区块">
-            <button type="button" aria-label="跳到运行操作" onClick={() => focusSection("workspace-operations")}>运行</button>
-            <button type="button" aria-label="跳到配置" onClick={() => focusSection("workspace-configuration")}>配置</button>
+            <button type="button" aria-label={isArpClient ? "跳到请求" : "跳到运行操作"} onClick={() => focusSection("workspace-operations")}>{isArpClient ? "请求" : "运行"}</button>
+            {!isArpClient && <button type="button" aria-label="跳到配置" onClick={() => focusSection("workspace-configuration")}>配置</button>}
             <button type="button" aria-label="跳到日志" onClick={() => focusSection("workspace-logs")}>日志</button>
             <button type="button" aria-label="跳到验证" onClick={() => focusSection("workspace-verification")}>验证</button>
           </nav>
         )}
-        {!activeHttpClient && <section className="summary-grid" aria-label="环境概况">
+        {!activeHttpClient && !isArpClient && <section className="summary-grid" aria-label="环境概况">
           <div className="summary-card">
             <span className="summary-icon">
               <Icon name="box" />
@@ -1465,9 +1461,12 @@ export default function App() {
           <div hidden={!activeHttpClient}>
             <HttpClientWorkspace visible={Boolean(activeHttpClient)} onRunChange={() => void refresh(true)} />
           </div>
+          <div hidden={!isArpClient}>
+            <ArpClientWorkspace visible={isArpClient} onFormChange={setArpRequestForm} />
+          </div>
           {activeHttpClient ? null : selected && knownWorkspace ? (
             <div className="instance-detail">
-              <section className="panel detail-top">
+              {!isArpClient && <section className="panel detail-top">
                 <div className="detail-heading">
                   <div className="instance-title">
                     <span className="protocol-badge">{protocolName}</span>
@@ -1753,10 +1752,10 @@ export default function App() {
                     {selected.error}
                   </div>
                 )}
-              </section>
+              </section>}
 
-              <div className="detail-columns">
-                <section className="panel config-panel">
+              <div className={isArpClient ? undefined : "detail-columns"}>
+                {!isArpClient && <section className="panel config-panel">
                   <div className="panel-heading">
                     <h2 id="workspace-configuration" tabIndex={-1}>{protocolName}{guideText("shared.configuration.app.136")}</h2>
                     <span className={`draft-label ${dirty ? "dirty" : ""}`}>
@@ -1829,14 +1828,6 @@ export default function App() {
                             ...current,
                             [selected.id]: value,
                           }))
-                        }
-                      />
-                    ) : isArpClient ? (
-                      <ArpClientConfigForm
-                        config={arpClientDraft}
-                        onChange={edit}
-                        disabled={
-                          Boolean(environment?.config_error) || busy === "save"
                         }
                       />
                     ) : isVxlan ? (
@@ -2217,7 +2208,7 @@ export default function App() {
                       <p>{guideText("shared.configuration.app.055")}</p>
                     )}
                   </div>
-                </section>
+                </section>}
 
                 <section className="panel log-panel">
                   <div className="panel-heading">
@@ -2453,24 +2444,25 @@ export default function App() {
                   </>
                 ) : arpClientSelected ? (
                   <>
-                    {arpClientSelected.applied_config && (
-                      <ArpClientBudgetNotice
-                        config={arpClientSelected.applied_config}
-                      />
+                    {arpClientSelected.enabled && arpClientSelected.applied_config && (
+                      <ArpClientBudgetNotice config={arpClientSelected.applied_config} />
                     )}
-                    <p className="test-config-notice">{guideText("arp-client.connection.app.061")}</p>
                     <p className="field-help">
-                      {arpClientSelected.applied_config?.link.mode ===
-                      "host-interface"
+                      {(arpClientSelected.enabled ? arpClientSelected.applied_config : arpRequestForm)?.link.mode === "host-interface"
                         ? guideText("arp-client.connection.app.062")
                         : guideText("arp-client.connection.app.063")}
                     </p>
                     <ProtocolClientTests
                       key={arpClientSelected.id}
                       instance={arpClientSelected}
-                      protocolName="ARP-client"
-                      hasUnappliedConfig={dirty || appliedDiffers}
-                      operationsLocked={locked}
+                      protocolName="ARP Client"
+                      hasUnappliedConfig={arpClientSelected.enabled && appliedDiffers}
+                      operationsLocked={locked || displayedStatus === "sending" || displayedStatus === "stopping"}
+                      standalone={arpClientSelected.enabled ? undefined : {
+                        ready: Boolean(arpRequestForm && !arpClientSelected.current_operation),
+                        start: method => ({ endpoint: arpEndpoint + "/tests", body: { method, form: arpRequestForm } }),
+                        stopEndpoint: id => `${arpEndpoint}/tests/${encodeURIComponent(id)}/stop`,
+                      }}
                       caseLabels={arpClientCaseLabels}
                       pathLabel="反向对端"
                       describeConfig={arpClientDescription}

@@ -146,6 +146,15 @@ class Transport:
     def receive(self):
         raw,_,flags,addr=self.socket.recvmsg(65535)
         return raw,{'interface':addr[0],'ifindex':socket.if_nametoindex(addr[0]),'protocol':addr[1],'packet_type':addr[2],'hardware_type':addr[3],'hardware_address':mac_text(addr[4]),'truncated':bool(flags&(socket.MSG_TRUNC|socket.MSG_CTRUNC))}
+    def verify_binding(self):
+        name = self.interface["name"]
+        actual = self.socket.getsockname()
+        if (actual[0] != name or actual[3] != self.interface["hardware_type"]
+                or mac_text(actual[4]) != self.interface["mac"]
+                or socket.if_nametoindex(name) != self.interface["ifindex"]
+                or read_filter(self.socket) != FILTER):
+            raise OSError("ARP Ethernet interface or packet filter changed")
+
     def send(self,raw):
         if self.socket.send(raw)!=len(raw):raise OSError('incomplete AF_PACKET submission')
     def close(self):

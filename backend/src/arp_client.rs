@@ -3,6 +3,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
+pub mod request;
+pub mod source;
+pub mod workspace;
+
 pub const OBSERVER_PORT: u16 = 18086;
 pub const PATH: &str = "peer";
 pub const CASES: [&str; 5] = [

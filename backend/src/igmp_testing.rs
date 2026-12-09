@@ -337,22 +337,19 @@ async fn execute(manager: &Shared, deployment: &str, image: &str, run: &TestRun)
 mod tests {
     use super::*;
     fn run() -> TestRun {
-        TestRun {
-            id: "00000000-0000-4000-8000-000000000019".into(),
-            instance_id: "igmp-demo".into(),
-            method: "ALL".into(),
-            path: igmp::PATH.into(),
-            status: "running".into(),
-            started_at: 0,
-            finished_at: None,
-            container_name: "test".into(),
-            source_container_id: "source".into(),
-            applied_config: igmp::IgmpConfig::default().into(),
-            report: None,
-            error: None,
-            cleanup_complete: false,
-            progress: None,
-        }
+        let mut run = TestRun::new(
+            "igmp-demo",
+            crate::testing::TestRequest {
+                method: "ALL".into(),
+                path: igmp::PATH.into(),
+            },
+            igmp::IgmpConfig::default().into(),
+            "source".into(),
+        );
+        run.id = "00000000-0000-4000-8000-000000000019".into();
+        run.started_at = 0;
+        run.container_name = "test".into();
+        run
     }
     #[test]
     fn progress_is_bound_to_same_run_and_monotonic_actual_counters() {

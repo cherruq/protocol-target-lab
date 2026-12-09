@@ -68,6 +68,7 @@ export default function ProtocolClientTests<C>({
   showRetainedResultNotice = false,
   validateResult,
   resultOutcome,
+  standalone,
 }: {
   instance: Target<C>;
   protocolName: string;
@@ -83,6 +84,11 @@ export default function ProtocolClientTests<C>({
   showRetainedResultNotice?: boolean;
   validateResult?: (run: ProtocolTestRun<C>) => string | null;
   resultOutcome?: (run: ProtocolTestRun<C>) => "environment_limited" | null;
+  standalone?: {
+    ready: boolean;
+    start: (method: string) => { endpoint: string; body: unknown };
+    stopEndpoint: (id: string) => string;
+  };
 }) {
   const state = useProtocolTests<C>(instance.id);
   const {
@@ -95,6 +101,7 @@ export default function ProtocolClientTests<C>({
     submitting,
     waitingId,
     start,
+    stop,
   } = state;
   const current = ownProtocolTest(
     snapshot?.current || null,
@@ -111,10 +118,10 @@ export default function ProtocolClientTests<C>({
     submitting ||
     Boolean(waitingId) ||
     running ||
-    instance.status !== "running" ||
-    !instance.enabled ||
-    Boolean(instance.current_operation) ||
-    !instance.applied_config;
+    (standalone ? !standalone.ready : (
+      instance.status !== "running" || !instance.enabled ||
+      Boolean(instance.current_operation) || !instance.applied_config
+    ));
   const checks = current?.report?.checks || [];
   const limitedResult = current && resultOutcome?.(current) === "environment_limited";
   const limitedCheck = (check: {classification?: string; passed: boolean}) => Boolean(resultOutcome) && !check.passed && check.classification === "environment_limited";
@@ -147,7 +154,7 @@ export default function ProtocolClientTests<C>({
             {protocolName} 内置客户端测试
           </h3>
           <p>
-            {receiveEvidence
+            {standalone ? "使用当前请求参数启动临时请求器和反向对端。" : receiveEvidence
               ? `${guideText("shared.verification.protocolclienttests.005")}${protocolName}${guideText("shared.verification.protocolclienttests.006")}`
               : guideText("shared.verification.protocolclienttests.007")}
           </p>
@@ -179,14 +186,16 @@ export default function ProtocolClientTests<C>({
               className={`button ${method === "ALL" ? "primary" : ""}`}
               key={method}
               disabled={disabled}
-              onClick={() => void start(method)}
+              onClick={() => void start(method, standalone?.start(method))}
             >
               {label(method)}
             </button>
           ))}
+          {standalone && running && current && <button type="button" className="button"
+            onClick={() => void stop(standalone.stopEndpoint(current.id))}>停止验证</button>}
         </div>
       </div>
-      {(!instance.enabled || instance.status !== "running") && (
+      {!standalone && (!instance.enabled || instance.status !== "running") && (
         <p className="test-availability">{guideText("shared.verification.protocolclienttests.009")}{protocolName}{guideText("shared.verification.protocolclienttests.010")}</p>
       )}
       {fetchError && (

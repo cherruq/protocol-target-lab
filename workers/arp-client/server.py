@@ -15,8 +15,16 @@ import urllib.parse
 import uuid
 from arp_wire import Transport,decode,summary,load_config,canonical_hash,PacketError,request,positive,mapping,validate_reply,classify
 
+CONTROL_PATH = "/tmp/plab-arp-request.sock"
+MAX_ROUNDS = 100
+
+
 class Worker:
-    def __init__(self,cfg,runtime):
+    def __init__(self,cfg,runtime,finite_count=None):
+        self.finite_count = finite_count
+        self.rounds = {}
+        self.control_socket = None
+        self.control_thread = None
         self.cfg=cfg;self.runtime=runtime;self.boot=str(uuid.uuid4());self.born=time.monotonic();self.heartbeat=self.born
         self.lock=threading.RLock();self.stopping=threading.Event();self.ready=False;self.fatal=None
         self.events=deque(maxlen=256);self.next_id=1;self.next_query=1;self.evictions=0;self.pending=None;self.retry=0;self.next_send=self.born;self.last_mapping=None
@@ -52,17 +60,96 @@ class Worker:
         self.counters['timeouts']+=1;negative_silent=not p['expected_response'] and p['unexpected_responses']==0
         if negative_silent:self.counters['negative_silent']+=1
         self.event('query_timeout',p['query_id'],retry_index=p['retry_index'],deadline_ms=p['deadline_ms'],expected_response=p['expected_response'],unexpected_responses=p['unexpected_responses'],negative_silent=negative_silent)
+        self.finish_round(
+            p, now, "timeout", negative_silent=negative_silent,
+            unexpected_responses=p["unexpected_responses"],
+        )
         self.pending=None
         if p['retry_index']<self.cfg['retries']:self.retry=p['retry_index']+1;self.next_send=now
         else:self.retry=0;self.next_send=now+self.cfg['interval_ms']/1000
     def tick(self,now):
         with self.lock:
             self.heartbeat=now;self.expire(now)
-            if self.pending is not None or now<self.next_send:return
-            intent,raw=request(self.cfg);self.transport.send(raw);sent=time.monotonic();qid=self.next_query;self.next_query+=1;deadline=sent+self.cfg['timeout_ms']/1000
-            self.pending={'query_id':qid,'attempt_id':qid,'retry_index':self.retry,'sent_at':sent,'deadline':deadline,'sent_ms':self.ms(sent),'deadline_ms':self.ms(deadline),'expected_response':positive(self.cfg),'unexpected_responses':0}
-            self.counters['queries_sent']+=1
-            self.event('query_sent',qid,attempt_id=qid,retry_index=self.retry,sent_ms=self.ms(sent),deadline_ms=self.ms(deadline),expected_response=positive(self.cfg),expected_mapping=mapping(self.cfg) if positive(self.cfg) else None,wire=summary(raw),request_intent=summary(intent))
+            if self.finite_count is None and self.pending is None and now >= self.next_send:
+                self.send_attempt()
+
+    def send_attempt(self):
+        if self.finite_count is not None:
+            self.transport.verify_binding()
+        intent, raw = request(self.cfg)
+        self.transport.send(raw)
+        sent = time.monotonic()
+        qid = self.next_query
+        self.next_query += 1
+        deadline = sent + self.cfg["timeout_ms"] / 1000
+        self.pending = dict(
+            query_id=qid, attempt_id=qid, retry_index=self.retry, sent_at=sent, deadline=deadline,
+            sent_ms=self.ms(sent), deadline_ms=self.ms(deadline),
+            expected_response=positive(self.cfg), unexpected_responses=0,
+        )
+        self.counters["queries_sent"] += 1
+        self.event(
+            "query_sent", qid, attempt_id=qid, retry_index=self.retry,
+            sent_ms=self.ms(sent), deadline_ms=self.ms(deadline),
+            expected_response=positive(self.cfg),
+            expected_mapping=mapping(self.cfg) if positive(self.cfg) else None,
+            wire=summary(raw), request_intent=summary(intent),
+        )
+
+    def finish_round(self, pending, now, status, **details):
+        if self.finite_count is not None:
+            self.rounds[pending["query_id"]].update(
+                status=status, elapsed_ms=max(0, int((now - pending["sent_at"]) * 1000)),
+                **details,
+            )
+
+    def control_round(self, action, runtime, number):
+        with self.lock:
+            if self.finite_count is None or not self.ready or self.stopping.is_set():
+                raise ValueError("finite worker is unavailable")
+            if runtime != self.runtime or type(number) is not int or not 1 <= number <= self.finite_count:
+                raise ValueError("invalid runtime or round")
+            if action not in ("send", "get"):
+                raise ValueError("invalid control action")
+            record = self.rounds.get(number)
+            if record is None and action == "send":
+                if self.pending is not None or number != self.next_query:
+                    raise ValueError("round out of sequence or another round in flight")
+                try:
+                    self.send_attempt()
+                    record = {"status": "pending", "sent": True}
+                except OSError as error:
+                    record = {"status": "send_error", "sent": False, "error": str(error)[:256]}
+                self.rounds[number] = record
+            return dict(runtime_id=self.runtime, round=number, **(record or {"status": "unknown"}))
+
+    def serve_control(self):
+        while not self.stopping.is_set():
+            try:
+                conn, _ = self.control_socket.accept()
+            except socket.timeout:
+                continue
+            except OSError as error:
+                if not self.stopping.is_set():
+                    self.fatal = "finite control listener failed: " + str(error)[:256]
+                return
+            with conn:
+                try:
+                    conn.settimeout(0.5)
+                    with conn.makefile("rb") as stream:
+                        line = stream.readline(513)
+                    if len(line) > 512 or not line.endswith(b"\n"):
+                        raise ValueError("invalid control message")
+                    message = json.loads(line)
+                    if not isinstance(message, dict) or message.keys() != {"action", "runtime_id", "round"}:
+                        raise ValueError("invalid control fields")
+                    result = self.control_round(message["action"], message["runtime_id"], message["round"])
+                except (OSError, ValueError) as error:
+                    result = {"error": str(error)[:256]}
+                try:
+                    conn.sendall(json.dumps(result).encode() + b"\n")
+                except OSError:
+                    pass
     def process(self,raw,meta,now=None):
         with self.lock:
             now=time.monotonic() if now is None else now;self.expire(now);self.counters['observed_frames']+=1
@@ -85,12 +172,21 @@ class Worker:
             value={'query_id':qid,'received_ms':self.ms(now),**mapping(self.cfg),'response_sha256':sha}
             self.last_mapping=value;self.counters['resolved']+=1
             self.event('mapping_resolved',qid,mapping=value,received_event_id=received['event_id'],response_sha256=sha,protocol_has_transaction_id=False,response_ack_sent=False)
+            self.finish_round(p, now, "mapped", mapping=value)
             self.pending=None;self.retry=0;self.next_send=now+self.cfg['interval_ms']/1000
     def run(self):
         try:
             name='eth0' if self.cfg['link']['mode']=='docker-bridge' else self.cfg['link']['interface'];self.transport=Transport(name,self.cfg['source_mac'])
             self.observer=socket.socket();self.observer.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
             self.observer.bind(('0.0.0.0' if self.cfg['link']['mode']=='docker-bridge' else '127.0.0.1',18086));self.observer.listen(16);self.observer.settimeout(.2)
+            if self.finite_count is not None:
+                self.control_socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                self.control_socket.bind(CONTROL_PATH)
+                os.chmod(CONTROL_PATH, 0o600)
+                self.control_socket.listen(4)
+                self.control_socket.settimeout(0.2)
+                self.control_thread = threading.Thread(target=self.serve_control, daemon=True)
+                self.control_thread.start()
             self.observer_thread=threading.Thread(target=self.serve,daemon=True);self.observer_thread.start();self.ready=True
             self.logs.put_nowait({'event':'ready','boot_id':self.boot,'runtime_id':self.runtime,'config_sha256':canonical_hash(self.cfg),'interface':self.transport.interface,'filter':self.transport.proof()})
             while not self.stopping.is_set():
@@ -111,6 +207,13 @@ class Worker:
         finally:
             self.ready=False;self.stopping.set()
             if self.observer:self.observer.close()
+            if self.control_socket:
+                bound = self.control_socket.getsockname() == CONTROL_PATH
+                self.control_socket.close()
+                if self.control_thread:
+                    self.control_thread.join(timeout=1)
+                if bound:
+                    os.unlink(CONTROL_PATH)
             if self.transport:self.transport.close()
             if self.observer_thread:self.observer_thread.join(timeout=1)
             try:self.logs.put(None,timeout=.1)
@@ -182,13 +285,38 @@ class Worker:
                 except BaseException:conn.close();self.slots.release();raise
         except BaseException as e:self.fatal='observer listener failed: '+type(e).__name__
 
+def call_control(action, runtime, number):
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as conn:
+        conn.settimeout(1)
+        conn.connect(CONTROL_PATH)
+        conn.sendall(json.dumps({"action": action, "runtime_id": runtime, "round": number}).encode() + b"\n")
+        with conn.makefile("rb") as stream:
+            result = stream.readline(4097)
+        if len(result) > 4096 or not result.endswith(b"\n"):
+            raise ValueError("invalid finite control receipt")
+        print(result.decode("utf-8").strip(), flush=True)
+
+
 def main():
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--config-json',required=True);args=parser.parse_args()
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--config-json")
+    mode.add_argument("--control", choices=("send", "get"))
+    parser.add_argument("--finite-count", type=int, choices=range(1, MAX_ROUNDS + 1), metavar="1..100")
+    parser.add_argument("--round", type=int)
+    args = parser.parse_args()
+    if args.control is not None:
+        if args.round is None or args.finite_count is not None:
+            parser.error("--control requires --round")
+        call_control(args.control, os.environ.get("PLAB_RUNTIME_ID", ""), args.round)
+        return 0
+    if args.round is not None:
+        parser.error("--round requires --control")
     try:
         cfg=load_config(args.config_json);runtime=os.environ.get('PLAB_RUNTIME_ID','')
         if not re.fullmatch('[0-9a-f]{32}',runtime):raise ValueError('PLAB_RUNTIME_ID requires32 lowercase hex')
     except (ValueError,TypeError) as error:print(json.dumps({'event':'config_error','error':str(error)[:256]}),flush=True);return 2
-    worker=Worker(cfg,runtime)
+    worker=Worker(cfg,runtime,args.finite_count)
     def stop(_sig,_frame):worker.stopping.set()
     signal.signal(signal.SIGTERM,stop);signal.signal(signal.SIGINT,stop);return worker.run()
 if __name__=='__main__':raise SystemExit(main())

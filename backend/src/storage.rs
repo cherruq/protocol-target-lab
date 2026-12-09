@@ -130,7 +130,7 @@ impl Settings {
             ),
             arp_client_image: value(
                 "PLAB_ARP_CLIENT_IMAGE",
-                "protocol-target-lab/arp-client:0.1.0",
+                "protocol-target-lab/arp-client:0.2.0",
             ),
         })
     }
@@ -183,6 +183,40 @@ impl Settings {
             .with_context(|| format!("another operation holds {name}"))?;
         Ok(file)
     }
+}
+
+// A directory sync error happens after the replacement is already visible.
+pub(crate) fn write_private_json(
+    path: &Path,
+    value: &impl serde::Serialize,
+    sync_directory: impl FnOnce(&File) -> std::io::Result<()>,
+) -> std::io::Result<bool> {
+    use std::{
+        fs::{File, OpenOptions},
+        io::Write,
+        os::unix::fs::OpenOptionsExt,
+    };
+    let parent = path
+        .parent()
+        .expect("private JSON belongs to manager data directory");
+    let directory = File::open(parent)?;
+    let temporary = parent.join(format!(".private-state-{}.tmp", uuid::Uuid::new_v4()));
+    let mut output = OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .mode(0o600)
+        .open(&temporary)?;
+    let written = (|| {
+        serde_json::to_writer(&mut output, value)?;
+        output.write_all(b"\n")?;
+        output.sync_all()?;
+        std::fs::rename(&temporary, path)
+    })();
+    if let Err(error) = written {
+        let _ = std::fs::remove_file(temporary);
+        return Err(error);
+    }
+    Ok(sync_directory(&directory).is_ok())
 }
 
 pub fn save(path: &Path, doc: &Document) -> Result<()> {

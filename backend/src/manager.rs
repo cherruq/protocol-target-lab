@@ -21,6 +21,7 @@ pub struct Data {
     pub tests: std::collections::HashMap<String, crate::testing::TestRun>,
 }
 pub struct Manager {
+    pub arp_workspace: crate::arp_client::workspace::Workspace,
     pub http_client: std::sync::Arc<crate::http_client::workspace::Workspace>,
     pub settings: Settings,
     pub data: Mutex<Data>,
@@ -60,6 +61,7 @@ impl Manager {
             ),
         };
         Self {
+            arp_workspace: crate::arp_client::workspace::Workspace::new(&settings.data),
             http_client,
             settings,
             data: Mutex::new(Data {
@@ -131,6 +133,7 @@ impl Manager {
     pub async fn begin(self: &Shared, id: &str, kind: &str) -> Result<String> {
         let control = self.control().await?;
         let operation = uuid::Uuid::new_v4().to_string();
+        let arp_gate;
         {
             let mut d = self.data.lock().await;
             let mut next = d.doc.clone();
@@ -142,6 +145,16 @@ impl Manager {
             if i.current_operation.is_some() {
                 bail!("instance operation already in progress");
             }
+            arp_gate = if i.protocol_id == "arp-client" {
+                if kind != "stop" && !i.enabled {
+                    bail!(
+                        "旧 ARP 实例已经停止（already stopped）。请使用 ARP Client 请求工作台发送。"
+                    );
+                }
+                Some(self.arp_workspace.acquire()?)
+            } else {
+                None
+            };
             if kind != "stop" {
                 i.config.validate()?;
             }
@@ -162,6 +175,7 @@ impl Manager {
         let kind = kind.to_owned();
         tokio::spawn(async move {
             let _control = control;
+            let _arp_gate = arp_gate;
             let result = manager.execute(&id, &kind, None).await;
             manager.finish(&id, &kind, result).await;
         });
@@ -572,6 +586,7 @@ impl Manager {
         Self::event(&mut d, format!("{id}: {kind} completed"));
     }
     pub async fn monitor(self: Shared) {
+        let mut arp_reaped = false;
         loop {
             match docker::available().await {
                 Err(e) => {
@@ -603,6 +618,21 @@ impl Manager {
                         if let Err(e) = crate::testing::reap_stale(&self, &deployment).await {
                             let mut d = self.data.lock().await;
                             Self::event(&mut d, format!("interrupted client cleanup: {e:#}"));
+                        }
+                        if !arp_reaped
+                            && !ids.contains(&crate::arp_client::source::task_instance(&deployment))
+                            && let Ok(_gate) = self.arp_workspace.acquire()
+                        {
+                            match crate::arp_client::source::cleanup(&deployment).await {
+                                Ok(()) => arp_reaped = true,
+                                Err(e) => {
+                                    let mut d = self.data.lock().await;
+                                    Self::event(
+                                        &mut d,
+                                        format!("interrupted ARP task cleanup: {e:#}"),
+                                    );
+                                }
+                            }
                         }
                         for id in ids {
                             if let Err(e) = self.reconcile(&deployment, &id).await {
@@ -770,13 +800,23 @@ impl Manager {
         Ok(())
     }
     pub async fn logs(&self, id: &str) -> Result<Vec<String>> {
-        let (deployment, mut lines) = {
+        let (deployment, active_arp_task, mut lines) = {
             let d = self.data.lock().await;
-            if !d.doc.instances.iter().any(|i| i.id == id) {
-                bail!("instance not found");
-            }
+            let i = d
+                .doc
+                .instances
+                .iter()
+                .find(|i| i.id == id)
+                .context("instance not found")?;
+            let task = crate::arp_client::source::task_instance(&d.doc.deployment_id);
+            let active_arp_task = (i.protocol_id == "arp-client"
+                && !i.enabled
+                && i.container_id.is_none()
+                && !d.doc.instances.iter().any(|instance| instance.id == task))
+            .then_some(task);
             (
                 d.doc.deployment_id.clone(),
+                active_arp_task,
                 d.events
                     .iter()
                     .filter(|l| l.contains(&format!("{id}:")))
@@ -784,9 +824,13 @@ impl Manager {
                     .collect::<Vec<_>>(),
             )
         };
-        match docker::owned(&deployment, Some(id)).await {
+        let source = active_arp_task.as_deref().unwrap_or(id);
+        match docker::owned(&deployment, Some(source)).await {
             Ok(resources) => {
-                if let Some(v) = resources.first() {
+                if let Some(v) = resources.first().filter(|v| {
+                    active_arp_task.is_none()
+                        || v["Config"]["Labels"][crate::arp_client::source::TASK_LABEL] == "1"
+                }) {
                     let cid = docker::container_id(v)?;
                     let output =
                         docker::cmd(&["logs", "--tail", "200", "--timestamps", &cid]).await?;

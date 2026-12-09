@@ -1205,7 +1205,7 @@
       ],
       "section": "configuration",
       "topic": "配置说明",
-      "text": "保存模式与场景作为完整快照原子提交；草稿不自动作用于持续运行的请求端。响应padding只作测试关联证据，不是协议txid或ACK；相同地址元组的迟到相同回应仍有歧义，不提供认证保证。"
+      "text": "已受理的请求使用提交时的操作和场景。响应填充可用于测试关联。ARP 没有事务编号或应答确认，相同地址组合的迟到应答可能无法区分。"
     },
     {
       "id": "arp-client.connection.arpclientconnectionhelp.001",
