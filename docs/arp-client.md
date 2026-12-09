@@ -6,6 +6,21 @@ a generic L2 carrier or an OS address configurator. There is no on-wire query ID
 or response acknowledgement. A mapping is a checked received response for one
 current local pending attempt; late identical responses remain ambiguous.
 
+## Fields by operation
+
+Use the link and source MAC to select the local Ethernet identity. The request
+timeout applies to every operation. In the request form the count and interval
+control repeated sending.
+
+| Operation | Request fields | Expected reply fields |
+|---|---|---|
+| ARP WHOIS and ARP response testing | Source IP, target IP | Peer MAC |
+| RARP | The source MAC identifies the queried host | Responder MAC and IP, assigned IP |
+| InARP | Source IP, known peer MAC | Peer IP |
+
+RARP keeps any saved source IP for compatibility with the worker configuration.
+The normal RARP request uses the protocol address defined by the wire profile.
+
 ## Required configuration
 
 ```json
@@ -133,6 +148,14 @@ any selected phase>4s or total>30s are rejected without changing the source.
 Single-case selection computes only that case's two rounds. Physical peers,
 control ARP and role/OS-IP collisions are not filtered away to manufacture a pass.
 
+## Finite worker image
+
+Finite runs require image 0.2.0 with the ARP finite capability label. Each task
+uses a checked source container and its configured L2 path. The manager issues
+one round at a time through a socket internal to that container. The existing
+TCP observer serves read-only state. The manager confirms missing round
+receipts by querying the same worker and round.
+
 ## Offline build and materials
 
 ```sh
@@ -147,3 +170,42 @@ hash manifest. Rebuild needs that prepared pinned base; this is not a complete
 OS/kernel source bundle. Kernel/raw oracle tools are independent validation
 infrastructure and are not runtime dependencies. See [acceptance scope](arp-client-acceptance.md)
 for measured layers and limits.
+
+## Request workbench API
+
+The workbench starts one bounded operation per submission. Open
+`GET /api/clients/arp-client` for the management session ID, last accepted
+form, limits, legacy status, and current run. Submit to
+`POST /api/clients/arp-client/runs` with `request_id` (UUID), `session_id`,
+`repeat` (boolean), and `form`. The form uses `link`, `source_mac`,
+`source_ip`, `server_mac`, `server_ip`, `assigned_ip`, `mode`,
+`request_scenario`, `timeout_ms`, `count`, and `interval_ms`. Only
+RARP uses `assigned_ip`. RARP also accepts an omitted `source_ip`.
+
+A 202 receipt identifies the run. Use `GET /api/clients/arp-client/runs/{id}`
+to read its results. Stop it with `POST /api/clients/arp-client/runs/{id}/stop`.
+A planned round can be skipped before dispatch. A dispatched round can settle
+within its timeout. Run results distinguish mapped replies, timeouts, send
+errors, and unknown submission evidence. Identical late replies are ambiguous.
+
+If a receipt was lost, query `GET /api/clients/arp-client/submissions/{request_id}`
+and check the original session instead of sending a fresh submission. At most
+one run or verification can use the workspace. Manager restart interrupts an
+incomplete run and retains the last accepted form.
+
+### Built-in and external verification
+
+In the workbench, send the form and a case name to
+`POST /api/clients/arp-client/tests`. With no legacy requester running,
+`plabctl tests run arp-client` uses the last accepted form or the saved legacy
+configuration as its initial parameters. The manager prepares its own requester
+and inverse peer and releases both after validation. The normal request and
+verification tasks exclude each other. The verification receipt provides a
+`test_id`, the existing instance test status reports progress, and
+`POST /api/clients/arp-client/tests/{test_id}/stop` cancels that verification.
+
+For a separately operated peer on a real link, use the selected host interface
+and matching peer roles. Ordinary finite requests have a task-scoped requester.
+The temporary ARP validation source has its own identity and lifetime. The
+older observer and external verification instructions apply to that particular
+source only while its identity and readiness can be confirmed.

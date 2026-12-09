@@ -375,38 +375,12 @@ fn read_form(path: &std::path::Path) -> std::io::Result<Option<Form>> {
     Ok(Some(saved.form.remembered()))
 }
 
-// A directory sync error happens after the replacement is already visible.
 fn save_form(
     path: &std::path::Path,
     form: Form,
     sync_directory: impl FnOnce(&std::fs::File) -> std::io::Result<()>,
 ) -> std::io::Result<bool> {
-    use std::{
-        fs::{File, OpenOptions},
-        io::Write,
-        os::unix::fs::OpenOptionsExt,
-    };
-    let parent = path
-        .parent()
-        .expect("HTTP form belongs to manager data directory");
-    let directory = File::open(parent)?;
-    let temporary = parent.join(format!(".http-client-{}.tmp", uuid::Uuid::new_v4()));
-    let mut output = OpenOptions::new()
-        .create_new(true)
-        .write(true)
-        .mode(0o600)
-        .open(&temporary)?;
-    let written = (|| {
-        serde_json::to_writer(&mut output, &SavedForm { version: 1, form })?;
-        output.write_all(b"\n")?;
-        output.sync_all()?;
-        std::fs::rename(&temporary, path)
-    })();
-    if let Err(error) = written {
-        let _ = std::fs::remove_file(temporary);
-        return Err(error);
-    }
-    Ok(sync_directory(&directory).is_ok())
+    crate::storage::write_private_json(path, &SavedForm { version: 1, form }, sync_directory)
 }
 
 #[cfg(test)]

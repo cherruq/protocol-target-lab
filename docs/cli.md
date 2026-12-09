@@ -784,3 +784,14 @@ never replaces ALL or proves peer reception. Schema2 reports contain
 verification_layer/outcome and partition environment_limited checks. The waiting
 CLI retains exit1 for limited Ethernet reception and exposes the distinct
 `environment_limited` error code; boundary success exits0. See [MPLS](mpls.md).
+
+### ARP Client upgrade handoff
+
+`plabctl show arp-client` reports the request workspace endpoint and whether the
+legacy instance is still in handoff. `plabctl describe arp-client` includes the
+request workspace state. An enabled legacy instance continues using its applied
+configuration during a manager upgrade. Use the existing `plabctl stop arp-client`
+operation to complete handoff before sending from the request workspace.
+The manager then redirects old start/restart requests to the request workflow.
+The legacy configuration remains readable to seed the new form and support
+downgrade.

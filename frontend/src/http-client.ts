@@ -93,7 +93,7 @@ export const requestApi: RequestApi = async (path, method = "GET", body) => {
       headers: body === undefined ? {} : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    const value = await response.json();
+    const value = response.status === 204 ? undefined : await response.json();
     if (!response.ok) {
       throw new ClientApiError(value?.error?.message ?? `请求失败（HTTP ${response.status}）`,
         response.status, value?.error?.code, value?.error?.field);
@@ -112,20 +112,27 @@ export function requestId() {
   return [[0, 4], [4, 6], [6, 8], [8, 10], [10, 16]].map(([a, b]) => chunks.slice(a, b).join("")).join("-");
 }
 
-export async function submitOrRecover(
+export function submitOrRecover(
   form: RequestForm, session_id: string, request_id: string, api: RequestApi = requestApi,
 ): Promise<Receipt> {
+  return submitClientRequest(clientEndpoint, { session_id, request_id, form }, api);
+}
+
+export async function submitClientRequest<T extends { session_id: string; request_id: string }>(
+  endpoint: string, submission: T, api: RequestApi = requestApi,
+): Promise<Receipt> {
+  const { session_id, request_id } = submission;
   const matches = (receipt: Receipt) =>
     receipt.request_id === request_id && receipt.session_id === session_id && Boolean(receipt.run_id);
   try {
-    const receipt = await api<Receipt>(clientEndpoint + "/runs", "POST", { session_id, request_id, form });
+    const receipt = await api<Receipt>(endpoint + "/runs", "POST", submission);
     if (matches(receipt)) return receipt;
   } catch (error) {
     if (error instanceof ClientApiError && (error.status < 500 ||
         error.code === "save_failed" || error.code === "transport_unavailable")) throw error;
   }
   try {
-    const receipt = await api<Receipt>(clientEndpoint + "/submissions/" + encodeURIComponent(request_id));
+    const receipt = await api<Receipt>(endpoint + "/submissions/" + encodeURIComponent(request_id));
     if (matches(receipt)) return receipt;
   } catch {
     // The original POST may have already reached the manager.

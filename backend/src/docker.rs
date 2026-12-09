@@ -337,6 +337,46 @@ pub async fn start(
     compilation: Option<&crate::custom_l2::Compilation>,
     igmp_context: Option<&crate::igmp_link::SourceContext>,
 ) -> Result<String> {
+    start_internal(
+        deployment,
+        id,
+        config,
+        image,
+        compilation,
+        igmp_context,
+        None,
+    )
+    .await
+}
+
+pub async fn start_arp_task(
+    deployment: &str,
+    id: &str,
+    config: &crate::arp_client::ArpClientConfig,
+    image: &str,
+    count: Option<u16>,
+) -> Result<String> {
+    start_internal(
+        deployment,
+        id,
+        &config.clone().into(),
+        image,
+        None,
+        None,
+        Some(count),
+    )
+    .await
+}
+
+async fn start_internal(
+    deployment: &str,
+    id: &str,
+    config: &ProtocolConfig,
+    image: &str,
+    compilation: Option<&crate::custom_l2::Compilation>,
+    igmp_context: Option<&crate::igmp_link::SourceContext>,
+    arp_task: Option<Option<u16>>,
+) -> Result<String> {
     if matches!(config, ProtocolConfig::Profinet(_)) {
         bail!("PROFINET start requires trusted private network/store preparation");
     }
@@ -530,11 +570,20 @@ pub async fn start(
             if c.link.is_bridge() {
                 args.extend(["--mac-address".into(), c.source_mac.clone()]);
             }
+            if arp_task.is_some() {
+                args.extend([
+                    "--label".into(),
+                    format!("{}=1", crate::arp_client::source::TASK_LABEL),
+                ]);
+            }
             args.extend([
                 immutable_image,
                 "--config-json".into(),
                 serde_json::to_string(config)?,
             ]);
+            if let Some(Some(count)) = arp_task {
+                args.extend(["--finite-count".into(), count.to_string()]);
+            }
         }
         ProtocolConfig::Bfd(_) => {
             let nonce = uuid::Uuid::new_v4().simple().to_string();

@@ -2315,6 +2315,7 @@ select:disabled {
 .http-request-address { grid-template-columns: minmax(110px, auto) minmax(0, 1fr); }
 .http-header-row { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; }
 .http-request-options { grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); }
+.http-request-divider { border: 0; border-top: 1px solid var(--line); margin: 0; }
 .http-request-headers {
   display: grid;
   gap: 8px;
@@ -2355,4 +2356,62 @@ select:disabled {
   .http-request-address {
     grid-template-columns: 1fr;
   }
+}
+
+.arp-client-workspace {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.arp-request-panel {
+  display: grid;
+  min-width: 0;
+}
+
+.arp-operation,
+.arp-request-fields,
+.arp-send-area,
+.arp-details {
+  padding: 12px 20px;
+}
+
+.arp-operation {
+  display: grid;
+  grid-template-columns: minmax(3rem, 1fr) minmax(0, 300px);
+  align-items: end;
+  gap: 12px;
+}
+
+.arp-request-panel h2,
+.arp-details h2 { margin: 0; }
+
+.arp-request-fields {
+  border-block: 1px solid var(--line);
+  max-block-size: clamp(5rem, calc(100dvh - 33rem), 22rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.arp-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 10px 14px;
+  align-items: end;
+}
+
+.arp-request-panel label {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+}
+
+.arp-send-area, .arp-details { display: grid; gap: 10px; }
+.arp-send-area p, .arp-details p { margin: 0; overflow-wrap: anywhere; }
+.arp-handoff { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+@media (max-width: 560px) {
+  .arp-operation, .arp-request-fields, .arp-send-area, .arp-details { padding-inline: 14px; }
+  .arp-send-area .arp-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

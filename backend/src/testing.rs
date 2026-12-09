@@ -64,6 +64,10 @@ pub struct TestRun {
     pub finished_at: Option<u64>,
     pub container_name: String,
     pub source_container_id: String,
+    #[serde(skip)]
+    source_instance: Option<String>,
+    #[serde(skip)]
+    cancel: Option<std::sync::Arc<tokio::sync::Notify>>,
     pub applied_config: ProtocolConfig,
     pub report: Option<Value>,
     pub error: Option<String>,
@@ -71,6 +75,12 @@ pub struct TestRun {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub progress: Option<Value>,
 }
+impl TestRun {
+    fn source_instance(&self) -> &str {
+        self.source_instance.as_deref().unwrap_or(&self.instance_id)
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TestRequest {
@@ -346,7 +356,23 @@ pub async fn reap_stale(manager: &Shared, deployment: &str) -> Result<()> {
 }
 
 pub async fn begin(manager: &Shared, instance_id: &str, request: TestRequest) -> Result<String> {
+    let arp_enabled = {
+        let d = manager.data.lock().await;
+        d.doc
+            .instances
+            .iter()
+            .find(|i| i.id == instance_id && i.protocol_id == "arp-client")
+            .map(|i| i.enabled)
+    };
+    if arp_enabled == Some(false) {
+        return begin_arp(manager, instance_id, request, None).await;
+    }
     let control = manager.control().await?;
+    let arp_gate = if arp_enabled == Some(true) {
+        Some(manager.arp_workspace.acquire()?)
+    } else {
+        None
+    };
     let (deployment, instance) = {
         let d = manager.data.lock().await;
         if d.tests.values().any(|t| t.status == "running") {
@@ -377,9 +403,16 @@ pub async fn begin(manager: &Shared, instance_id: &str, request: TestRequest) ->
         bail!("no unique running target matches the applied configuration");
     }
     let source_id = docker::container_id(&resources[0])?;
-    let image_id = docker::image_id(manager.settings.image_for(config.asset_id()))
-        .await
-        .context("client image is unavailable; import the matching protocol image")?;
+    let image_id = if matches!(config, ProtocolConfig::ArpClient(_)) {
+        resources[0]["Image"]
+            .as_str()
+            .context("ARP source image identity missing")?
+            .into()
+    } else {
+        docker::image_id(manager.settings.image_for(config.asset_id()))
+            .await
+            .context("client image is unavailable; import the matching protocol image")?
+    };
     let metadata: Vec<Value> =
         serde_json::from_str(&docker::cmd(&["image", "inspect", &image_id]).await?)?;
     let capability = format!("io.protocol-target-lab.{}-client-schema", config.asset_id());
@@ -487,27 +520,173 @@ pub async fn begin(manager: &Shared, instance_id: &str, request: TestRequest) ->
     cleanup_tests(&deployment, None)
         .await
         .context("cannot clean previous client resources")?;
-    let id = uuid::Uuid::new_v4().to_string();
-    let run = TestRun {
-        id: id.clone(),
-        instance_id: instance_id.into(),
-        method: request.method,
-        path: request.path,
-        status: "running".into(),
-        started_at: now(),
-        finished_at: None,
-        container_name: format!("plab-test-{}-{}", &deployment[..8], &id),
-        source_container_id: source_id,
-        applied_config: config,
-        report: None,
-        error: None,
-        cleanup_complete: false,
-        progress: None,
+    Ok(spawn_test(
+        manager,
+        deployment,
+        image_id,
+        TestRun::new(instance_id, request, config, source_id),
+        control,
+        arp_gate,
+    )
+    .await)
+}
+
+pub async fn begin_arp(
+    manager: &Shared,
+    instance_id: &str,
+    request: TestRequest,
+    form: Option<crate::arp_client::request::Form>,
+) -> Result<String> {
+    let manager = manager.clone();
+    let instance_id = instance_id.to_owned();
+    tokio::spawn(async move { prepare_arp_test(&manager, &instance_id, request, form).await })
+        .await?
+}
+
+async fn prepare_arp_test(
+    manager: &Shared,
+    instance_id: &str,
+    request: TestRequest,
+    form: Option<crate::arp_client::request::Form>,
+) -> Result<String> {
+    let control = manager.control().await?;
+    let gate = manager.arp_workspace.acquire()?;
+    let seed = {
+        let d = manager.data.lock().await;
+        if d.tests.values().any(|t| t.status == "running") {
+            bail!("another client test is already running");
+        }
+        match &d
+            .doc
+            .instances
+            .iter()
+            .find(|i| i.id == instance_id)
+            .context("instance not found")?
+            .config
+        {
+            ProtocolConfig::ArpClient(c) => crate::arp_client::request::Form::from_legacy(c),
+            _ => bail!("ARP verification requires the ARP workspace"),
+        }
     };
+    let form = if let Some(form) = form {
+        form
+    } else {
+        manager.arp_workspace.saved().await.unwrap_or(seed)
+    };
+    let config = form.worker_config()?;
+    request.validate_for(&ProtocolConfig::ArpClient(config.clone()))?;
+    if !config.link.is_bridge() {
+        crate::l2::host_interface(&config, true).await?;
+    }
+    let deployment = {
+        let d = manager.data.lock().await;
+        crate::manager::Manager::writable(&d)?;
+        d.doc.deployment_id.clone()
+    };
+    cleanup_tests(&deployment, None)
+        .await
+        .context("cannot clean previous client resources")?;
+    let (_, legacy) = crate::arp_client::workspace::idle_deployment(manager).await?;
+    if legacy != instance_id {
+        bail!("ARP verification workspace changed");
+    }
+    let task_instance = crate::arp_client::source::task_instance(&deployment);
+    let startup = async {
+        let source =
+            crate::arp_client::source::Source::start(&manager.settings, &deployment, &config, None)
+                .await?;
+        crate::l2::client_preflight(
+            &deployment,
+            &task_instance,
+            &source.container_id,
+            &config,
+            &request.method,
+        )
+        .await?;
+        Ok::<_, anyhow::Error>(source)
+    }
+    .await;
+    let source = match startup {
+        Ok(source) => source,
+        Err(error) => {
+            if let Err(cleanup) = crate::arp_client::source::cleanup(&deployment).await {
+                return Err(
+                    error.context(format!("ARP test preparation cleanup failed: {cleanup:#}"))
+                );
+            }
+            return Err(error);
+        }
+    };
+    let mut run = TestRun::new(
+        instance_id,
+        request,
+        ProtocolConfig::ArpClient(config),
+        source.container_id,
+    );
+    run.source_instance = Some(task_instance);
+    run.cancel = Some(std::sync::Arc::new(tokio::sync::Notify::new()));
+    Ok(spawn_test(manager, deployment, source.image, run, control, Some(gate)).await)
+}
+
+pub async fn cancel_arp(manager: &Shared, id: &str) -> Result<()> {
+    let data = manager.data.lock().await;
+    let run = data
+        .tests
+        .values()
+        .find(|run| run.id == id && run.cancel.is_some())
+        .context("ARP validation not found")?;
+    if run.status == "running" {
+        run.cancel
+            .as_ref()
+            .expect("matched ARP cancellation")
+            .notify_one();
+    }
+    Ok(())
+}
+
+impl TestRun {
+    pub(crate) fn new(
+        instance_id: &str,
+        request: TestRequest,
+        config: ProtocolConfig,
+        source_id: String,
+    ) -> Self {
+        Self {
+            id: uuid::Uuid::new_v4().to_string(),
+            instance_id: instance_id.into(),
+            method: request.method,
+            path: request.path,
+            status: "running".into(),
+            started_at: now(),
+            finished_at: None,
+            container_name: String::new(),
+            source_container_id: source_id,
+            source_instance: None,
+            cancel: None,
+            applied_config: config,
+            report: None,
+            error: None,
+            cleanup_complete: false,
+            progress: None,
+        }
+    }
+}
+
+async fn spawn_test(
+    manager: &Shared,
+    deployment: String,
+    image_id: String,
+    mut run: TestRun,
+    control: std::fs::File,
+    arp_gate: Option<tokio::sync::OwnedMutexGuard<()>>,
+) -> String {
+    let id = run.id.clone();
+    let instance_id = run.instance_id.clone();
+    run.container_name = format!("plab-test-{}-{id}", &deployment[..8]);
     {
         let mut d = manager.data.lock().await;
         if d.tests.len() >= 64
-            && !d.tests.contains_key(instance_id)
+            && !d.tests.contains_key(&instance_id)
             && let Some(old) = d
                 .tests
                 .iter()
@@ -516,12 +695,21 @@ pub async fn begin(manager: &Shared, instance_id: &str, request: TestRequest) ->
         {
             d.tests.remove(&old);
         }
-        d.tests.insert(instance_id.into(), run.clone());
+        d.tests.insert(instance_id, run.clone());
     }
     let manager = manager.clone();
     tokio::spawn(async move {
         let _control = control;
-        let outcome = run_client(&manager, &deployment, &image_id, &run).await;
+        let _arp_gate = arp_gate;
+        let execution = run_client(&manager, &deployment, &image_id, &run);
+        let outcome = if let Some(cancel) = &run.cancel {
+            tokio::select! {
+                result = execution => result,
+                _ = cancel.notified() => Err(anyhow::anyhow!("ARP 内置验证已取消")),
+            }
+        } else {
+            execution.await
+        };
         let cleanup = if matches!(
             run.applied_config,
             ProtocolConfig::Igmp(_) | ProtocolConfig::Mpls(_) | ProtocolConfig::Profinet(_)
@@ -532,6 +720,11 @@ pub async fn begin(manager: &Shared, instance_id: &str, request: TestRequest) ->
             ).await.unwrap_or_else(|_|Err(anyhow::anyhow!("exact-owned peer cleanup exceeded5-second reserve; completion is unconfirmed and retained for the owned-resource reaper")))
         } else {
             cleanup_run(&deployment, &run.id).await
+        };
+        let cleanup = if run.source_instance.is_some() {
+            cleanup.and(crate::arp_client::source::cleanup(&deployment).await)
+        } else {
+            cleanup
         };
         let mut d = manager.data.lock().await;
         if let Some(current) = d.tests.get_mut(&run.instance_id).filter(|t| t.id == run.id) {
@@ -567,7 +760,7 @@ pub async fn begin(manager: &Shared, instance_id: &str, request: TestRequest) ->
             format!("{}: client {} test completed", run.instance_id, run.method),
         );
     });
-    Ok(id)
+    id
 }
 async fn cleanup_run(deployment: &str, run_id: &str) -> Result<()> {
     for v in test_containers(deployment).await? {
@@ -593,16 +786,20 @@ async fn run_client(
         return crate::igmp_testing::run(manager, deployment, image, run).await;
     }
     let custom_execution = if let ProtocolConfig::CustomEthernet(c) = &run.applied_config {
-        let before = docker::owned(deployment, Some(&run.instance_id)).await?;
+        let before = docker::owned(deployment, Some(run.source_instance())).await?;
         if before.len() != 1 || before[0]["Image"] != image {
             bail!("custom Ethernet source image changed before peer execution");
         }
-        let state =
-            crate::custom_l2::snapshot(deployment, &run.instance_id, &run.source_container_id, c)
-                .await?;
+        let state = crate::custom_l2::snapshot(
+            deployment,
+            run.source_instance(),
+            &run.source_container_id,
+            c,
+        )
+        .await?;
         let (view, interface) = crate::custom_l2::client_preflight(
             deployment,
-            &run.instance_id,
+            run.source_instance(),
             &run.source_container_id,
             c,
             &run.method,
@@ -619,15 +816,20 @@ async fn run_client(
         None
     };
     let arp_execution = if let ProtocolConfig::ArpClient(c) = &run.applied_config {
-        let before = docker::owned(deployment, Some(&run.instance_id)).await?;
+        let before = docker::owned(deployment, Some(run.source_instance())).await?;
         if before.len() != 1 || before[0]["Image"] != image {
             bail!("ARP source image changed before peer execution");
         }
-        let state =
-            crate::l2::snapshot(deployment, &run.instance_id, &run.source_container_id, c).await?;
+        let state = crate::l2::snapshot(
+            deployment,
+            run.source_instance(),
+            &run.source_container_id,
+            c,
+        )
+        .await?;
         let (view, interface) = crate::l2::client_preflight(
             deployment,
-            &run.instance_id,
+            run.source_instance(),
             &run.source_container_id,
             c,
             &run.method,
@@ -671,7 +873,7 @@ async fn run_client(
         "--label".into(),
         format!("{}={deployment}", docker::OWNER),
         "--label".into(),
-        format!("{}={}", docker::INSTANCE, run.instance_id),
+        format!("{}={}", docker::INSTANCE, run.source_instance()),
         "--label".into(),
         format!("{TEST}=true"),
         "--label".into(),
@@ -838,12 +1040,17 @@ async fn run_client(
     }
     let mut bfd_identity = None;
     if let ProtocolConfig::Bfd(c) = &run.applied_config {
-        let before = docker::owned(deployment, Some(&run.instance_id)).await?;
+        let before = docker::owned(deployment, Some(run.source_instance())).await?;
         if before.len() != 1 || before[0]["Image"] != image {
             bail!("BFD source image changed before client execution");
         }
-        let state =
-            crate::bfd::snapshot(deployment, &run.instance_id, &run.source_container_id, c).await?;
+        let state = crate::bfd::snapshot(
+            deployment,
+            run.source_instance(),
+            &run.source_container_id,
+            c,
+        )
+        .await?;
         let interface = crate::bfd::client_preflight(c, &state).await?;
         let index = args
             .iter()
@@ -889,13 +1096,17 @@ async fn run_client(
     }
     let mut vxlan_identity = None;
     if let ProtocolConfig::Vxlan(c) = &run.applied_config {
-        let before = docker::owned(deployment, Some(&run.instance_id)).await?;
+        let before = docker::owned(deployment, Some(run.source_instance())).await?;
         if before.len() != 1 || before[0]["Image"] != image {
             bail!("VXLAN source image changed before client execution");
         }
-        let state =
-            crate::vxlan::snapshot(deployment, &run.instance_id, &run.source_container_id, c)
-                .await?;
+        let state = crate::vxlan::snapshot(
+            deployment,
+            run.source_instance(),
+            &run.source_container_id,
+            c,
+        )
+        .await?;
         crate::vxlan::client_preflight(c).await?;
         let index = args
             .iter()
@@ -939,7 +1150,7 @@ async fn run_client(
     }
     let mut iec101_identity = None;
     if let ProtocolConfig::Iec101(c) = &run.applied_config {
-        let target = docker::owned(deployment, Some(&run.instance_id)).await?;
+        let target = docker::owned(deployment, Some(run.source_instance())).await?;
         if target.len() != 1
             || docker::container_id(&target[0])? != run.source_container_id
             || !docker::matches(&target[0], &run.applied_config)
@@ -958,14 +1169,14 @@ async fn run_client(
         run.applied_config,
         ProtocolConfig::Rtp(_) | ProtocolConfig::Rtcp(_)
     ) {
-        let targets = docker::owned(deployment, Some(&run.instance_id)).await?;
+        let targets = docker::owned(deployment, Some(run.source_instance())).await?;
         if targets.len() != 1 || docker::container_id(&targets[0])? != run.source_container_id {
             bail!("RTP target changed before testing");
         }
         let host = crate::receiver::observer_host(
             &targets[0],
             deployment,
-            &run.instance_id,
+            run.source_instance(),
             &run.applied_config,
         )?;
         observer_identity = Some((
@@ -1057,7 +1268,7 @@ async fn run_client(
     }
     report["exit_code"] = json!(status.code());
     report["scope"] = "same-host disposable client; does not prove cross-node reachability".into();
-    let target = docker::owned(deployment, Some(&run.instance_id)).await?;
+    let target = docker::owned(deployment, Some(run.source_instance())).await?;
     if target.len() != 1
         || !docker::running(&target[0])
         || docker::container_id(&target[0])? != run.source_container_id
@@ -1075,8 +1286,13 @@ async fn run_client(
     if let (ProtocolConfig::Bfd(c), Some((pid, start, boot, nonce))) =
         (&run.applied_config, bfd_identity)
     {
-        let result =
-            crate::bfd::snapshot(deployment, &run.instance_id, &run.source_container_id, c).await;
+        let result = crate::bfd::snapshot(
+            deployment,
+            run.source_instance(),
+            &run.source_container_id,
+            c,
+        )
+        .await;
         let unchanged = target.len() == 1
             && target[0]["State"]["Pid"] == pid
             && target[0]["State"]["StartedAt"] == start
@@ -1096,8 +1312,13 @@ async fn run_client(
     if let (ProtocolConfig::Vxlan(c), Some((pid, start, boot, nonce))) =
         (&run.applied_config, vxlan_identity)
     {
-        let result =
-            crate::vxlan::snapshot(deployment, &run.instance_id, &run.source_container_id, c).await;
+        let result = crate::vxlan::snapshot(
+            deployment,
+            run.source_instance(),
+            &run.source_container_id,
+            c,
+        )
+        .await;
         let unchanged = target.len() == 1
             && target[0]["State"]["Pid"] == pid
             && target[0]["State"]["StartedAt"] == start
@@ -1117,9 +1338,13 @@ async fn run_client(
     if let (ProtocolConfig::CustomEthernet(c), Some((_, _, state, pid, start))) =
         (&run.applied_config, custom_execution)
     {
-        let verification =
-            crate::custom_l2::snapshot(deployment, &run.instance_id, &run.source_container_id, c)
-                .await;
+        let verification = crate::custom_l2::snapshot(
+            deployment,
+            run.source_instance(),
+            &run.source_container_id,
+            c,
+        )
+        .await;
         if target.len() != 1
             || target[0]["State"]["Pid"] != pid
             || target[0]["State"]["StartedAt"] != start
@@ -1141,8 +1366,13 @@ async fn run_client(
     if let (ProtocolConfig::ArpClient(c), Some((_, _, state, pid, start))) =
         (&run.applied_config, arp_execution)
     {
-        let verification =
-            crate::l2::snapshot(deployment, &run.instance_id, &run.source_container_id, c).await;
+        let verification = crate::l2::snapshot(
+            deployment,
+            run.source_instance(),
+            &run.source_container_id,
+            c,
+        )
+        .await;
         if target.len() != 1
             || target[0]["State"]["Pid"] != pid
             || target[0]["State"]["StartedAt"] != start

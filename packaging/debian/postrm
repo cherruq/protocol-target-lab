@@ -20,7 +20,7 @@ case "$1" in
             done
         fi
         rm -rf -- /etc/protocol-target-lab
-        rm -f -- "$state/http-client-last-request.json"
+        rm -f -- "$state/http-client-last-request.json" "$state/arp-client-last-request.json"
         # Remove only the known manager marker. Preserve helper/custom recovery
         # directories and lock inodes; a concurrent or unknown owner must never
         # lose its metadata through recursive deletion.

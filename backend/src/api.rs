@@ -95,6 +95,25 @@ pub fn router(manager: Shared) -> Router {
         .route("/api/instances/{id}/runtime", get(runtime_info))
         .route("/api/instances/{id}/tests", get(tests).post(start_test))
         .route("/api/instances/{id}/{action}", post(action))
+        .route("/api/clients/arp-client", get(arp_workspace_state))
+        .route("/api/clients/arp-client/tests", post(arp_workspace_test))
+        .route(
+            "/api/clients/arp-client/tests/{id}/stop",
+            post(arp_workspace_test_stop),
+        )
+        .route(
+            "/api/clients/arp-client/runs",
+            post(arp_workspace_submit).layer(DefaultBodyLimit::max(16 * 1024)),
+        )
+        .route("/api/clients/arp-client/runs/{id}", get(arp_workspace_run))
+        .route(
+            "/api/clients/arp-client/runs/{id}/stop",
+            post(arp_workspace_stop),
+        )
+        .route(
+            "/api/clients/arp-client/submissions/{id}",
+            get(arp_workspace_receipt),
+        )
         .route("/api/clients/http-client", get(http_client_state))
         .route(
             "/api/clients/http-client/runs",
@@ -123,8 +142,16 @@ async fn protocols(State(m): State<Shared>) -> Json<Value> {
         let workspace=d.doc.instances.iter().find(|i|i.protocol_id==entry.id);
         let status=if d.config_error.is_some() {"unavailable"} else if d.docker_error.is_some() {"environment-unavailable"} else {workspace.map(|i|i.status.as_str()).unwrap_or("unavailable")};
         let error=d.config_error.as_deref().or(d.docker_error.as_deref()).or_else(||workspace.and_then(|i|i.runtime_error.as_deref().or(i.error.as_deref())));
-        let mut descriptor=json!({"id":entry.id,"protocol":entry.protocol,"role":entry.role,"name":entry.name,"implementation":match protocol {"profinet"=>"Native p-net0.2.0 DCP and simultaneous software PTCP no-FollowUp/FollowUp nodes","mpls"=>"Finite single-label MPLS/IPv4 ICMP software target with fourteen output scenarios","igmp"=>"Persistent native Linux kernel IPv4 multicast member","custom-ethernet"=>"libpcap1.10.5 kernel-filtered Ethernet fixed responder","arp-client"=>"Persistent Ethernet/IPv4 ARP, RARP and InARP active requester","vxlan"=>"stdlib IPv4 unicast VXLAN Ethernet/ARP responder with eleven target scenarios","bfd"=>"stdlib IPv4 single-hop active BFD Control with explicit target fault scenarios","iec101"=>"lib60870-C 2.4.1 native unbalanced dual-channel slave via PTY/TCP","dlt645"=>"software DL/T645-2007 meter over TCP byte stream","rtcp"=>"stdlib RFC3550 RTCPv2 SR+SDES compound receiver","rtp"=>"stdlib RFC3550v2 structural receiver; opaque payload","dns"=>"dnsmasq 2.90","mqtt"=>"Mosquitto 2.0.18 + packet-size backports","telnet"=>"telnetlib3 4.0.3","iec104"=>"c104 2.2.1 + incremental TCP framing fix","mqtt-sn"=>"Eclipse Paho MQTT-SN Gateway 1.5.1 + project capacity guard; private Mosquitto 2.0.18",_=>"controlled responder"},"version":env!("CARGO_PKG_VERSION"),"available":d.config_error.is_none(),"image":m.settings.image_for(protocol),"workspace":workspace.map(|i|i.view()),"status":status,"error":error,"session_id":m.session_id});
+        let mut descriptor=json!({"id":entry.id,"protocol":entry.protocol,"role":entry.role,"name":entry.name,"implementation":match protocol {"profinet"=>"Native p-net0.2.0 DCP and simultaneous software PTCP no-FollowUp/FollowUp nodes","mpls"=>"Finite single-label MPLS/IPv4 ICMP software target with fourteen output scenarios","igmp"=>"Persistent native Linux kernel IPv4 multicast member","custom-ethernet"=>"libpcap1.10.5 kernel-filtered Ethernet fixed responder","arp-client"=>"Ethernet/IPv4 ARP, RARP and InARP request workspace","vxlan"=>"stdlib IPv4 unicast VXLAN Ethernet/ARP responder with eleven target scenarios","bfd"=>"stdlib IPv4 single-hop active BFD Control with explicit target fault scenarios","iec101"=>"lib60870-C 2.4.1 native unbalanced dual-channel slave via PTY/TCP","dlt645"=>"software DL/T645-2007 meter over TCP byte stream","rtcp"=>"stdlib RFC3550 RTCPv2 SR+SDES compound receiver","rtp"=>"stdlib RFC3550v2 structural receiver; opaque payload","dns"=>"dnsmasq 2.90","mqtt"=>"Mosquitto 2.0.18 + packet-size backports","telnet"=>"telnetlib3 4.0.3","iec104"=>"c104 2.2.1 + incremental TCP framing fix","mqtt-sn"=>"Eclipse Paho MQTT-SN Gateway 1.5.1 + project capacity guard; private Mosquitto 2.0.18",_=>"controlled responder"},"version":env!("CARGO_PKG_VERSION"),"available":d.config_error.is_none(),"image":m.settings.image_for(protocol),"workspace":workspace.map(|i|i.view()),"status":status,"error":error,"session_id":m.session_id});
         if protocol=="http" {descriptor["supported_methods"]=json!(crate::model::HTTP_METHODS);} else if protocol=="dns" {descriptor["supported_transports"]=json!(["UDP","TCP","TLS"]);} else if protocol=="mqtt" {descriptor["supported_transports"]=json!(["TCP"]);descriptor["supported_versions"]=json!(["3.1.1","5.0"]);descriptor["supported_qos"]=json!([0,1,2]);} else if protocol=="profinet" {descriptor["supported_transports"]=json!(["ETHERNET"]);descriptor["wire_profiles"]=json!(["pnet-dcp-ptcp-lab-v1"]);descriptor["supported_features"]=json!(["native DCP persistent store","three concurrent actual MAC nodes","software PTCP N/F and eleven finite FU scenarios","same-image disposable client and external tools"]);} else if protocol=="mpls" {descriptor["supported_transports"]=json!(["ETHERNET"]);descriptor["wire_profiles"]=json!(["mpls-single-label-ipv4-icmp-echo"]);descriptor["supported_features"]=json!(["single-label8847 request to plain0800 ICMP Echo reply","fourteen finite output scenarios","same-image disposable actual L2 client; short13TX may be unavailable"]);} else if protocol=="igmp" {descriptor["supported_transports"]=json!(["IGMP"]);descriptor["wire_profiles"]=json!(["linux-kernel-igmp-v2"]);descriptor["supported_features"]=json!(["persistent native kernel membership","actual General/Group Query verification","owned bridge, existing interface or owned kernel VXLAN"]);} else if protocol=="custom-ethernet" {descriptor["supported_transports"]=json!(["ETHERNET"]);descriptor["wire_profiles"]=json!(["ethernet-fixed-response"]);descriptor["supported_features"]=json!(["live libpcap cBPF kernel attach/readback","fixed payload or opaque raw response","single8021q VLAN/AUXDATA","persistent repeated response","owned software L2 or existing host interface"]);} else if protocol=="arp-client" {descriptor["supported_transports"]=json!(["ETHERNET"]);descriptor["supported_features"]=json!(["active ARP/RARP/InARP requester","four modes and fifteen legal scenario pairs","same-image inverse responder","owned software L2 or existing host interface"]);} else if protocol=="vxlan" {descriptor["supported_transports"]=json!(["UDP"]);descriptor["wire_profiles"]=json!(["vxlan-ipv4-arp"]);descriptor["supported_features"]=json!(["Ethernet/IPv4 ARP Request-to-Reply","eleven configured target scenarios","fixed peer receive port","fresh causal receive/send observation"]);} else if protocol=="bfd" {descriptor["supported_transports"]=json!(["UDP"]);descriptor["supported_features"]=json!(["single-hop TTL255/interface validation","Down/Init/Up","Poll/Final","normal/poll/quiet/wrong-your/ttl254/short target modes"]);} else if protocol=="iec101" {descriptor["supported_transports"]=json!(["TCP byte stream via software PTY"]);descriptor["supported_features"]=json!(["simultaneous single/double address channels","RESET/STATUS","CLASS2","GI ACT_CON/data/ACT_TERM","FCB duplicate handling"]);} else if protocol=="dlt645" {descriptor["supported_transports"]=json!(["TCP"]);descriptor["wire_profiles"]=json!(["dlt645-2007-tcp"]);descriptor["software_function_classes"]=json!(["11","13","14","15","16","08","17","18","19","1A","1C","1D","03 reject/fixture"]);descriptor["crypto_verified"]=json!(false);} else if protocol=="rtcp" {descriptor["supported_transports"]=json!(["UDP"]);descriptor["packet_profiles"]=json!(["sr-sdes"]);descriptor["rtcp_reply_expected"]=json!(false);} else if protocol=="rtp" {descriptor["supported_transports"]=json!(["UDP"]);descriptor["supported_features"]=json!(["RTPv2 header/CSRC/extension/padding","fresh receive observation"]);descriptor["rtp_reply_expected"]=json!(false);} else if protocol=="mqtt-sn" {descriptor["supported_transports"]=json!(["UDP"]);descriptor["validated_qos"]=json!([1]);descriptor["validated_features"]=json!(["CONNECT/reconnect","REGISTER/PUBLISH","predefined topics","multicast GWINFO","independent MQTT broker delivery"]);} else if protocol=="iec104" {descriptor["supported_transports"]=json!(["TCP"]);descriptor["supported_features"]=json!(["STARTDT","STOPDT","TESTFR","GI","READ","C_SC_NA_1 DIRECT"]);} else {descriptor["supported_transports"]=json!(["TCP"]);descriptor["supported_features"]=json!(["IAC","TTYPE","NAWS","TSPEED","XDISPLOC","NEW_ENVIRON"]);}
+        if protocol == "arp-client" {
+            descriptor["request_endpoint"] = json!("/api/clients/arp-client");
+            let legacy = workspace.is_some_and(|i| i.enabled || i.container_id.is_some() || i.current_operation.is_some());
+            descriptor["legacy_handoff"] = json!(legacy);
+            if !legacy && error.is_none() {
+                descriptor["status"] = json!(m.arp_workspace.protocol_status());
+            }
+        }
         descriptor
     }));
     drop(d);
@@ -137,6 +164,92 @@ async fn protocols(State(m): State<Shared>) -> Json<Value> {
         "status":status,"error":null,"session_id":m.session_id}),
     );
     Json(json!(descriptors))
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ArpWorkspaceTest {
+    method: String,
+    form: crate::arp_client::request::Form,
+}
+
+async fn arp_workspace_test(
+    State(m): State<Shared>,
+    body: Result<Json<ArpWorkspaceTest>, JsonRejection>,
+) -> Result<(StatusCode, Json<Value>), ApiError> {
+    let request = decode(body)?;
+    let instance = {
+        let d = m.data.lock().await;
+        d.doc
+            .instances
+            .iter()
+            .find(|i| i.protocol_id == "arp-client")
+            .map(|i| i.id.clone())
+            .ok_or_else(|| {
+                ApiError(
+                    StatusCode::NOT_FOUND,
+                    "ARP Client workspace not found".into(),
+                )
+            })?
+    };
+    let test_id = crate::testing::begin_arp(
+        &m,
+        &instance,
+        crate::testing::TestRequest {
+            method: request.method,
+            path: crate::arp_client::PATH.into(),
+        },
+        Some(request.form),
+    )
+    .await?;
+    Ok((
+        StatusCode::ACCEPTED,
+        Json(json!({"test_id":test_id,"session_id":m.session_id})),
+    ))
+}
+
+async fn arp_workspace_test_stop(
+    State(m): State<Shared>,
+    Path(id): Path<uuid::Uuid>,
+) -> Result<StatusCode, ApiError> {
+    crate::testing::cancel_arp(&m, &id.to_string()).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn arp_workspace_state(State(m): State<Shared>) -> Json<Value> {
+    Json(m.arp_workspace.snapshot(&m).await)
+}
+
+async fn arp_workspace_submit(
+    State(m): State<Shared>,
+    body: Result<Json<crate::arp_client::workspace::Submission>, JsonRejection>,
+) -> Result<(StatusCode, Json<crate::arp_client::workspace::Receipt>), ApiError> {
+    let submission = body
+        .map(|Json(v)| v)
+        .map_err(|err| ApiError(err.status(), err.body_text()))?;
+    let receipt = crate::arp_client::workspace::Workspace::submit(m, submission).await?;
+    Ok((StatusCode::ACCEPTED, Json(receipt)))
+}
+
+async fn arp_workspace_run(
+    State(m): State<Shared>,
+    Path(id): Path<uuid::Uuid>,
+) -> Result<Json<crate::arp_client::workspace::Run>, ApiError> {
+    m.arp_workspace.get_run(id).await.map(Json)
+}
+
+async fn arp_workspace_stop(
+    State(m): State<Shared>,
+    Path(id): Path<uuid::Uuid>,
+) -> Result<Json<crate::arp_client::workspace::Run>, ApiError> {
+    m.arp_workspace.stop(id).await.map(Json)
+}
+
+async fn arp_workspace_receipt(
+    State(m): State<Shared>,
+    Path(id): Path<uuid::Uuid>,
+) -> Result<Json<Value>, ApiError> {
+    m.arp_workspace.receipt(id, &m.session_id).await.map(Json)
 }
 
 async fn http_client_state(State(m): State<Shared>) -> Json<Value> {
@@ -232,14 +345,17 @@ async fn description(
             Err(e) => json!({"available":false,"reason":e.1}),
         };
     }
-    Ok(Json(
-        json!({"schema_version":1,"manager_version":env!("CARGO_PKG_VERSION"),"protocol_id":id,"protocol":entry.protocol,"role":entry.role,"name":entry.name,"language":"zh-CN",
+    let mut result = json!({"schema_version":1,"manager_version":env!("CARGO_PKG_VERSION"),"protocol_id":id,"protocol":entry.protocol,"role":entry.role,"name":entry.name,"language":"zh-CN",
         "sections":crate::descriptions::sections(asset),
         "configuration":{"schema":config_schema,"saved":workspace.as_ref().map(|w|&w["config"]),"applied":workspace.as_ref().map(|w|&w["applied_config"]),"error":configuration_error},
         "connection":connection,"verification":verification,"workspace":workspace,
         "commands":{"describe":["plabctl","describe",id],"schema":["plabctl","schema",id],"configuration":["plabctl","config","get",id],"connection":["plabctl","connection-info",id],"tests":["plabctl","tests","list",id]},
-        "notes":["说明、schema、接入和验证信息均由同一管理服务提供。","保存配置与当前生效配置分别列出；读取此命令不会保存、启停或执行客户端测试。","静态说明列出支持范围和各分支，实际可用测试以verification.cases/paths及当前生效配置为准。"]}),
-    ))
+        "notes":["说明、schema、接入和验证信息均由同一管理服务提供。","保存配置与当前生效配置分别列出；读取此命令不会保存、启停或执行客户端测试。","静态说明列出支持范围和各分支，实际可用测试以verification.cases/paths及当前生效配置为准。"]});
+    if id == "arp-client" {
+        result["request_endpoint"] = json!("/api/clients/arp-client");
+        result["request_state"] = m.arp_workspace.snapshot(&m).await;
+    }
+    Ok(Json(result))
 }
 fn role_entry(id: &str) -> Result<&'static crate::roles::Entry, ApiError> {
     crate::roles::by_id(id).ok_or_else(|| {

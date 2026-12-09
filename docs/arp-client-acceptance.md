@@ -77,3 +77,30 @@ server: those need a separate independent raw/RFC oracle. Kernel/packet captures
 and same-image tests are distinct layers, not counts to add indiscriminately.
 WiFi or physical L2 filtering is an observed environment boundary only after
 actual attempts; it is not inferred from an interface name or absent wired carrier.
+
+## Finite request workbench
+
+The request workbench was checked on the internal Docker Bridge and on an isolated
+host-interface veth pair with image 0.2.0. In both fixtures an independent packet
+socket counted one frame for Send once and three frames for a three-round run.
+The wire test used a 250 ms reply timeout and a 250 ms interval. On the sampled
+runs the two frame spacings were 898/1125 ms on the Docker Bridge and 801/753 ms
+on the host veth. These spacings include manager and Docker overhead. Stop
+during the first in-flight round and manager restart after the first completed
+round each left one observed frame. A separate host veth invocation resolved
+one normal reply from the Linux kernel.
+
+`public-tests/arp_client_wire.py` repeats the wire count. Its optional
+`--host-link SOURCE PEER` arguments require a controlled veth pair with the
+configured source and peer MACs. `public-tests/arp_client_workspace.py` checks
+submission identity, stop timing, saved parameters, validation and cleanup.
+With `--upgrade-from` it also checks active container adoption, cleanup retry,
+explicit cutover and rollback data compatibility.
+
+Browser checks covered the four operation forms, single ARP sending, a reload
+and in-flight stop in a second tab, and separate HTTP request and send sections.
+At 390×600 and 1000×560 the ARP send controls were visible. At 390×600 the
+parameter region scrolled independently without moving the Send once button.
+The upper and lower param borders were 1 CSS pixel, with the original lower
+sections still reachable. Wire observations on these software links provide
+evidence for the measured traffic and timing on the test host.

@@ -170,9 +170,10 @@ export default function HttpClientWorkspace({ visible, onRunChange }: {
           onClick={() => edit({ headers: [...form.headers, { name: "", value: "" }] })}>添加请求头</button>
       </fieldset>
       <label>请求正文<textarea rows={4} value={form.body} onChange={e => edit({ body: e.target.value })} spellCheck={false} /></label>
+      <label>应答超时（毫秒）<input type="number" min={1} max={limits?.max_timeout_ms} value={Number.isNaN(form.timeout_ms) ? "" : form.timeout_ms}
+        onChange={e => edit({ timeout_ms: e.target.valueAsNumber })} /></label>
+      <hr className="http-request-divider" />
       <div className="http-request-options">
-        <label>超时（毫秒）<input type="number" min={1} max={limits?.max_timeout_ms} value={Number.isNaN(form.timeout_ms) ? "" : form.timeout_ms}
-          onChange={e => edit({ timeout_ms: e.target.valueAsNumber })} /></label>
         <label>次数<input type="number" min={1} max={limits?.max_count} value={Number.isNaN(form.count) ? "" : form.count}
           onChange={e => edit({ count: e.target.valueAsNumber })} /></label>
         <label>间隔（毫秒）<input type="number" min={0} max={limits?.max_interval_ms} value={Number.isNaN(form.interval_ms) ? "" : form.interval_ms}
