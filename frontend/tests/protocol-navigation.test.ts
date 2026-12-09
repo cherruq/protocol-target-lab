@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { protocolNavigationItems } from "../src/protocol-navigation.ts";
+import { protocolFromSearch, protocolNavigationItems, protocolUrl } from "../src/protocol-navigation.ts";
+
+test("workspace links round-trip without rewriting other URL parameters", () => {
+  const base = "http://localhost/lab/?view=compact#details";
+  const dns = protocolUrl(base, "dns-server");
+  assert.equal(dns.href, "http://localhost/lab/?view=compact&protocol=dns-server#details");
+  assert.equal(protocolFromSearch(dns.search), "dns-server");
+  assert.equal(protocolUrl(dns.href, "http-server").href, base);
+  assert.equal(protocolFromSearch("?protocol="), "http-server");
+});
 
 test("navigation sorts display names without case and preserves the original catalog", () => {
   const protocols = [{ id: "z", name: "http" }, { id: "a", name: "BFD" }, { id: "b", name: "arp" }];

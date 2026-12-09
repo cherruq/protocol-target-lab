@@ -1,7 +1,7 @@
 import HttpClientWorkspace from "./HttpClientWorkspace";
 import { loadGuidance, subscribeGuidance, guidanceRevision } from "./protocol-description.ts";
 import { guideText, lazyGuidanceLabels } from "./protocol-description.ts";
-import { protocolNavigationItems } from "./protocol-navigation";
+import { defaultProtocol, protocolFromSearch, protocolNavigationItems, protocolUrl } from "./protocol-navigation";
 import ProfinetConfigForm from "./ProfinetConfigForm";
 import ProfinetRuntimePanel from "./ProfinetRuntimePanel";
 import ProfinetConnectionHelp from "./ProfinetConnectionHelp";
@@ -104,6 +104,7 @@ import {
 } from "./bfd-config";
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -336,7 +337,21 @@ const statusNames: Record<string, string> = lazyGuidanceLabels(() => ({
   checking: "核对中",
   unavailable: "不可用",
   ready: "可发送",
+  sending: "发送中",
 }));
+
+type ConfigFeedback = { instanceId: string; message: string } & (
+  | { kind: "error"; bindAddress: boolean }
+  | { kind: "success"; savedConfig: Instance["config"] }
+);
+
+const emptyLogLines: readonly string[] = [];
+
+function focusSection(id: string) {
+  const heading = document.getElementById(id);
+  heading?.focus({ preventScroll: true });
+  heading?.scrollIntoView({ block: "start" });
+}
 
 async function api<T>(
   path: string,
@@ -470,11 +485,13 @@ function ConfigFields({
   config,
   onChange,
   prefix,
+  bindError,
   disabled = false,
 }: {
   config: Config;
   onChange: (value: Config) => void;
   prefix: string;
+  bindError?: string;
   disabled?: boolean;
 }) {
   return (
@@ -484,6 +501,8 @@ function ConfigFields({
           绑定地址
           <input
             id={`${prefix}-bind`}
+            aria-invalid={bindError ? true : undefined}
+            aria-describedby={bindError ? `${prefix}-bind-error` : undefined}
             value={config.bind_ip}
             onChange={(event) =>
               onChange({ ...config, bind_ip: event.target.value })
@@ -494,6 +513,7 @@ function ConfigFields({
             spellCheck={false}
           />
           <span className="field-help">{guideText("http.configuration.app.001")}</span>
+          {bindError && <span id={`${prefix}-bind-error`} className="field-error">{bindError}</span>}
         </label>
         <label htmlFor={`${prefix}-port`}>
           TCP 端口
@@ -612,7 +632,12 @@ export default function App() {
   const [protocols, setProtocols] = useState<Protocol[]>([]);
   const [environment, setEnvironment] = useState<Environment | null>(null);
   const [assets, setAssets] = useState<Assets | null>(null);
-  const [selectedProtocolId, setSelectedProtocolId] = useState("http-server");
+  const [selectedProtocolId, setSelectedProtocolId] = useState(() => protocolFromSearch(window.location.search));
+  const [workspaceNavigation, setWorkspaceNavigation] = useState(0);
+  const [protocolPickerOpen, setProtocolPickerOpen] = useState(false);
+  const pickerRef = useRef<HTMLButtonElement>(null);
+  const protocolSearchRef = useRef<HTMLInputElement>(null);
+  const focusPickerSearch = useRef(false);
   const [protocolSearch, setProtocolSearch] = useState("");
   const [drafts, setDrafts] = useState<Record<string, DraftConfig>>({});
   const [customInterfaceDrafts, setCustomInterfaceDrafts] = useState<
@@ -626,13 +651,14 @@ export default function App() {
   >({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [configFeedback, setConfigFeedback] = useState<ConfigFeedback | null>(null);
   const [connectionError, setConnectionError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState("");
   const refreshGeneration = useRef(0);
   const refreshInFlight = useRef<Promise<void> | null>(null);
   const [connection, setConnection] = useState<Connection | null>(null);
-  const [logLines, setLogLines] = useState<string[]>([]);
+  const [logSnapshot, setLogSnapshot] = useState<{ instanceId: string; lines: string[] } | null>(null);
   const [logConnected, setLogConnected] = useState(false);
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
@@ -643,6 +669,10 @@ export default function App() {
   const activeHttpClient = selectedProtocol?.id === "http-client";
   const selected = selectedProtocol?.workspace || null;
   const selectedId = selected?.id || null;
+  const logLines = logSnapshot?.instanceId === selectedId ? logSnapshot.lines : emptyLogLines;
+  const saveFeedback = configFeedback?.instanceId === selectedId ? configFeedback : null;
+  const bindError = saveFeedback?.kind === "error" && saveFeedback.bindAddress
+    ? saveFeedback.message : undefined;
   const isDns = selectedProtocol?.id === "dns-server";
   const isMqtt = selectedProtocol?.id === "mqtt-broker";
   const isTelnet = selectedProtocol?.id === "telnet-server";
@@ -910,11 +940,6 @@ export default function App() {
         if (generation !== refreshGeneration.current) return;
         setProtocols(nextProtocols);
         if (nextProtocols[0]?.version) void loadGuidance(nextProtocols[0].version).catch(() => {});
-        setSelectedProtocolId((current) =>
-          nextProtocols.some((protocol) => protocol.id === current)
-            ? current
-            : nextProtocols[0]?.id || "http-server",
-        );
         setConnectionError("");
         setLoading(false);
       } catch (cause) {
@@ -930,6 +955,51 @@ export default function App() {
     refreshInFlight.current = task;
     return task;
   }
+
+  useEffect(() => {
+    if (!protocols.length || selectedProtocol) return;
+    const fallback = protocols.find((protocol) => protocol.id === defaultProtocol) || protocols[0];
+    window.history.replaceState(window.history.state, "", protocolUrl(window.location.href, fallback.id));
+    setSelectedProtocolId(fallback.id);
+  }, [protocols, selectedProtocol]);
+
+  function showWorkspace(id: string) {
+    setSelectedProtocolId(id);
+    setProtocolPickerOpen(false);
+    setError("");
+    setNotice("");
+    setWorkspaceNavigation((count) => count + 1);
+  }
+
+  function selectProtocol(id: string) {
+    const url = protocolUrl(window.location.href, id);
+    if (url.href !== window.location.href) window.history.pushState(window.history.state, "", url);
+    showWorkspace(id);
+  }
+
+  useEffect(() => {
+    const onHistoryChange = () => showWorkspace(protocolFromSearch(window.location.search));
+    const scrollRestoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+    window.addEventListener("popstate", onHistoryChange);
+    return () => {
+      window.removeEventListener("popstate", onHistoryChange);
+      window.history.scrollRestoration = scrollRestoration;
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    if (workspaceNavigation) {
+      document.getElementById("workbench-title")?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
+  }, [workspaceNavigation]);
+
+  useLayoutEffect(() => {
+    if (protocolPickerOpen && focusPickerSearch.current) {
+      protocolSearchRef.current?.focus({ preventScroll: true });
+    }
+  }, [protocolPickerOpen]);
 
   useEffect(() => {
     void refresh();
@@ -964,7 +1034,7 @@ export default function App() {
   }, [selectedId, effectiveConfigKey]);
 
   useEffect(() => {
-    setLogLines([]);
+    setLogSnapshot(null);
     setLogConnected(false);
     setPaused(false);
     pausedRef.current = false;
@@ -985,7 +1055,7 @@ export default function App() {
           lines: string[];
         };
         if (active && !pausedRef.current && Array.isArray(data.lines))
-          setLogLines(data.lines.slice(-200));
+          setLogSnapshot({ instanceId: selectedId, lines: data.lines.slice(-200) });
       } catch {
         /* Wait for the next complete snapshot. */
       }
@@ -1007,7 +1077,11 @@ export default function App() {
     }
   }, [notice]);
 
-  async function perform(name: string, action: () => Promise<void>) {
+  async function perform(
+    name: string,
+    action: () => Promise<void>,
+    onFailure: (message: string) => void = setError,
+  ) {
     setBusy(name);
     setError("");
     setNotice("");
@@ -1015,7 +1089,7 @@ export default function App() {
       await action();
       await refresh(true);
     } catch (cause) {
-      setError((cause as Error).message);
+      onFailure((cause as Error).message);
     } finally {
       setBusy("");
     }
@@ -1023,6 +1097,7 @@ export default function App() {
 
   function edit(config: DraftConfig) {
     if (!selected || !knownWorkspace) return;
+    if (saveFeedback) setConfigFeedback(null);
     setDrafts((current) =>
       updateWorkspaceDrafts(current, selected.id, config, selected.config),
     );
@@ -1030,6 +1105,7 @@ export default function App() {
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!selected || !knownWorkspace) return;
+    setConfigFeedback(null);
     await perform("save", async () => {
       const customPrepared = customEthernetSelected
         ? prepareCustomEthernetSave(
@@ -1089,7 +1165,7 @@ export default function App() {
         !isProfinet
       )
         validateConfig(draft);
-      await api(
+      const saved = await api<Instance>(
         `/api/instances/${encodeURIComponent(selected.id)}/config`,
         "PUT",
         payload,
@@ -1104,11 +1180,27 @@ export default function App() {
             )
           : discardWorkspaceDraft(current, selected.id),
       );
-      setNotice(
-        customPrepared?.retained.length
-          ? `当前有效配置已保存；${customPrepared.retained.join("、")}仍有本地未保存编辑，已保留。运行中的服务继续使用生效快照。`
-          : `${protocolName} 配置已保存。运行中的服务会继续使用当前生效参数。`,
+      setConfigFeedback({
+        instanceId: selected.id,
+        kind: "success",
+        savedConfig: saved.config,
+        message: customPrepared?.retained.length
+          ? `${customPrepared.retained.join("、")}仍有本地未保存编辑。`
+          : "",
+      });
+    }, (message) => {
+      const invalidBinding = Boolean(httpSelected || dnsSelected)
+        && /^config\.bind_ip:\s*expected an IPv4 address\.?$/.test(message);
+      const invalidDnsBinding = Boolean(dnsSelected) && (
+        message === guideText("dns.configuration.dns-config.004")
+        || message === guideText("dns.configuration.dns-config.005")
       );
+      setConfigFeedback({
+        instanceId: selected.id,
+        kind: "error",
+        message: invalidBinding ? "请输入有效的 IPv4 绑定地址。" : message,
+        bindAddress: invalidBinding || invalidDnsBinding,
+      });
     });
   }
   async function operate(kind: "start" | "stop" | "restart") {
@@ -1135,14 +1227,35 @@ export default function App() {
     selected?.applied_config &&
     !sameWorkspaceConfig(selected.config, selected.applied_config),
   );
+  const savedConfigApplied = saveFeedback?.kind === "success"
+    && selected?.applied_config
+    && sameWorkspaceConfig(saveFeedback.savedConfig, selected.applied_config);
+  const savedConfigMessage = displayedStatus === "running"
+    ? savedConfigApplied ? "已保存，当前运行配置已生效。" : "已保存，重启后生效。"
+    : displayedStatus === "stopped" ? "已保存，启动后生效。" : "已保存。";
   const methods = selectedProtocol?.supported_methods || supportedMethods;
   const legacyApplied = isLegacyConfig(selected?.applied_config);
   const legacySaved = isLegacyConfig(selected?.config);
 
   return (
     <div className="app-shell">
-      <aside className="sidebar">
-        <a className="brand" href="#" aria-label="Protocol Target Lab 首页">
+      <a className="skip-workspace" href="#workbench-title" onClick={(event) => {
+        event.preventDefault();
+        focusSection("workbench-title");
+      }}>跳到工作台</a>
+      <aside className="sidebar" onKeyDown={(event) => {
+        if (event.key === "Escape" && protocolPickerOpen) {
+          event.preventDefault();
+          setProtocolPickerOpen(false);
+          pickerRef.current?.focus();
+        }
+      }}>
+        <a className="brand" href={protocolUrl(window.location.href, defaultProtocol).href}
+          aria-label="Protocol Target Lab 首页" onClick={(event) => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            selectProtocol(defaultProtocol);
+          }}>
           <span className="brand-mark">
             <Icon name="box" size={24} />
           </span>
@@ -1155,57 +1268,69 @@ export default function App() {
           <Icon name="globe" />
           <span>协议工作台</span>
         </div>
-        <div className="sidebar-section">
-          <span>协议 + 角色</span>
-          <span className="subtle-pill">{protocols.length}</span>
+        <button type="button" className="protocol-picker" ref={pickerRef}
+          aria-expanded={protocolPickerOpen} aria-controls="protocol-picker-content"
+          onClick={(event) => {
+            focusPickerSearch.current = event.detail === 0;
+            setProtocolPickerOpen(!protocolPickerOpen);
+          }}>
+          <span>切换协议</span>
+          <strong>{selectedProtocol?.name || "协议工作台"}</strong>
+          <span aria-hidden="true">{protocolPickerOpen ? "▴" : "▾"}</span>
+        </button>
+        <div id="protocol-picker-content" className="protocol-picker-content" data-open={protocolPickerOpen}>
+          <div className="sidebar-section">
+            <span>协议 + 角色</span>
+            <span className="subtle-pill">{protocols.length}</span>
+          </div>
+          <div className="protocol-search">
+            <input
+              type="search"
+              ref={protocolSearchRef}
+              aria-label="搜索协议"
+              placeholder="搜索协议…"
+              value={protocolSearch}
+              onChange={(event) => setProtocolSearch(event.target.value)}
+            />
+            {protocolSearch && (
+              <button type="button" aria-label="清空协议搜索" onClick={() => {
+                setProtocolSearch("");
+                protocolSearchRef.current?.focus();
+              }}>×</button>
+            )}
+          </div>
+          <nav className="protocol-navigation" aria-label="协议 + 角色">
+            {visibleProtocols.map((protocol) => {
+              const status = connectionError ? "checking" : protocol.status;
+              const draft = Boolean(protocol.workspace && drafts[protocol.workspace.id]);
+              const operation = protocol.workspace?.current_operation;
+              const protocolError = connectionError || protocol.error || protocol.workspace?.error;
+              const detail = [protocol.name, statusNames[status] || status, draft && "草稿未保存", operation && `正在执行：${operation.kind}`, protocolError].filter(Boolean).join(" · ");
+              return (
+                <button
+                  key={protocol.id}
+                  type="button"
+                  className={`protocol-workspace-button ${protocol.id === selectedProtocolId ? "selected" : ""}`}
+                  aria-current={protocol.id === selectedProtocolId ? "page" : undefined}
+                  aria-label={detail}
+                  title={detail}
+                  onClick={() => selectProtocol(protocol.id)}
+                >
+                  <strong className="protocol-nav-name">{protocol.name}</strong>
+                  {draft && <span className="protocol-nav-marker" aria-label="草稿未保存">•</span>}
+                  {operation && <span className="protocol-nav-marker" aria-label={`正在执行：${operation.kind}`}>↻</span>}
+                  {protocolError && <span className="protocol-nav-marker protocol-nav-warning" aria-label={protocolError}>!</span>}
+                  <Status value={status} />
+                </button>
+              );
+            })}
+            {!visibleProtocols.length && (
+              <p className="sidebar-loading" role="status">
+                {protocols.length ? guideText("shared.overview.app.010") : loading ? guideText("shared.overview.app.011") : guideText("shared.overview.app.012")}
+              </p>
+            )}
+          </nav>
         </div>
-        <div className="protocol-search">
-          <input
-            type="search"
-            aria-label="搜索协议"
-            placeholder="搜索协议…"
-            value={protocolSearch}
-            onChange={(event) => setProtocolSearch(event.target.value)}
-          />
-          {protocolSearch && (
-            <button type="button" aria-label="清空协议搜索" onClick={() => setProtocolSearch("")}>×</button>
-          )}
-        </div>
-        <nav className="protocol-navigation" aria-label="协议 + 角色">
-          {visibleProtocols.map((protocol) => {
-            const status = connectionError ? "checking" : protocol.status;
-            const draft = Boolean(protocol.workspace && drafts[protocol.workspace.id]);
-            const operation = protocol.workspace?.current_operation;
-            const protocolError = connectionError || protocol.error || protocol.workspace?.error;
-            const detail = [protocol.name, statusNames[status] || status, draft && "草稿未保存", operation && `正在执行：${operation.kind}`, protocolError].filter(Boolean).join(" · ");
-            return (
-              <button
-                key={protocol.id}
-                type="button"
-                className={`protocol-workspace-button ${protocol.id === selectedProtocolId ? "selected" : ""}`}
-                aria-current={protocol.id === selectedProtocolId ? "page" : undefined}
-                aria-label={detail}
-                title={detail}
-                onClick={() => {
-                  setSelectedProtocolId(protocol.id);
-                  setError("");
-                  setNotice("");
-                }}
-              >
-                <strong className="protocol-nav-name">{protocol.name}</strong>
-                {draft && <span className="protocol-nav-marker" aria-label="草稿未保存">•</span>}
-                {operation && <span className="protocol-nav-marker" aria-label={`正在执行：${operation.kind}`}>↻</span>}
-                {protocolError && <span className="protocol-nav-marker protocol-nav-warning" aria-label={protocolError}>!</span>}
-                <Status value={status} />
-              </button>
-            );
-          })}
-          {!visibleProtocols.length && (
-            <p className="sidebar-loading" role="status">
-              {protocols.length ? guideText("shared.overview.app.010") : loading ? guideText("shared.overview.app.011") : guideText("shared.overview.app.012")}
-            </p>
-          )}
-        </nav>
         <div className="sidebar-footer">
           <span
             className={`sidebar-dot ${environment?.docker_available && !connectionError ? "" : "offline"}`}
@@ -1227,12 +1352,12 @@ export default function App() {
         <header className="page-header">
           <div>
             <div className="eyebrow">PROTOCOL TARGET LAB / 协议工作台</div>
-            <h1>
+            <h1 id="workbench-title" tabIndex={-1}>
               {selectedProtocol
                 ? selectedProtocol.name
                 : "协议工作台"}
             </h1>
-            <p>{guideText("shared.overview.app.013")}</p>
+            <p>{activeHttpClient ? "从管理机发送 HTTP 请求并查看结果。" : guideText("shared.overview.app.013")}</p>
           </div>
         </header>
 
@@ -1269,6 +1394,14 @@ export default function App() {
           </div>
         )}
 
+        {selected && knownWorkspace && (
+          <nav className="workspace-sections" aria-label="工作台区块">
+            <button type="button" aria-label="跳到运行操作" onClick={() => focusSection("workspace-operations")}>运行</button>
+            <button type="button" aria-label="跳到配置" onClick={() => focusSection("workspace-configuration")}>配置</button>
+            <button type="button" aria-label="跳到日志" onClick={() => focusSection("workspace-logs")}>日志</button>
+            <button type="button" aria-label="跳到验证" onClick={() => focusSection("workspace-verification")}>验证</button>
+          </nav>
+        )}
         {!activeHttpClient && <section className="summary-grid" aria-label="环境概况">
           <div className="summary-card">
             <span className="summary-icon">
@@ -1329,13 +1462,16 @@ export default function App() {
         </section>}
 
         <div className="workspace">
-          {activeHttpClient ? <HttpClientWorkspace /> : selected && knownWorkspace ? (
+          <div hidden={!activeHttpClient}>
+            <HttpClientWorkspace visible={Boolean(activeHttpClient)} onRunChange={() => void refresh(true)} />
+          </div>
+          {activeHttpClient ? null : selected && knownWorkspace ? (
             <div className="instance-detail">
               <section className="panel detail-top">
                 <div className="detail-heading">
                   <div className="instance-title">
                     <span className="protocol-badge">{protocolName}</span>
-                    <h2>{selectedProtocol?.name || "HTTP"} 工作台</h2>
+                    <h2 id="workspace-operations" tabIndex={-1}>{selectedProtocol?.name || "HTTP"} 工作台</h2>
                     <Status value={displayedStatus} />
                   </div>
                 </div>
@@ -1575,7 +1711,7 @@ export default function App() {
                     onClick={() => void operate("start")}
                   >
                     <Icon name="play" />
-                    {busy === "start" ? "提交中…" : "运行"}
+                    {busy === "start" ? "提交中…" : dirty && displayedStatus !== "running" ? "按已保存配置运行" : "运行"}
                   </button>
                   <button
                     className="button"
@@ -1591,9 +1727,12 @@ export default function App() {
                     onClick={() => void operate("restart")}
                   >
                     <Icon name="refresh" />
-                    重启并应用配置
+                    {dirty ? "重启并应用已保存配置" : "重启并应用配置"}
                   </button>
                 </div>
+                {dirty && (
+                  <p className="inline-note">有未保存的草稿。运行或重启会使用上次保存的配置。</p>
+                )}
                 <div className="intent-line">
                   <span
                     className={`mini-dot ${selected.enabled ? "on" : ""}`}
@@ -1619,7 +1758,7 @@ export default function App() {
               <div className="detail-columns">
                 <section className="panel config-panel">
                   <div className="panel-heading">
-                    <h2>{protocolName}{guideText("shared.configuration.app.136")}</h2>
+                    <h2 id="workspace-configuration" tabIndex={-1}>{protocolName}{guideText("shared.configuration.app.136")}</h2>
                     <span className={`draft-label ${dirty ? "dirty" : ""}`}>
                       {dirty
                         ? guideText("shared.configuration.app.137")
@@ -1774,6 +1913,7 @@ export default function App() {
                       />
                     ) : isDns ? (
                       <DnsConfigForm
+                        bindError={bindError}
                         config={dnsDraft}
                         onChange={edit}
                         disabled={
@@ -1791,6 +1931,7 @@ export default function App() {
                     ) : (
                       <>
                         <ConfigFields
+                          bindError={bindError}
                           config={draft}
                           onChange={edit}
                           prefix="edit"
@@ -1811,6 +1952,14 @@ export default function App() {
                           </span>
                         </div>
                       </>
+                    )}
+                    {saveFeedback && (
+                      <p className={`action-feedback ${saveFeedback.kind}`}
+                        role={saveFeedback.kind === "error" ? "alert" : "status"}>
+                        {saveFeedback.kind === "error"
+                          ? `保存失败。${saveFeedback.message}`
+                          : `${savedConfigMessage}${saveFeedback.message}`}
+                      </p>
                     )}
                     <div className="form-footer">
                       <p>{guideText("shared.configuration.app.053")}</p>
@@ -2073,7 +2222,7 @@ export default function App() {
                 <section className="panel log-panel">
                   <div className="panel-heading">
                     <div className="log-title">
-                      <h2>{guideText("shared.runtime.app.192")}</h2>
+                      <h2 id="workspace-logs" tabIndex={-1}>{guideText("shared.runtime.app.192")}</h2>
                       <span
                         className={`stream-dot ${logConnected && !paused ? "connected" : ""}`}
                       />
@@ -2101,6 +2250,7 @@ export default function App() {
                         className="icon-button"
                         title="复制日志"
                         aria-label="复制日志"
+                        disabled={!logLines.length}
                         onClick={() => void copy(logLines.join("\n"))}
                       >
                         <Icon name="copy" size={16} />
@@ -2109,6 +2259,7 @@ export default function App() {
                         className="icon-button"
                         title="下载日志"
                         aria-label="下载日志"
+                        disabled={!logLines.length}
                         onClick={() => {
                           const url = URL.createObjectURL(
                             new Blob([logLines.join("\n") + "\n"], {
@@ -2211,7 +2362,7 @@ export default function App() {
               )}
               <section className="panel connection-panel">
                 <div className="panel-heading">
-                  <h2>{guideText("shared.connection.app.203")}</h2>
+                  <h2 id="workspace-verification" tabIndex={-1}>{guideText("shared.connection.app.203")}</h2>
                   <span className="muted">{guideText("shared.connection.app.204")}</span>
                 </div>
                 {profinetSelected ? (

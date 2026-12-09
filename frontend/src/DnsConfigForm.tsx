@@ -5,10 +5,12 @@ export default function DnsConfigForm({
   config,
   onChange,
   disabled,
+  bindError,
 }: {
   config: DnsConfig;
   onChange: (config: DnsConfig) => void;
   disabled: boolean;
+  bindError?: string;
 }) {
   function record(index: number, patch: Partial<DnsRecord>) {
     onChange({
@@ -23,6 +25,8 @@ export default function DnsConfigForm({
       <div className="field-row">
         <label htmlFor="dns-bind">{guideText("dns.configuration.dnsconfigform.007")}<input
             id="dns-bind"
+            aria-invalid={bindError ? true : undefined}
+            aria-describedby={bindError ? "dns-bind-error" : undefined}
             value={config.bind_ip}
             onChange={(e) => onChange({ ...config, bind_ip: e.target.value })}
             disabled={disabled}
@@ -30,6 +34,7 @@ export default function DnsConfigForm({
             spellCheck={false}
           />
           <span className="field-help">{guideText("dns.configuration.dnsconfigform.001")}</span>
+          {bindError && <span id="dns-bind-error" className="field-error">{bindError}</span>}
         </label>
         <label htmlFor="dns-port">{guideText("dns.configuration.dnsconfigform.008")}<input
             id="dns-port"
