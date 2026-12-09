@@ -152,7 +152,7 @@ systemctl status protocol-target-lab.service
 plabctl status
 ```
 
-To install or upgrade a built manager package over SSH, save one `user@host`
+To build and deploy from the current checkout over SSH, save one `user@host`
 line in `.local/deploy-target` at the repository root. Git ignores this file.
 Run the deployment script.
 
@@ -160,11 +160,22 @@ Run the deployment script.
 ./scripts/deploy.sh
 ```
 
-The script selects the highest Debian package version in `dist/`. Use
-`--deb /path/to/package.deb` to select a specific build. If the target file is
-missing or empty, the script prompts for the destination in a terminal. Pass
-`--target user@host` to supply or override it for one run. The SSH account needs
-sudo access to APT. Run from a terminal if sudo requires a password.
+The script runs the Ubuntu 24.04 build, packages the result as a new snapshot in
+`dist/`, and deploys that exact file. Use `--deb /path/to/package.deb` to install
+an existing package without a local build. `OFFLINE=1` uses the prepared local
+build caches.
+
+Before installing the manager, the script checks the runtime image references
+from the package and any image settings in the target's modified conffile. It
+transfers missing images from local Docker, verifies the imported image IDs,
+and leaves existing tags on the target in place. Prepare any missing images
+with the corresponding image build targets or import matching assets locally.
+Use `--deb-only` when images are managed separately.
+
+Pass `--target user@host` to override the configured destination. If no target
+is configured, the script prompts in a terminal. The SSH account needs sudo
+access to APT and, when synchronizing images, Docker. Run from a terminal if
+sudo requires a password.
 
 The package starts the management service. Open `http://<target-address>:18000`.
 The Web application has no login. Its sidebar lists the implemented protocols
@@ -174,7 +185,8 @@ response generation settings before starting it. The default target port is
 18090 and generated responses default to 64 bytes in fixed mode.
 
 The manager remains available when the Docker backend or HTTP image is missing
-and reports the reason. Image import is separate from installation:
+and reports the reason. When installing a package directly with APT, import
+the runtime images separately:
 
 ```sh
 # On a machine containing the built image:
