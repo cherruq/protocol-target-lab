@@ -202,6 +202,15 @@ impl Workspace {
             "storage_error":state.storage_error, "current":state.current})
     }
 
+    pub async fn protocol_status(&self) -> &'static str {
+        let state = self.state.lock().await;
+        match state.current.as_ref().map(|run| run.status) {
+            Some(Status::Running) => "sending",
+            Some(Status::Stopping) => "stopping",
+            _ => "ready",
+        }
+    }
+
     pub async fn submit(
         self: &Arc<Self>,
         session: &str,
@@ -548,11 +557,13 @@ mod tests {
     async fn stops_in_flight_and_does_not_send_the_next_round() {
         let fixture = Fixture::new(2).await;
         let workspace = Workspace::new(&fixture.path);
+        assert_eq!(workspace.protocol_status().await, "ready");
         let accepted = workspace
             .submit("current", fixture.submission(4, 30))
             .await
             .unwrap();
         fixture.until(2).await;
+        assert_eq!(workspace.protocol_status().await, "sending");
         assert_eq!(
             workspace
                 .submit("current", fixture.submission(1, 0))
@@ -563,10 +574,12 @@ mod tests {
         );
         let stopping = workspace.stop(accepted.run_id, "current").await.unwrap();
         assert_eq!(stopping.status, Status::Stopping);
+        assert_eq!(workspace.protocol_status().await, "stopping");
         assert_eq!(stopping.attempts.len(), 1);
         fixture.release.add_permits(1);
         let stopped = terminal(&workspace, &accepted).await;
         assert_eq!(stopped.status, Status::Stopped);
+        assert_eq!(workspace.protocol_status().await, "ready");
         assert_eq!(stopped.attempts.len(), 2);
         assert_eq!(fixture.heard.load(Ordering::SeqCst), 2);
         assert_eq!(

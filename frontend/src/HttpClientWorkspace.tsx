@@ -8,7 +8,10 @@ const statuses: Record<Run["status"], string> = {
   running: "执行中", stopping: "停止中", completed: "已完成", stopped: "已停止",
 };
 
-export default function HttpClientWorkspace() {
+export default function HttpClientWorkspace({ visible, onRunChange }: {
+  visible: boolean;
+  onRunChange: () => void;
+}) {
   const [form, setForm] = useState<RequestForm>(initialForm);
   const [state, setState] = useState<Workspace | null>(null);
   const [busy, setBusy] = useState(false);
@@ -43,10 +46,12 @@ export default function HttpClientWorkspace() {
       if (tracked && next.current && isRetainedRun(tracked, next) &&
           ["completed", "stopped"].includes(next.current.status)) accepted.current = null;
       lastSession.current = next.session_id;
+      const statusChanged = seenRun.current?.status !== next.current?.status;
       seenRun.current = next.current;
       if (!edited.current) setForm(next.last_form ?? initialForm);
       setState(next);
       setSyncError("");
+      if (statusChanged) onRunChange();
     } catch (cause) {
       if (mounted.current && request === generation.current) setSyncError((cause as Error).message);
     } finally {
@@ -56,18 +61,24 @@ export default function HttpClientWorkspace() {
 
   useEffect(() => {
     mounted.current = true;
+    return () => {
+      mounted.current = false;
+      generation.current++;
+      polling.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!visible) return;
     void refresh(true);
     const timer = window.setInterval(() => void refresh(), 1000);
     const focus = () => void refresh(true);
     window.addEventListener("focus", focus);
     return () => {
-      mounted.current = false;
-      generation.current++;
-      polling.current = false;
       window.clearInterval(timer);
       window.removeEventListener("focus", focus);
     };
-  }, []);
+  }, [visible]);
 
   const run = state?.current;
   const active = run?.status === "running" || run?.status === "stopping";
@@ -136,8 +147,6 @@ export default function HttpClientWorkspace() {
       <p className="muted">请求从管理机发出。</p>
       {syncError && <p className="banner error" role="alert">无法同步 HTTP Client 状态：{syncError}</p>}
       {state?.storage_error && <p className="muted" role="status">上次参数无法读取，可以填写新请求。</p>}
-      {error && <p className="banner error" role="alert">{error}</p>}
-      {notice && <p className="muted" role="status">{notice}</p>}
       <div className="http-request-address">
         <label>方法<select value={form.method} onChange={e => edit({ method: e.target.value })}>
           {(limits?.methods ?? ["GET"]).map(method => <option key={method}>{method}</option>)}
@@ -169,6 +178,8 @@ export default function HttpClientWorkspace() {
         <label>间隔（毫秒）<input type="number" min={0} max={limits?.max_interval_ms} value={Number.isNaN(form.interval_ms) ? "" : form.interval_ms}
           onChange={e => edit({ interval_ms: e.target.valueAsNumber })} /></label>
       </div>
+      {error && <p className="action-feedback error" role="alert">{error}</p>}
+      {notice && <p className="action-feedback" role="status">{notice}</p>}
       <div className="http-client-actions">
         <button type="button" className="button primary" disabled={!state || busy || active} onClick={() => void send(false)}>发送一次</button>
         <button type="button" className="button" disabled={!state || busy || active} onClick={() => void send(true)}>重复发送</button>
