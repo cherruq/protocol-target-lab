@@ -3,6 +3,8 @@ export type ProtocolCheck = {
   passed: boolean;
   classification?: "passed" | "failed" | "environment_limited";
   error?: string;
+  cleanup_error?: string;
+  phases?: { name: string; passed: boolean; seconds?: number }[];
   seconds?: number;
   request?: Record<string, unknown>;
   response?: Record<string, unknown>;
@@ -29,6 +31,7 @@ export type ProtocolTestRun<C> = {
     checks: ProtocolCheck[];
     seconds?: number;
     error?: string;
+    source_verification_error?: string;
     exit_code?: number | null;
     trace?: unknown;
     summary?: { actual_exchanges?: number; [key: string]: unknown };

@@ -18,6 +18,8 @@ export type BfdScenario =
       after_up_ms: number;
       duration_ms: number;
     };
+export const BFD_CONTROL_PORT = 3784;
+
 export type BfdConfig = {
   wire_profile: "bfd-ipv4-single-hop";
   bind_ip: string;
@@ -202,7 +204,7 @@ export function sameBfdConfig(a: BfdConfig, b: BfdConfig): boolean {
   );
 }
 export function bfdDescription(c: BfdConfig): string {
-  return `UDP ${c.bind_ip}:3784 → ${c.peer_ip}${guideText("bfd.configuration.bfd-config.016")}${c.interface}${guideText("bfd.configuration.bfd-config.017")}${c.source_port} · discriminator ${c.local_discriminator} · Tx/Rx ${c.min_tx_us}/${c.min_rx_us}${guideText("bfd.configuration.bfd-config.018")}${c.detect_mult} · ${bfdModeLabels[c.scenario.mode]}${c.scenario.mode === "normal" ? "" : `${guideText("bfd.configuration.bfd-config.014")}${c.scenario.after_up_ms} ms`}${"duration_ms" in c.scenario ? `${guideText("bfd.configuration.bfd-config.015")}${c.scenario.duration_ms} ms` : ""}`;
+  return `UDP ${c.bind_ip}:${BFD_CONTROL_PORT} → ${c.peer_ip}${guideText("bfd.configuration.bfd-config.016")}${c.interface}${guideText("bfd.configuration.bfd-config.017")}${c.source_port} · discriminator ${c.local_discriminator} · Tx/Rx ${c.min_tx_us}/${c.min_rx_us}${guideText("bfd.configuration.bfd-config.018")}${c.detect_mult} · ${bfdModeLabels[c.scenario.mode]}${c.scenario.mode === "normal" ? "" : `${guideText("bfd.configuration.bfd-config.014")}${c.scenario.after_up_ms} ms`}${"duration_ms" in c.scenario ? `${guideText("bfd.configuration.bfd-config.015")}${c.scenario.duration_ms} ms` : ""}`;
 }
 
 /** A retained report is named from its own applied snapshot, never today's case-label metadata. */

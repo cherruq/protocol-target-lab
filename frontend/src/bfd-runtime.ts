@@ -94,3 +94,17 @@ export function currentBfdRuntime(
 }
 
 export { runtimeHeartbeatAge as bfdHeartbeatAge } from "./runtime-status.ts";
+
+export function bfdRuntimeIsReady(runtime: BfdRuntime | null, heartbeatAgeMs: number): runtime is BfdRuntime {
+  return Boolean(runtime?.worker_ready_after_bind && heartbeatAgeMs <= 2000);
+}
+
+export function bfdPeerObservation(runtime: BfdRuntime) {
+  if (runtime.last_valid_age_ms === null) return null;
+  return {
+    state: runtime.remote_state,
+    ageMs: runtime.last_valid_age_ms,
+    timedOut: runtime.local_state === "Down" && runtime.diagnostic === 1 && runtime.remote_discriminator === 0,
+    discriminator: runtime.remote_discriminator || null,
+  };
+}

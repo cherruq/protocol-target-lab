@@ -31,7 +31,7 @@ import {
   sameVxlanConfig,
   type VxlanConfig,
 } from "./vxlan-config.ts";
-import { isBfdConfig, sameBfdConfig, type BfdConfig } from "./bfd-config.ts";
+import { BFD_CONTROL_PORT, isBfdConfig, sameBfdConfig, type BfdConfig } from "./bfd-config.ts";
 import {
   normalizeConfig,
   isHttpConfig,
@@ -241,7 +241,7 @@ export function workspaceIpEndpoint(
     return null;
   if (isIec101Config(config))
     return { bind_ip: config.bind_ip, port: config.single.port };
-  if (isBfdConfig(config)) return { bind_ip: config.bind_ip, port: 3784 };
+  if (isBfdConfig(config)) return { bind_ip: config.bind_ip, port: BFD_CONTROL_PORT };
   if (isDnsConfig(config) && config.tls_enabled && !config.udp_enabled && !config.tcp_enabled)
     return { bind_ip: config.bind_ip, port: config.tls_port ?? 1853 };
   return { bind_ip: config.bind_ip, port: config.port };
