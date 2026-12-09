@@ -615,7 +615,12 @@ of the eleven target modes explicitly for the full mode matrix. The disposable
 client must bind the configured counterpart IP and receive port on the manager
 host; a remote CLI invocation does not move that client to the CLI host.
 
-## ARP-client
+## ARP Client
+
+The Web request workspace provides single and repeated sends. The CLI config,
+runtime and log commands read or manage legacy instance data during upgrade.
+The CLI also provides independent verification of the current ARP request
+parameters.
 
 `plabctl config set arp-client` accepts `--link-json`, `--source-mac`,
 `--source-ip`, `--server-mac`, `--server-ip`, `--assigned-ip`, `--mode`,
@@ -626,8 +631,10 @@ Role IPs do not assign OS addresses; no application port or bind URL is invented
 
 The default link is `{"mode":"docker-bridge"}`; explicit existing-NIC mode is
 `{"mode":"host-interface","interface":"eth0"}`. The actual NIC MAC must match
-source_mac. `runtime arp-client` reads passive readiness/pending/history, and
-`tests run arp-client --method ALL` launches an inverse peer for the applied pair.
+source_mac. `runtime arp-client` reads a legacy instance's readiness, pending
+attempt and mapping history. `tests run arp-client --method ALL` uses the last
+accepted request, or the saved ARP instance configuration when no request has
+been accepted. An enabled legacy instance is verified against its applied pair.
 OBSERVE_REQUEST, MAPPING, REJECT_REPLY and TIMEOUT each run twice. Negative
 MAPPING injects a complete normal reply and proves it cannot resolve; TIMEOUT
 requires the actual pending deadline, with ordinary kernel ARP control traffic
@@ -637,8 +644,8 @@ A bridge peer uses its own actual virtual MAC and interface in the exact owned
 internal network. For host-interface tests the manager must find a unique different
 actual Ethernet NIC matching server_mac; otherwise use the external same-image
 peer with an explicit local interface. A remote API CLI still executes the
-builtin peer on the manager host. Test budgets use the applied configuration;
-legal very short/long runtime timers may be unavailable for a bounded test.
+built-in peer on the manager host. The submitted test parameters determine the
+time budget. Very short or long timers can make a test unavailable.
 
 ## Custom Ethernet
 

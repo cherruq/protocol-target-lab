@@ -1,10 +1,10 @@
-# Active ARP / RARP / InARP target
+# ARP Client
 
-This workspace runs a persistent active Ethernet/IPv4 requester. The disposable
-same-image test tool is its inverse responder. It is not a passive ARP server,
-a generic L2 carrier or an OS address configurator. There is no on-wire query ID
-or response acknowledgement. A mapping is a checked received response for one
-current local pending attempt; late identical responses remain ambiguous.
+The Web workspace sends one Ethernet/IPv4 request or a configured number of
+requests. It shows request parameters, request structure and per-round results.
+A mapping is a reply matched within the current round. ARP has no wire
+transaction ID or response acknowledgement, so late identical replies remain
+ambiguous. The separate CLI/API verification uses a temporary inverse responder.
 
 ## Fields by operation
 
@@ -18,10 +18,10 @@ control repeated sending.
 | RARP | The source MAC identifies the queried host | Responder MAC and IP, assigned IP |
 | InARP | Source IP, known peer MAC | Peer IP |
 
-RARP keeps any saved source IP for compatibility with the worker configuration.
-The normal RARP request uses the protocol address defined by the wire profile.
+The Web form omits source IPv4 for RARP. The normal RARP request uses the
+protocol address defined by the wire profile.
 
-## Required configuration
+## Worker and legacy instance configuration
 
 ```json
 {
@@ -90,12 +90,12 @@ an exact37-byte prefix plus23 zero bytes. Submission length is not proof of a
 physical runt frame. VLAN, other address widths, Frame Relay and IP payload
 forwarding are outside this finite profile.
 
-Only one request attempt is pending. Every actual send, including a retry, gets
-a new local query_id/attempt_id and fixed absolute deadline. Bad traffic cannot
-reset it. Timeout always increments timeouts; negative_silent increments only
-for a negative attempt with zero attributable unexpected responses. Successful
-mapping cancels the retry group. Retry groups repeat persistently; manual duration,
-packet/query count and logfile limits do not terminate the managed service.
+Only one request attempt is pending at a time. Every send gets a local attempt
+ID and a fixed response deadline. Unexpected traffic cannot extend it.
+A timeout on a negative attempt counts as expected silence if no attributable
+unexpected reply arrived. Finite requests complete after their requested
+rounds. An old instance retained during upgrade follows its configured retry
+policy until stopped.
 
 Observer TCP neighbor ARP must not contaminate experiment response counts.
 Candidates require real incoming peer Ethernet identity, supported address
@@ -195,7 +195,7 @@ incomplete run and retains the last accepted form.
 
 ### Built-in and external verification
 
-In the workbench, send the form and a case name to
+To run verification via the API, submit the form and a case name to
 `POST /api/clients/arp-client/tests`. With no legacy requester running,
 `plabctl tests run arp-client` uses the last accepted form or the saved legacy
 configuration as its initial parameters. The manager prepares its own requester

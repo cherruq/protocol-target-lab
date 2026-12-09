@@ -515,7 +515,7 @@
       ],
       "section": "overview",
       "topic": "协议能力与范围",
-      "text": "目标持续主动请求；临时内置工具反向应答。隔离bridge只证明软件二层链路，host使用现有真实接口。运行不等于已映射，RARP实验结果不配置系统地址；不把同接口OUTGOING当incoming。"
+      "text": "ARP Client 按指定次数发送 Ethernet/IPv4 请求并显示逐轮结果。可选择隔离的 Docker Bridge 或宿主机已有的以太网接口。RARP 的映射结果仅用于观察。"
     },
     {
       "id": "vxlan.overview.app.040",
@@ -1187,7 +1187,7 @@
       ],
       "section": "configuration",
       "topic": "配置说明",
-      "text": "每次实际发送和重试都有新的本地query_id，错误流量不延长期限；成功映射后取消重试组。服务持续运行，不以轮数、累计请求或测试日志预算退出。"
+      "text": "每轮发送使用独立的本地请求编号和应答期限。有限发送按提交的次数结束。仅升级保留的旧版常驻实例使用重试组。"
     },
     {
       "id": "arp-client.configuration.arpclientconfigform.025",
@@ -1196,7 +1196,7 @@
       ],
       "section": "configuration",
       "topic": "配置说明",
-      "text": "short-arp是提交37字节意图；实际链路可能补齐为60字节。报告保留提交与实际incoming长度/哈希，仅明确的37字节前缀加23零可作为已测补齐，不宣称真实物理runt。"
+      "text": "短 ARP 场景提交 37 字节，链路可能将帧补齐到 60 字节。"
     },
     {
       "id": "arp-client.configuration.arpclientconfigform.026",
@@ -1205,7 +1205,7 @@
       ],
       "section": "configuration",
       "topic": "配置说明",
-      "text": "已受理的请求使用提交时的操作和场景。响应填充可用于测试关联。ARP 没有事务编号或应答确认，相同地址组合的迟到应答可能无法区分。"
+      "text": "ARP 查询按目标 IPv4 请求对应的 MAC，RARP 按源 MAC 请求分配 IPv4，InARP 按已知对端 MAC 请求对应的 IPv4。应答按提交时的操作和表单中的预期地址匹配。"
     },
     {
       "id": "arp-client.connection.arpclientconnectionhelp.001",
@@ -1322,7 +1322,7 @@
       ],
       "section": "runtime",
       "topic": "运行态与证据",
-      "text": "此处显示旧版常驻 ARP 实例的运行态。有限次发送的进度和应答见上方「请求结果」。"
+      "text": "运行态接口供旧版常驻实例交接和诊断使用。有限次发送的进度和应答集中在请求结果中。"
     },
     {
       "id": "arp-client.runtime.arpclientruntimepanel.002",
