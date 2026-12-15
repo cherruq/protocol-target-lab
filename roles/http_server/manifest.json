@@ -1,0 +1,39 @@
+{
+  "role_id": "http_server",
+  "docs": [
+    "docs/http-dns-tls.md",
+    "docs/http.md"
+  ],
+  "tests": [
+    "tests/http_smoke.py",
+    "tests/cases.py",
+    "tests/browser.mjs",
+    "tests/smoke.sh"
+  ],
+  "unit_tests": [
+    "worker/test_http_tls_scenarios.py"
+  ],
+  "worker": [
+    "worker/client.py",
+    "worker/scenarios.py",
+    "worker/server.py"
+  ],
+  "image": {
+    "key": "PLAB_HTTP_IMAGE",
+    "reference": "protocol-target-lab/http:0.5.0",
+    "labels": {
+      "http-response-schema": "2",
+      "http-client-schema": "1",
+      "tls-scenarios": "1"
+    },
+    "context": [
+      "tests/http_smoke.py"
+    ],
+    "shared": [
+      "workers/tls/lab.crt",
+      "workers/tls/lab.key",
+      "workers/tls/README.md"
+    ]
+  },
+  "matrix": "tests/cases.py"
+}

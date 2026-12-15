@@ -1,0 +1,38 @@
+{
+  "role_id": "bfd_peer",
+  "docs": [
+    "docs/bfd-acceptance.md",
+    "docs/bfd.md"
+  ],
+  "tests": [
+    "tests/cases.py",
+    "tests/browser.mjs"
+  ],
+  "unit_tests": [
+    "worker/test_bfd.py"
+  ],
+  "worker": [
+    "worker/bfd_wire.py",
+    "worker/client.py",
+    "worker/server.py",
+    "worker/state.py"
+  ],
+  "image": {
+    "key": "PLAB_BFD_IMAGE",
+    "reference": "protocol-target-lab/bfd:0.1.0",
+    "labels": {
+      "bfd-response-schema": "1",
+      "bfd-client-schema": "1",
+      "bfd-control-schema": "1",
+      "bfd-observer-schema": "1"
+    },
+    "context": [
+      "image/dependencies.lock.json",
+      "image/base-image.lock"
+    ],
+    "shared": [
+      "LICENSE"
+    ]
+  },
+  "matrix": "tests/cases.py"
+}

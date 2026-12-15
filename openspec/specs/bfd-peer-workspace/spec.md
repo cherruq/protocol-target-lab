@@ -8,7 +8,7 @@
 
 ### Requirement: 双端摘要和操作归属
 
-`bfd-peer` 工作台 SHALL 在主要内容顶部呈现 A 端受管 Peer 和 B 端会话对端，分别标明地址、状态来源及各自可执行的操作。工作台 SHALL 以本地 A 端管理实例，目录角色为 `peer`。
+`bfd_peer` 工作台 SHALL 在主要内容顶部呈现 A 端受管 Peer 和 B 端会话对端，分别标明地址、状态来源及各自可执行的操作。工作台 SHALL 以本地 A 端管理实例，目录角色为 `peer`。
 
 #### Scenario: 查看宽屏与窄屏
 

@@ -1,0 +1,296 @@
+[
+  {
+    "id": "http.configuration.app.001",
+    "section": "configuration",
+    "topic": "绑定地址",
+    "text": "0.0.0.0 表示全部 IPv4 接口"
+  },
+  {
+    "id": "http.configuration.app.002",
+    "section": "configuration",
+    "topic": "配置说明",
+    "text": "启用后同一端口改为 HTTPS，使用内置公开实验室证书；保存后重启才生效。"
+  },
+  {
+    "id": "http.configuration.app.003",
+    "section": "configuration",
+    "topic": "配置说明",
+    "text": "下载实验室证书 lab.crt"
+  },
+  {
+    "id": "http.configuration.app.004",
+    "section": "configuration",
+    "topic": "响应长度（字节）",
+    "text": "0～1048576 字节；0 表示空正文。"
+  },
+  {
+    "id": "http.configuration.app.005",
+    "section": "configuration",
+    "topic": "配置说明",
+    "text": "重复 ASCII "
+  },
+  {
+    "id": "http.configuration.app.006",
+    "section": "configuration",
+    "topic": "配置说明",
+    "text": "0123456789abcdef"
+  },
+  {
+    "id": "http.configuration.app.007",
+    "section": "configuration",
+    "topic": "配置说明",
+    "text": "，按指定字节数截断。"
+  },
+  {
+    "id": "http.configuration.app.008",
+    "section": "configuration",
+    "topic": "配置说明",
+    "text": "每次请求生成新的随机字节，正文长度始终等于指定字节数。"
+  },
+  {
+    "id": "http.configuration.app.009",
+    "section": "configuration",
+    "topic": "配置说明",
+    "text": "HEAD 只返回响应头；其他支持的方法均按此配置生成正文，POST 不回显请求正文。上述生成设置用于 /ok、/chunked 和 /close；其他旧脚本路径使用各自固定实验响应。"
+  },
+  {
+    "id": "http.overview.app.051",
+    "section": "overview",
+    "topic": "协议能力与范围",
+    "text": "旧生效配置保留旧版能力；保存新配置并重启后，切换到上述方法和响应生成规则。"
+  },
+  {
+    "id": "http.overview.app.052",
+    "section": "overview",
+    "topic": "协议能力与范围",
+    "text": "/ok、/chunked、/close 按响应设置生成正文，HEAD 无正文；其他固定场景按预设字节和时序响应。"
+  },
+  {
+    "id": "shared.connection.app.073",
+    "section": "connection",
+    "topic": "连接与接入",
+    "text": "绑定 0.0.0.0 时，请使用目标设备实际可达的 IP。"
+  },
+  {
+    "id": "http.verification.clienttests.001",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "仅显示部分字节；正文原长度为"
+  },
+  {
+    "id": "http.verification.clienttests.002",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "未知"
+  },
+  {
+    "id": "http.verification.clienttests.003",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": " 字节。"
+  },
+  {
+    "id": "http.verification.clienttests.004",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "本项未提供此方向的收发摘要。"
+  },
+  {
+    "id": "http.verification.clienttests.005",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "使用当前生效参数，在目标宿主机运行一次性客户端容器。此测试不能替代跨节点验收。"
+  },
+  {
+    "id": "http.verification.clienttests.006",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "存在未应用的配置；本次测试使用当前生效快照，不会自动保存或重启实例。"
+  },
+  {
+    "id": "http.verification.clienttests.007",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "固定场景按预设字节和时序核对；测试通过表示目标正确输出该场景，不表示畸形报文是合法业务响应。"
+  },
+  {
+    "id": "http.verification.clienttests.008",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": " 此场景使用 HEAD。"
+  },
+  {
+    "id": "http.verification.clienttests.009",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": " 此场景使用 GET。"
+  },
+  {
+    "id": "http.verification.clienttests.010",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "启动 HTTP 服务并确认运行就绪后，可发起客户端测试。"
+  },
+  {
+    "id": "http.verification.clienttests.011",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "协议操作进行中，完成后可发起客户端测试。"
+  },
+  {
+    "id": "http.verification.clienttests.012",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "此结果来自先前的被测容器，不代表当前 HTTP 服务的新状态。"
+  },
+  {
+    "id": "http.verification.clienttests.013",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "预期行为："
+  },
+  {
+    "id": "http.verification.clienttests.014",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "有限静默观察窗口："
+  },
+  {
+    "id": "http.verification.clienttests.015",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": " 秒，不代表窗口以外无报文。"
+  },
+  {
+    "id": "http.verification.clienttests.016",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "正在发送请求并收集实际响应，结果将自动刷新。"
+  },
+  {
+    "id": "http.verification.clienttests.017",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "没有可展示的逐项结果，请查看本次测试状态与错误原因。"
+  },
+  {
+    "id": "http.verification.clienttests.018",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "尚无客户端测试结果。仅保留当前或最后一次测试，不保存历史记录。"
+  },
+  {
+    "id": "http.overview.app.095",
+    "section": "overview",
+    "topic": "协议能力与范围",
+    "text": "新生成模式支持的方法"
+  },
+  {
+    "id": "http.overview.app.096",
+    "section": "overview",
+    "topic": "协议能力与范围",
+    "text": "支持的方法"
+  },
+  {
+    "id": "http.verification.client-tests.001",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "未提供"
+  },
+  {
+    "id": "http.verification.client-tests.002",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "已收到原始报文，未解析 HTTP 状态"
+  },
+  {
+    "id": "http.verification.client-tests.003",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "未收到响应"
+  },
+  {
+    "id": "http.verification.client-tests.004",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "客户端耗时 "
+  },
+  {
+    "id": "http.verification.client-tests.005",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": " 秒"
+  },
+  {
+    "id": "http.verification.client-tests.006",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "总耗时不足 1 秒"
+  },
+  {
+    "id": "http.verification.client-tests.007",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "总耗时 "
+  },
+  {
+    "id": "http.verification.client-tests.008",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": " 秒"
+  },
+  {
+    "id": "http.configuration.app.140",
+    "section": "configuration",
+    "topic": "配置与参数",
+    "text": "此工作台含旧版固定正文配置。旧运行配置仍保留；编辑草稿初始长度取旧正文的 UTF-8 字节数。保存并重启后使用新的内容生成模式，正文不再保留原文本，POST 不再回显请求正文。"
+  },
+  {
+    "id": "http.configuration.app.141",
+    "section": "configuration",
+    "topic": "配置与参数",
+    "text": "新配置已保存，旧生效配置仍保留固定正文和 POST 回显行为。显式重启后才切换到新的内容生成模式和方法支持。"
+  },
+  {
+    "id": "http.configuration.app.142",
+    "section": "configuration",
+    "topic": "配置与参数",
+    "text": "精确按字节计数"
+  },
+  {
+    "id": "http.configuration.app.143",
+    "section": "configuration",
+    "topic": "配置与参数",
+    "text": "字节 ·"
+  },
+  {
+    "id": "http.configuration.app.144",
+    "section": "configuration",
+    "topic": "配置与参数",
+    "text": "固定内容"
+  },
+  {
+    "id": "http.configuration.app.145",
+    "section": "configuration",
+    "topic": "配置与参数",
+    "text": "每次随机"
+  },
+  {
+    "id": "shared.configuration.app.169",
+    "section": "configuration",
+    "topic": "配置与参数",
+    "text": "数据报容量与接收范围"
+  },
+  {
+    "id": "shared.configuration.app.175",
+    "section": "configuration",
+    "topic": "配置与参数",
+    "text": "响应配置"
+  },
+  {
+    "id": "http.overview.app.273",
+    "section": "overview",
+    "topic": "协议能力与范围",
+    "text": " · HTTPS · 固定场景"
+  }
+]

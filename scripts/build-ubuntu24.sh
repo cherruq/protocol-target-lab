@@ -2,13 +2,16 @@
 set -euo pipefail
 project_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$project_root"
+python3 -B scripts/roles.py check
 builder_image=${PLAB_BUILD_IMAGE:-protocol-target-lab/build-ubuntu24:openssl}
 for tool in npm rustup docker; do command -v "$tool" > /dev/null; done
 npm_flags=(--cache "$project_root/.local/cache/npm" --no-audit --no-fund)
 if [[ ${OFFLINE:-0} == 1 ]]; then
+    export CARGO_NET_OFFLINE=true
     npm_flags+=(--offline)
 fi
 (cd frontend && npm ci "${npm_flags[@]}" && npm run build)
+cargo test --locked --bin protocol-target-lab roles::tests::
 compiler=$(rustup which rustc)
 task_toolchain=$(dirname -- "$(dirname -- "$(realpath "$compiler")")")
 task_cargo_home=${CARGO_HOME:-$HOME/.cargo}
@@ -31,4 +34,4 @@ docker run --rm --network=none --user "$(id -u):$(id -g)" \
     --mount "type=bind,src=$task_cargo_home,dst=/cargo" \
     --mount "type=bind,src=$project_root,dst=/workspace" \
     --workdir /workspace "$builder_image" cargo build --release --frozen
-printf '%s\n' "Ubuntu 24.04 manager: $project_root/.local/build/ubuntu24/target/release/protocol-target-lab"
+printf '%s\n' "Ubuntu 24.04 binaries: $project_root/.local/build/ubuntu24/target/release/"

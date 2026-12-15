@@ -8,7 +8,8 @@ if [[ ${OFFLINE:-0} == 1 ]]; then
 fi
 cargo fetch --locked
 (cd frontend && npm ci --cache "$project_root/.local/cache/npm" --no-audit --no-fund)
-base_image=$(cat images/http/base-image.lock)
-[[ $base_image == *@sha256:* ]] || { printf '%s\n' 'HTTP base image is not digest-locked.' >&2; exit 1; }
-docker pull "$base_image"
-printf '%s\n' 'Phase-1 Cargo/npm/base-image dependencies prepared. Full offline distribution is a later milestone.'
+bases=$(python3 -B scripts/roles.py bases)
+while IFS= read -r base_image; do
+    docker pull "$base_image"
+done <<< "$bases"
+printf '%s\n' 'Cargo/npm and locked runtime image dependencies prepared.'

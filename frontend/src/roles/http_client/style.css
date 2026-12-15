@@ -1,0 +1,75 @@
+.http-client-workspace {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.http-client-workspace .panel {
+  display: grid;
+  gap: 14px;
+  padding: 0 20px 18px;
+}
+
+.http-client-workspace .panel-heading {
+  margin-inline: -20px;
+}
+
+.http-client-workspace label {
+  display: grid;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.http-request-address,
+.http-header-row,
+.http-request-options {
+  display: grid;
+  gap: 10px;
+  align-items: end;
+}
+
+.http-request-address { grid-template-columns: minmax(110px, auto) minmax(0, 1fr); }
+.http-header-row { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; }
+.http-request-options { grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); }
+.http-request-divider { border: 0; border-top: 1px solid var(--line); margin: 0; }
+.http-request-headers {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.http-request-headers legend {
+  padding: 0 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.http-request-headers .button { justify-self: start; }
+.http-client-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.http-attempt-list { max-height: 16rem; overflow: auto; }
+.http-response-preview pre {
+  margin-top: 8px;
+  padding: 12px;
+  background: var(--surface-subtle);
+  max-height: 24rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .http-client-workspace .panel {
+    padding-inline: 16px;
+  }
+
+  .http-client-workspace .panel-heading {
+    margin-inline: -16px;
+  }
+
+  .http-request-address {
+    grid-template-columns: 1fr;
+  }
+}

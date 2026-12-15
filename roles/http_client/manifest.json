@@ -1,0 +1,36 @@
+{
+  "role_id": "http_client",
+  "docs": [
+    "docs/http_client.md"
+  ],
+  "tests": [
+    "tests/http_client_executor.py",
+    "tests/http_client_lifecycle.py",
+    "tests/cases.py",
+    "tests/browser.mjs"
+  ],
+  "unit_tests": [],
+  "worker": [
+    "worker/execute.rs",
+    "worker/main.rs",
+    "worker/request.rs"
+  ],
+  "image": {
+    "key": "PLAB_HTTP_CLIENT_IMAGE",
+    "reference": "protocol-target-lab/http-client:0.2.0",
+    "labels": {
+      "http-request-worker": "2"
+    },
+    "binary": "plab-http-client-worker",
+    "binary_env": "PLAB_HTTP_CLIENT_WORKER"
+  },
+  "state_files": {
+    "last_form": "http-client-last-request.json"
+  },
+  "shared_sources": [
+    "backend/src/limits.rs",
+    "Cargo.toml",
+    "Cargo.lock",
+    "workers/tls/lab.crt"
+  ]
+}
