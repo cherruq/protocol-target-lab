@@ -9,7 +9,7 @@ use axum::{
 };
 use serde_json::{Value, json};
 use std::time::Duration;
-pub fn details(data: &Data, entry: crate::roles::Entry) -> Value {
+pub fn details(data: &Data, entry: crate::protocols::Entry) -> Value {
     let workspace = data
         .doc
         .instances
@@ -39,7 +39,7 @@ pub fn details(data: &Data, entry: crate::roles::Entry) -> Value {
 }
 pub(crate) fn invoke_managed_role(
     manager: Shared,
-    entry: crate::roles::Entry,
+    entry: crate::protocols::Entry,
     operation: String,
     input: Value,
 ) -> futures_util::future::BoxFuture<'static, Value> {
@@ -53,7 +53,7 @@ pub(crate) fn invoke_managed_role(
 
 pub async fn managed_role_call(
     manager: Shared,
-    entry: crate::roles::Entry,
+    entry: crate::protocols::Entry,
     operation: &str,
     input: Value,
 ) -> Result<Value, ApiError> {
@@ -103,7 +103,7 @@ pub async fn managed_role_call(
 
 pub async fn describe(
     manager: Shared,
-    entry: crate::roles::Entry,
+    entry: crate::protocols::Entry,
     patch: Value,
     verify: Value,
 ) -> Result<Value, ApiError> {

@@ -26,7 +26,7 @@ fn parse_defaults(text: &str) -> Result<std::collections::HashMap<String, String
             .split_once('=')
             .context("invalid manager defaults; expected KEY=VALUE")?;
         if !["PLAB_CONFIG_FILE", "PLAB_DATA_DIR", "PLAB_LISTEN"].contains(&key)
-            && !crate::roles::MODULES
+            && !crate::protocols::MODULES
                 .iter()
                 .any(|m| m.image().is_some_and(|(k, _)| k == key))
         {
@@ -68,7 +68,7 @@ impl Settings {
             .into(),
             data: value("PLAB_DATA_DIR", "/var/lib/protocol-target-lab-roles").into(),
             listen: value("PLAB_LISTEN", "0.0.0.0:18000"),
-            images: crate::roles::MODULES
+            images: crate::protocols::MODULES
                 .iter()
                 .filter_map(|m| {
                     m.image()
@@ -159,7 +159,7 @@ pub fn load(settings: &Settings) -> Result<Document> {
                 settings.config.display()
             );
         }
-        for module in crate::roles::MODULES {
+        for module in crate::protocols::MODULES {
             for file in module.manifest.state_files.values() {
                 match settings.data.join(file).symlink_metadata() {
                     Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -284,7 +284,7 @@ pub(crate) mod tests {
     }
     #[test]
     fn new_deployment_does_not_adopt_residual_role_files() {
-        for file in crate::roles::MODULES
+        for file in crate::protocols::MODULES
             .iter()
             .flat_map(|module| module.manifest.state_files.values())
         {
@@ -414,7 +414,7 @@ pub(crate) mod tests {
     fn shared_defaults_and_role_overrides_are_accepted() {
         let shared = parse_defaults(include_str!("../../packaging/debian/default")).unwrap();
         assert!(!shared.keys().any(|k| k.ends_with("_IMAGE")));
-        for (key, image) in crate::roles::MODULES.iter().filter_map(|m| m.image()) {
+        for (key, image) in crate::protocols::MODULES.iter().filter_map(|m| m.image()) {
             assert_eq!(
                 parse_defaults(&format!("{key}={image}")).unwrap()[key],
                 image

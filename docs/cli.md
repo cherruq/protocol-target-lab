@@ -57,6 +57,6 @@ resubmit the request. Following logs is read-only; interrupt it with Ctrl+C.
 
 Local administration commands include `start`, `stop-all`, `status`,
 `assets import DIRECTORY`, and `--version`. They run on the installed host.
-See [HTTP Server](../roles/http_server/docs/http.md),
-[HTTP Client](../roles/http_client/docs/http_client.md) and
-[BFD Peer](../roles/bfd_peer/docs/bfd.md) for examples.
+See [HTTP Server](../protocols/http/http_server/docs/http.md),
+[HTTP Client](../protocols/http/http_client/docs/http_client.md) and
+[BFD Peer](../protocols/bfd/bfd_peer/docs/bfd.md) for examples.

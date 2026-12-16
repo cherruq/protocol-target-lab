@@ -171,7 +171,7 @@ fn parse(args: &[String]) -> Result<Options> {
         .filter(|timeout| (1..=3600).contains(timeout))
         .ok_or_else(|| Failure::usage("--timeout must be an integer in 1..3600"))?;
     let role = |id: &str| {
-        crate::roles::published_module(id)
+        crate::protocols::published_module(id)
             .map(|module| module.entry.role_id.to_owned())
             .ok_or_else(|| Failure::usage(format!("unknown protocol role: {id}")))
     };
@@ -189,7 +189,9 @@ fn parse(args: &[String]) -> Result<Options> {
                 .ok_or_else(|| Failure::usage("invoke requires --input FILE"))?
                 .into(),
         ),
-        ["logs", id] if crate::roles::published_module(id).is_some_and(|m| m.service.is_some()) => {
+        ["logs", id]
+            if crate::protocols::published_module(id).is_some_and(|m| m.service.is_some()) =>
+        {
             Command::Logs(role(id)?, follow)
         }
         _ => return Err(Failure::usage("unknown command; use plabctl --help")),

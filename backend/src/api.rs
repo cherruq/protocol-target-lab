@@ -16,7 +16,9 @@ use std::{convert::Infallible, time::Duration};
 
 #[cfg(feature = "test-role")]
 static WEB: include_dir::Dir<'_> = include_dir::include_dir!("$CARGO_MANIFEST_DIR/build/test-web");
-#[cfg(not(feature = "test-role"))]
+#[cfg(all(feature = "test-pair", not(feature = "test-role")))]
+static WEB: include_dir::Dir<'_> = include_dir::include_dir!("$CARGO_MANIFEST_DIR/build/pair-web");
+#[cfg(not(any(feature = "test-role", feature = "test-pair")))]
 static WEB: include_dir::Dir<'_> = include_dir::include_dir!("$CARGO_MANIFEST_DIR/frontend/dist");
 
 #[derive(Debug)]
@@ -65,18 +67,7 @@ pub fn router(manager: Shared) -> Router {
             "/healthz",
             get(|| async { Json(json!({"status":"ok","version":env!("CARGO_PKG_VERSION")})) }),
         )
-        .route(
-            "/api/tls/lab.crt",
-            get(|| async {
-                (
-                    [
-                        (header::CONTENT_TYPE, "application/x-pem-file"),
-                        (header::CONTENT_DISPOSITION, "attachment; filename=lab.crt"),
-                    ],
-                    include_str!("../../workers/tls/lab.crt"),
-                )
-            }),
-        )
+        .merge(crate::protocols::http::common::routes())
         .route(
             "/api/descriptions",
             get(|| async { Json(crate::descriptions::catalog()) }),
@@ -97,9 +88,24 @@ pub fn router(manager: Shared) -> Router {
 }
 
 async fn protocols(State(manager): State<Shared>) -> Json<Value> {
+    // Shared images have one capability result for every consumer. Inspect
+    // before locking manager state so a slow Docker call cannot block control.
+    let mut unavailable = std::collections::HashMap::new();
+    for runtime in crate::protocols::runtime_images().values() {
+        let first = runtime.roles[0];
+        if !runtime.shared {
+            continue;
+        }
+        let image = manager.settings.image_for(first);
+        if let Err(error) = docker::prepare_runtime(image, &runtime.roles).await {
+            for &role in &runtime.roles {
+                unavailable.insert(role, error.to_string());
+            }
+        }
+    }
     let data = manager.data.lock().await;
     let mut rows = Vec::new();
-    for module in crate::roles::MODULES {
+    for module in crate::protocols::MODULES {
         let entry = module.entry;
         let mut row = json!({
             "role_id":entry.role_id, "protocol":entry.protocol,"role":entry.role,
@@ -113,6 +119,11 @@ async fn protocols(State(manager): State<Shared>) -> Json<Value> {
         }
         if module.image().is_some() {
             row["image"] = json!(manager.settings.image_for(entry.role_id));
+        }
+        if let Some(error) = unavailable.get(entry.role_id) {
+            row["available"] = json!(false);
+            row["status"] = json!("unavailable");
+            row["error"] = json!(error);
         }
         rows.push(row);
     }
@@ -130,7 +141,7 @@ async fn invoke_role(
     Path(id): Path<String>,
     body: Result<Json<RoleInvocation>, JsonRejection>,
 ) -> (StatusCode, Json<Value>) {
-    let Some(module) = crate::roles::published_module(&id) else {
+    let Some(module) = crate::protocols::published_module(&id) else {
         return invocation_error(
             StatusCode::NOT_FOUND,
             "before_dispatch",
@@ -215,8 +226,8 @@ async fn description(
     Ok(Json(description))
 }
 
-fn role_module(id: &str) -> Result<&'static crate::roles::ProtocolRoleModule, ApiError> {
-    crate::roles::published_module(id).ok_or_else(|| {
+fn role_module(id: &str) -> Result<&'static crate::protocols::ProtocolRoleModule, ApiError> {
+    crate::protocols::published_module(id).ok_or_else(|| {
         ApiError(
             StatusCode::NOT_FOUND,
             "protocol role not implemented".into(),
@@ -234,14 +245,16 @@ async fn schema(Path(id): Path<String>) -> Result<Json<Value>, ApiError> {
 
 pub async fn image_inventory(settings: &crate::storage::Settings) -> Value {
     let mut images = serde_json::Map::new();
-    for module in crate::roles::MODULES.iter().filter(|m| m.image().is_some()) {
-        let entry = module.entry;
-        let image = settings.image_for(entry.role_id);
-        let id = docker::prepare_image(image, entry.role_id).await.ok();
-        images.insert(
-            entry.role_id.into(),
-            json!({"image":image,"available":id.is_some(),"image_id":id}),
-        );
+    for runtime in crate::protocols::runtime_images().values() {
+        let first = runtime.roles[0];
+        let image = settings.image_for(first);
+        let id = docker::prepare_runtime(image, &runtime.roles).await.ok();
+        for &role in &runtime.roles {
+            images.insert(
+                role.into(),
+                json!({"image":image,"available":id.is_some(),"image_id":id}),
+            );
+        }
     }
     Value::Object(images)
 }
@@ -378,7 +391,7 @@ mod role_tests {
 
     #[tokio::test]
     async fn schemas_are_available_only_for_published_role_ids() {
-        for entry in crate::roles::MODULES
+        for entry in crate::protocols::MODULES
             .iter()
             .filter(|module| module.schema.is_some())
             .map(|module| module.entry)

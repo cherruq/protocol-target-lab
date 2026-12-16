@@ -1,0 +1,28 @@
+{
+  "protocol": "test_pair",
+  "images": [
+    {
+      "image_id": "test_pair_runtime",
+      "key": "PLAB_TEST_PAIR_IMAGE",
+      "reference": "protocol-target-lab/test-pair:1.0.0",
+      "dockerfile": "common/image/Dockerfile",
+      "labels": {
+        "fixture-pair": "1"
+      },
+      "context": [
+        "lib/reading.py"
+      ]
+    }
+  ],
+  "libraries": [
+    "common/lib/reading.py"
+  ],
+  "docs": [
+    "common/docs/fixture.md"
+  ],
+  "guidance": "common/descriptions/zh-CN.json",
+  "tests": [
+    "common/tests/integration.py",
+    "common/tests/browser.mjs"
+  ]
+}

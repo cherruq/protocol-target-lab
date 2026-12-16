@@ -7,7 +7,14 @@ static TEXT: LazyLock<Value> = LazyLock::new(|| {
         .expect("valid bundled protocol guidance");
     let entries = catalog["entries"].as_array_mut().expect("shared guidance");
     let mut role_ids = Vec::new();
-    for module in crate::roles::MODULES {
+    let mut seen = std::collections::HashSet::new();
+    for module in crate::protocols::MODULES {
+        if seen.insert(module.entry.protocol)
+            && let Some(source) = module.protocol.guidance
+        {
+            let common: Vec<Value> = serde_json::from_str(source).expect("protocol guidance");
+            entries.extend(common);
+        }
         let Some(source) = module.guidance else {
             continue;
         };
@@ -86,12 +93,12 @@ mod tests {
         let public = catalog();
         assert_eq!(
             public["role_ids"].as_array().unwrap().len(),
-            crate::roles::MODULES
+            crate::protocols::MODULES
                 .iter()
                 .filter(|m| m.image().is_some())
                 .count()
         );
-        for role in crate::roles::MODULES
+        for role in crate::protocols::MODULES
             .iter()
             .filter(|m| m.image().is_some())
             .map(|module| module.entry)

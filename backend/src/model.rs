@@ -2,7 +2,7 @@ use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 pub const DOCUMENT_VERSION: u32 = 5;
-pub use crate::roles::config::ProtocolConfig;
+pub use crate::protocols::config::ProtocolConfig;
 use sha2::{Digest, Sha256};
 impl ProtocolConfig {
     pub fn fingerprint(&self) -> String {
@@ -112,7 +112,7 @@ impl Document {
         Self {
             schema_version: DOCUMENT_VERSION,
             deployment_id: uuid::Uuid::new_v4().to_string(),
-            instances: crate::roles::MODULES
+            instances: crate::protocols::MODULES
                 .iter()
                 .filter_map(|m| m.service.map(|new| new()))
                 .collect(),
@@ -130,7 +130,7 @@ impl Document {
                 bail!("invalid or duplicate instance id");
             }
             if instance.runtime != "docker"
-                || crate::roles::published_module(&instance.role_id)
+                || crate::protocols::published_module(&instance.role_id)
                     .and_then(|m| m.service)
                     .is_none()
                 || instance.config.role_id() != instance.role_id

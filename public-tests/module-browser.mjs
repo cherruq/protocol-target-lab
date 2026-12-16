@@ -1,7 +1,7 @@
-import * as counter from "../roles/test_counter/tests/browser.mjs";
-import * as server from "../roles/http_server/tests/browser.mjs";
-import * as client from "../roles/http_client/tests/browser.mjs";
-import { checkPeerLayout } from "../roles/bfd_peer/tests/browser.mjs";
+import * as counter from "../protocols/counter/test_counter/tests/browser.mjs";
+import * as server from "../protocols/http/http_server/tests/browser.mjs";
+import * as client from "../protocols/http/http_client/tests/browser.mjs";
+import { checkPeerLayout } from "../protocols/bfd/bfd_peer/tests/browser.mjs";
 // Run with a feature build of the manager. All state is temporary and Docker is absent.
 import { spawn, execFileSync } from "node:child_process";
 import { createInterface } from "node:readline";

@@ -31,7 +31,7 @@ HTTP runtime image:
   Python 3.12, Python Software Foundation License, https://www.python.org/psf/license/
   Official Python image build sources: https://github.com/docker-library/python
   Debian base packages retain their package licenses in /usr/share/doc inside the
-  image. roles/http_server/image/base-image.lock identifies the selected public base digest.
+  image. protocols/http/http_server/image/base-image.lock identifies the selected public base digest.
   The worker uses only the Python standard library; no pip packages are installed.
 
 Docker Engine and CLI:

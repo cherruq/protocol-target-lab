@@ -5,6 +5,10 @@ cd "$project_root"
 version=${VERSION:-0.24.0}
 architecture=${ARCH:-amd64}
 [[ $architecture == amd64 ]] || { printf '%s\n' 'Phase 1 supports amd64 only.' >&2; exit 2; }
+if [[ ${PLAB_TEST_PAIR:-0} == 1 && $version != *+testpair* ]]; then
+    echo 'Use a dedicated +testpair package version for test-only builds.' >&2
+    exit 1
+fi
 dpkg --validate-version "$version"
 # Packaging is offline and must not silently ship stale/missing legal notices.
 if ! sha256sum --check --quiet third-party/license-inputs.sha256; then
@@ -50,7 +54,7 @@ install -m 0644 third-party/licenses.json "$stage/root/usr/share/doc/protocol-ta
 install -m 0644 LICENSE THIRD_PARTY_NOTICES THIRD_PARTY_LICENSES.txt "$project_root/dist/"
 install -m 0644 third-party/licenses.json "$project_root/dist/third-party-licenses.json"
 documents=$(python3 -B scripts/roles.py docs)
-install -Dm 0644 roles/product.json "$stage/root/usr/share/doc/protocol-target-lab/roles/product.json"
+python3 -B scripts/roles.py product > "$stage/root/usr/share/doc/protocol-target-lab/product.json"
 while IFS= read -r file; do
     install -Dm 0644 "$file" "$stage/root/usr/share/doc/protocol-target-lab/$file"
 done <<< "$documents"

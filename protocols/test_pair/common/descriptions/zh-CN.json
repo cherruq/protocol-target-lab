@@ -1,0 +1,52 @@
+[
+  {
+    "id": "pair.overview",
+    "section": "overview",
+    "topic": "共享测试",
+    "text": "两个入口复用同一个测试镜像。",
+    "role_ids": [
+      "test_pair_client",
+      "test_pair_server"
+    ]
+  },
+  {
+    "id": "pair.configuration",
+    "section": "configuration",
+    "topic": "共享测试",
+    "text": "输入 0 到 255 的整数。",
+    "role_ids": [
+      "test_pair_client",
+      "test_pair_server"
+    ]
+  },
+  {
+    "id": "pair.connection",
+    "section": "connection",
+    "topic": "共享测试",
+    "text": "容器不使用外部网络。",
+    "role_ids": [
+      "test_pair_client",
+      "test_pair_server"
+    ]
+  },
+  {
+    "id": "pair.verification",
+    "section": "verification",
+    "topic": "共享测试",
+    "text": "检查记录的来源与数值。",
+    "role_ids": [
+      "test_pair_client",
+      "test_pair_server"
+    ]
+  },
+  {
+    "id": "pair.runtime",
+    "section": "runtime",
+    "topic": "共享测试",
+    "text": "停止只影响当前入口。",
+    "role_ids": [
+      "test_pair_client",
+      "test_pair_server"
+    ]
+  }
+]

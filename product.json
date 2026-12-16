@@ -1,0 +1,48 @@
+{
+  "roles": [
+    {
+      "protocol": "http",
+      "role_id": "http_server"
+    },
+    {
+      "protocol": "bfd",
+      "role_id": "bfd_peer"
+    },
+    {
+      "protocol": "http",
+      "role_id": "http_client"
+    }
+  ],
+  "test_roles": [
+    {
+      "protocol": "counter",
+      "role_id": "test_counter"
+    },
+    {
+      "protocol": "test_pair",
+      "role_id": "test_pair_client"
+    },
+    {
+      "protocol": "test_pair",
+      "role_id": "test_pair_server"
+    }
+  ],
+  "shared_docs": [
+    "docs/cli.md",
+    "docs/protocol-descriptions.md",
+    "docs/role-development.md"
+  ],
+  "system_tests": [
+    "public-tests/managed_matrix.py",
+    "public-tests/module-browser.mjs",
+    "public-tests/protocol_role_catalog.py",
+    "public-tests/service_ownership.py",
+    "public-tests/role_cases.py"
+  ],
+  "shared_assets": [
+    "LICENSE",
+    "backend/src/limits.rs",
+    "Cargo.toml",
+    "Cargo.lock"
+  ]
+}

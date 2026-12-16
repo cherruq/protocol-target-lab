@@ -12,7 +12,7 @@ if [[ ${OFFLINE:-0} == 1 ]]; then
     cargo_flags=(--release --frozen)
 fi
 (cd frontend && npm ci "${npm_flags[@]}" && npm run build)
-cargo test --locked --bin protocol-target-lab roles::tests::
+cargo test --locked --bin protocol-target-lab protocols::tests::
 # Compilation embeds frontend/dist. Do not reverse these steps.
 export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$project_root=/build/protocol-target-lab"
 cargo build "${cargo_flags[@]}"

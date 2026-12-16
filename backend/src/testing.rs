@@ -82,7 +82,7 @@ async fn remove_test(value: &Value, deployment: &str, run_id: &str) -> Result<()
             .is_none()
         || labels[docker::ROLE]
             .as_str()
-            .and_then(crate::roles::published_module)
+            .and_then(crate::protocols::published_module)
             .and_then(|m| m.service)
             .is_none()
     {
@@ -388,7 +388,7 @@ async fn run_client(
         format!("{SESSION}={}", manager.session_id),
     ];
     let verification =
-        crate::roles::verification::Verification::prepare(run, deployment, image, &mut args)
+        crate::protocols::verification::Verification::prepare(run, deployment, image, &mut args)
             .await?;
     let (report_limit, limit) = verification.limits();
     let mut child = Command::new("docker")

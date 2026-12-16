@@ -1,0 +1,8 @@
+{
+  "protocol": "http",
+  "assets": [
+    "common/tls/lab.crt",
+    "common/tls/lab.key",
+    "common/tls/README.md"
+  ]
+}

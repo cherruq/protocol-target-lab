@@ -6,7 +6,7 @@ mod framework;
 mod limits;
 mod manager;
 mod model;
-mod roles;
+mod protocols;
 mod shared;
 mod storage;
 mod testing;
@@ -57,7 +57,7 @@ async fn stop_all(settings: &Settings) -> Result<()> {
         return Ok(());
     };
     let deployment = doc.deployment_id;
-    roles::stop_all(&deployment).await?;
+    protocols::stop_all(&deployment).await?;
     testing::cleanup_tests(&deployment, None, &doc.instances).await?;
     for v in docker::owned(&deployment, None).await? {
         let id = v["Config"]["Labels"][docker::INSTANCE]
@@ -78,8 +78,8 @@ async fn stop_all(settings: &Settings) -> Result<()> {
 async fn import_assets(directory: &Path) -> Result<()> {
     let directory = directory.canonicalize()?;
     let manifest: Value = serde_json::from_slice(&std::fs::read(directory.join("manifest.json"))?)?;
-    if manifest["schema_version"] != 2 {
-        bail!("unsupported asset manifest schema");
+    if manifest["schema_version"] != 3 {
+        bail!("unsupported asset manifest schema, expected v3");
     }
     let images = manifest["images"]
         .as_array()
@@ -89,29 +89,37 @@ async fn import_assets(directory: &Path) -> Result<()> {
     }
     let mut validated = vec![];
     let mut seen = std::collections::HashSet::new();
+    let inventory = protocols::runtime_images();
     for image in images {
-        let role_id = image["role_id"].as_str().context("missing role ID")?;
-        let (_, reference) = roles::published_module(role_id)
-            .and_then(|module| module.image())
-            .context("unknown asset role")?;
-        if !seen.insert(role_id) || image["image"] != reference {
-            bail!("duplicate role or unexpected image for {role_id}");
+        let id = image["image_id"]
+            .as_str()
+            .context("missing logical image ID")?;
+        let runtime = inventory.get(id).context("unknown asset image")?;
+        let reference = &runtime.definition.reference;
+        let mut consumers: Vec<String> = serde_json::from_value(image["role_ids"].clone())?;
+        consumers.sort();
+        let mut expected = runtime.roles.clone();
+        expected.sort();
+        if !seen.insert(id) || image["image"] != *reference || consumers != expected {
+            bail!("duplicate or unexpected image binding for {id}");
         }
         let name = image["file"].as_str().context("missing image file")?;
-        if name != format!("{role_id}.tar") {
-            bail!("unexpected archive name for {role_id}");
+        if name != format!("{id}.tar") {
+            bail!("unexpected archive name for {id}");
         }
-        let path = directory.join(name).canonicalize()?;
-        if !path.starts_with(&directory) {
-            bail!("asset path escapes source directory");
+        let path = directory.join(name);
+        if !path.symlink_metadata()?.is_file() {
+            bail!("expected regular file for {id}");
         }
-        let digest = format!("{:x}", Sha256::digest(std::fs::read(&path)?));
+        let mut hash = Sha256::new();
+        std::io::copy(&mut std::fs::File::open(&path)?, &mut hash)?;
+        let digest = format!("{:x}", hash.finalize());
         if image["sha256"].as_str() != Some(&digest) {
             bail!("SHA256 mismatch: {name}");
         }
-        validated.push((path, role_id, reference));
+        validated.push((path, &runtime.roles, reference));
     }
-    for (path, role_id, image) in validated {
+    for (path, roles, image) in validated {
         println!("Importing {}", path.display());
         docker::cmd(&[
             "load",
@@ -119,7 +127,7 @@ async fn import_assets(directory: &Path) -> Result<()> {
             path.to_str().context("non-UTF8 asset path")?,
         ])
         .await?;
-        println!("{} {}", image, docker::prepare_image(image, role_id).await?);
+        println!("{} {}", image, docker::prepare_runtime(image, roles).await?);
     }
     Ok(())
 }

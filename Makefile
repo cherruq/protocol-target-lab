@@ -64,3 +64,12 @@ test-module: check-roles
 	cp target/debug/protocol-target-lab build/test-manager
 	cargo build --locked --bin protocol-target-lab
 	node public-tests/module-browser.mjs build/test-manager
+
+.PHONY: test-pair
+test-pair: check-roles
+	cd frontend && npm run build -- --mode test-pair --outDir ../build/pair-web --emptyOutDir
+	cargo build --locked --features test-pair --bin protocol-target-lab
+	cp target/debug/protocol-target-lab build/pair-manager
+	cargo build --locked --bin protocol-target-lab
+	PLAB_TEST_PAIR=1 python3 -B scripts/roles.py build test_pair_client
+	python3 -B protocols/test_pair/common/tests/integration.py build/pair-manager

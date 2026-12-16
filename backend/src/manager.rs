@@ -21,7 +21,7 @@ pub struct Data {
     pub tests: std::collections::HashMap<String, crate::testing::TestRun>,
 }
 pub struct Manager {
-    pub roles: crate::roles::State,
+    pub roles: crate::protocols::State,
     pub settings: Settings,
     pub data: Mutex<Data>,
     pub session_id: String,
@@ -59,7 +59,7 @@ impl Manager {
             ),
         };
         Self {
-            roles: crate::roles::State::new(&settings, &doc.deployment_id),
+            roles: crate::protocols::State::new(&settings, &doc.deployment_id),
             settings,
             data: Mutex::new(Data {
                 doc,
@@ -220,7 +220,7 @@ impl Manager {
             .first()
             .filter(|resource| docker::running(resource))
             .and(instance.applied_config.as_ref());
-        crate::roles::config::preflight_port(
+        crate::protocols::config::preflight_port(
             &config,
             own_endpoint,
             resources
@@ -535,7 +535,7 @@ mod tests {
             config: dir.join("instances.json"),
             data: dir.clone(),
             listen: "127.0.0.1:0".into(),
-            images: crate::roles::MODULES
+            images: crate::protocols::MODULES
                 .iter()
                 .filter_map(|m| {
                     m.image()

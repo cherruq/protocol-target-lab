@@ -65,11 +65,9 @@ pub async fn image_id(image: &str) -> Result<String> {
 }
 
 fn check_labels(role: &str, labels: &Value) -> Result<()> {
-    let module = crate::roles::published_module(role).context("unknown role")?;
+    let module = crate::protocols::published_module(role).context("unknown role")?;
     let required = &module
-        .manifest
-        .image
-        .as_ref()
+        .runtime()
         .context("missing image requirements")?
         .labels;
     if required.is_empty() {
@@ -84,11 +82,23 @@ fn check_labels(role: &str, labels: &Value) -> Result<()> {
 }
 
 pub async fn prepare_image(image: &str, role: &str) -> Result<String> {
+    prepare_runtime(image, &[role]).await
+}
+
+pub async fn prepare_runtime(image: &str, roles: &[&str]) -> Result<String> {
+    anyhow::ensure!(!roles.is_empty(), "no consumers for {image}");
     let metadata: Vec<Value> = serde_json::from_str(&cmd(&["image", "inspect", image]).await?)?;
     let [image] = metadata.as_slice() else {
         bail!("expected exactly one image")
     };
-    check_labels(role, &image["Config"]["Labels"])?;
+    for role in roles {
+        if let Err(error) = check_labels(role, &image["Config"]["Labels"]) {
+            if roles.len() == 1 {
+                return Err(error);
+            }
+            bail!("{error} (affected roles: {})", roles.join(", "));
+        }
+    }
     Ok(image["Id"]
         .as_str()
         .filter(|id| !id.is_empty())
@@ -332,11 +342,14 @@ mod tests {
     }
     #[test]
     fn image_checks_cover_every_published_runtime_and_fail_closed() {
-        for module in crate::roles::MODULES.iter().filter(|m| m.image().is_some()) {
+        for module in crate::protocols::MODULES
+            .iter()
+            .filter(|m| m.image().is_some())
+        {
             assert!(check_labels(module.entry.role_id, &Value::Null).is_err());
         }
-        for module in crate::roles::MODULES {
-            let Some(image) = &module.manifest.image else {
+        for module in crate::protocols::MODULES {
+            let Some(image) = module.runtime() else {
                 continue;
             };
             let mut labels = serde_json::json!({});

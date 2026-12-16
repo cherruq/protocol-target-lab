@@ -12,10 +12,11 @@ path = "backend/src/main.rs"
 
 [[bin]]
 name = "plab-http-client-worker"
-path = "roles/http_client/worker/main.rs"
+path = "protocols/http/http_client/worker/main.rs"
 
 [features]
 test-role = []
+test-pair = []
 
 [dependencies]
 axum = "=0.8.9"

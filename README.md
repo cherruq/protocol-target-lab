@@ -7,16 +7,16 @@ Run the management endpoint on a controlled test network.
 
 | Role | Use |
 | --- | --- |
-| [HTTP Server](roles/http_server/docs/http.md) | Run an HTTP or HTTPS target, set responses, inspect logs, and run independent validation. |
-| [HTTP Client](roles/http_client/docs/http_client.md) | Send a single request or finite batch from a disposable execution container. |
-| [BFD Peer](roles/bfd_peer/docs/bfd.md) | Manage the A endpoint, inspect the B endpoint, and validate two sessions for the applied scenario. |
+| [HTTP Server](protocols/http/http_server/docs/http.md) | Run an HTTP or HTTPS target, set responses, inspect logs, and run independent validation. |
+| [HTTP Client](protocols/http/http_client/docs/http_client.md) | Send a single request or finite batch from a disposable execution container. |
+| [BFD Peer](protocols/bfd/bfd_peer/docs/bfd.md) | Manage the A endpoint, inspect the B endpoint, and validate two sessions for the applied scenario. |
 
 The published IDs are `http_server`, `http_client` and `bfd_peer`.
 The Web link `/?role_id=bfd_peer` selects the same role as
-`plabctl describe bfd_peer`. See the [release inventory](roles/product.json)
+`plabctl describe bfd_peer`. See the [release inventory](product.json)
 and [role development guide](docs/role-development.md). The three source
-locations use the same directory name under `backend/src/roles/`,
-`frontend/src/roles/` and `roles/`.
+locations group full role IDs by protocol under `backend/src/protocols/`,
+`frontend/src/protocols/` and `protocols/`. Within a protocol, keep shared code and delivery inputs in `common/` and each role in a directory named by its full ID.
 
 ## Build and check
 
@@ -58,7 +58,7 @@ It verifies the transferred package digest, installed version, manager API,
 Docker, image inventory and all three role states. With `--deb-only` the
 target must already have the required images. Before removing the previous
 package, the script checks image capabilities from
-`roles/<role_id>/manifest.json`. A failed switch requires operator
+`protocols/<protocol>/<role_id>/manifest.json` and the owning protocol manifest. A failed switch requires operator
 recovery. See [adding a compiled role](docs/role-development.md) for the
 registration contract and cross-entry test.
 
@@ -68,7 +68,13 @@ After building the three images, run `make role-assets` with Python 3.11+
 to create `dist/role-assets`. Use `ASSET_DIR=path` for another new directory.
 Transfer the whole directory together with the matching Debian package and
 run `sudo plabctl assets import DIRECTORY` on the installed host. The importer
-checks version 2 manifests, exact role and image bindings and every archive
+accepts only version 3 manifests and checks exact image-to-role bindings and every archive
 digest before loading any image. Use a fresh export directory for each run. The separate
 `make assets` and `make bfd-assets` targets include source and build inputs
 for the HTTP Server and BFD images respectively.
+
+
+Keep v2 exports with the previous manager. Build a fresh v3 export for this version.
+The installed configuration remains at version 5. A shared runtime produces one
+archive per logical image ID, including when selected through one of its roles.
+The API still reports the Docker image ID for each role.
