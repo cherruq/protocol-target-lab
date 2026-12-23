@@ -12,7 +12,8 @@
         "bfd_peer",
         "dlt645_meter",
         "rtp_receiver",
-        "rtcp_receiver"
+        "rtcp_receiver",
+        "telnet_server"
       ]
     },
     {
@@ -25,7 +26,8 @@
         "bfd_peer",
         "dlt645_meter",
         "rtp_receiver",
-        "rtcp_receiver"
+        "rtcp_receiver",
+        "telnet_server"
       ]
     },
     {
@@ -38,7 +40,8 @@
         "bfd_peer",
         "dlt645_meter",
         "rtp_receiver",
-        "rtcp_receiver"
+        "rtcp_receiver",
+        "telnet_server"
       ]
     },
     {
@@ -51,7 +54,8 @@
         "bfd_peer",
         "dlt645_meter",
         "rtp_receiver",
-        "rtcp_receiver"
+        "rtcp_receiver",
+        "telnet_server"
       ]
     }
   ]

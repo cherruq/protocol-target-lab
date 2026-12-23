@@ -23,6 +23,10 @@
     {
       "protocol": "rtcp",
       "role_id": "rtcp_receiver"
+    },
+    {
+      "protocol": "telnet",
+      "role_id": "telnet_server"
     }
   ],
   "test_roles": [

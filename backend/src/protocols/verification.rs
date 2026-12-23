@@ -4,6 +4,7 @@ use super::{
     http::http_server::verification::HttpVerification,
     rtcp::rtcp_receiver::verification::RtcpVerification,
     rtp::rtp_receiver::verification::RtpVerification,
+    telnet::telnet_server::verification::TelnetVerification,
 };
 use crate::{shared::managed::ManagedVerification, testing::TestRun};
 use anyhow::Result;
@@ -75,4 +76,5 @@ managed_verifications! {
     Dlt645 => Dlt645Verification,
     Rtp => RtpVerification,
     Rtcp => RtcpVerification,
+    Telnet => TelnetVerification,
 }

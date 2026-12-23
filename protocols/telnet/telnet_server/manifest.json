@@ -1,0 +1,46 @@
+{
+  "role_id": "telnet_server",
+  "docs": [
+    "docs/telnet-acceptance.md",
+    "docs/telnet.md"
+  ],
+  "tests": [
+    "tests/cases.py"
+  ],
+  "unit_tests": [
+    "worker/test_telnet_wire.py"
+  ],
+  "worker": [
+    "worker/client.py",
+    "worker/server.py",
+    "worker/telnet_wire.py"
+  ],
+  "image": {
+    "key": "PLAB_TELNET_IMAGE",
+    "reference": "protocol-target-lab/telnet:0.1.0",
+    "labels": {
+      "telnet-response-schema": "1",
+      "telnet-client-schema": "1",
+      "telnetlib3-version": "4.0.3"
+    },
+    "context": [
+      "image/base-image.lock",
+      "image/dependencies.lock.json",
+      "image/requirements.lock",
+      "image/third-party/README.md",
+      "image/third-party/telnetlib3-4.0.3-py3-none-any.whl",
+      "image/third-party/telnetlib3-4.0.3.tar.gz",
+      "image/third-party/telnetlib3/licenses/CPYTHON-LICENSE.txt",
+      "image/third-party/telnetlib3/licenses/LICENSE.txt",
+      "image/third-party/telnetlib3/licenses/cpython-source.json",
+      "image/third-party/wcwidth-0.6.0-py3-none-any.whl",
+      "image/third-party/wcwidth-0.6.0.tar.gz",
+      "image/third-party/wcwidth/licenses/LICENSE"
+    ],
+    "shared": [
+      "LICENSE"
+    ],
+    "image_id": "telnet_server_runtime"
+  },
+  "matrix": "tests/cases.py"
+}
