@@ -1,6 +1,6 @@
 # Protocol Target Lab
 
-A local protocol workbench for **HTTP Server**, **HTTP Client**, **BFD Peer**, and **DL/T645 Meter**.
+A local protocol workbench for **HTTP Server**, **HTTP Client**, **BFD Peer**, **DL/T645 Meter**, and **RTP Receiver**.
 The Rust manager serves a Web UI and the same JSON operations through `plabctl`.
 Each published protocol role is compiled in; a deployment cannot load plugins.
 Run the management endpoint on a controlled test network.
@@ -11,8 +11,9 @@ Run the management endpoint on a controlled test network.
 | [HTTP Client](protocols/http/http_client/docs/http_client.md) | Send a single request or finite batch from a disposable execution container. |
 | [BFD Peer](protocols/bfd/bfd_peer/docs/bfd.md) | Manage the A endpoint, inspect the B endpoint, and validate two sessions for the applied scenario. |
 | [DL/T645 Meter](protocols/dlt645/dlt645_meter/docs/dlt645.md) | Run a finite DL/T645-2007 software meter over TCP, configure startup values/permissions, and run read-only or optional verification checks. |
+| [RTP Receiver](protocols/rtp/rtp_receiver/docs/rtp.md) | Run an RFC3550 RTPv2 UDP structural receiver with opaque payloads and verify fresh received packets via a private loopback observer. |
 
-The published IDs are `http_server`, `http_client`, `bfd_peer` and `dlt645_meter`.
+The published IDs are `http_server`, `http_client`, `bfd_peer`, `dlt645_meter` and `rtp_receiver`.
 The Web link `/?role_id=bfd_peer` selects the same role as
 `plabctl describe bfd_peer`. See the [release inventory](product.json)
 and [role development guide](docs/role-development.md). The three source

@@ -1,6 +1,6 @@
 use super::{
     bfd::bfd_peer::config::BfdConfig, dlt645::dlt645_meter::config::Dlt645Config,
-    http::http_server::config::HttpConfig,
+    http::http_server::config::HttpConfig, rtp::rtp_receiver::config::RtpConfig,
 };
 use crate::{framework::Failure, shared::managed::ManagedConfig};
 use anyhow::Result;
@@ -102,4 +102,5 @@ managed_configs! {
     Http => HttpConfig,
     Bfd => BfdConfig,
     Dlt645 => Dlt645Config,
+    Rtp => RtpConfig,
 }

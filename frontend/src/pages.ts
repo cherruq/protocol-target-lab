@@ -4,12 +4,14 @@ import Server from "./protocols/http/http_server/ServerPage";
 import Client from "./protocols/http/http_client/ClientPage";
 import Peer from "./protocols/bfd/bfd_peer/BfdPage";
 import Dlt645Meter from "./protocols/dlt645/dlt645_meter/Dlt645Page";
+import RtpReceiver from "./protocols/rtp/rtp_receiver/RtpPage";
 
 export const pages: Record<string, ComponentType<PageProps>> = {
   "http_server": Server,
   "http_client": Client,
   "bfd_peer": Peer,
   "dlt645_meter": Dlt645Meter,
+  "rtp_receiver": RtpReceiver,
 };
 if (import.meta.env.MODE === "test-role") {
   const { default: Counter } = await import("./protocols/counter/test_counter/CounterPage");
