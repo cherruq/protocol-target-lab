@@ -1,0 +1,36 @@
+{
+  "role_id": "rtcp_receiver",
+  "docs": [
+    "docs/rtcp-acceptance.md",
+    "docs/rtcp.md"
+  ],
+  "tests": [
+    "tests/cases.py"
+  ],
+  "unit_tests": [
+    "worker/test_rtcp.py"
+  ],
+  "worker": [
+    "worker/client.py",
+    "worker/rtcp_wire.py",
+    "worker/server.py"
+  ],
+  "image": {
+    "key": "PLAB_RTCP_IMAGE",
+    "reference": "protocol-target-lab/rtcp:0.1.0",
+    "labels": {
+      "rtcp-response-schema": "1",
+      "rtcp-client-schema": "1",
+      "rtcp-observer-schema": "1"
+    },
+    "context": [
+      "image/dependencies.lock.json",
+      "image/base-image.lock"
+    ],
+    "shared": [
+      "LICENSE"
+    ],
+    "image_id": "rtcp_receiver_runtime"
+  },
+  "matrix": "tests/cases.py"
+}

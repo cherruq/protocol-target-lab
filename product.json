@@ -19,6 +19,10 @@
     {
       "protocol": "rtp",
       "role_id": "rtp_receiver"
+    },
+    {
+      "protocol": "rtcp",
+      "role_id": "rtcp_receiver"
     }
   ],
   "test_roles": [
