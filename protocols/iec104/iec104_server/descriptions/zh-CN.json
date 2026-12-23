@@ -1,0 +1,87 @@
+[
+  {
+    "id": "iec104.overview.summary",
+    "section": "overview",
+    "topic": "协议能力与范围",
+    "text": "运行真实 c104 2.2.1 及其原生 lib60870-C 协议栈（含增量 TCP 分帧长度读取补丁 cs104-incremental-length-read-v1），提供受控实验环境下的明文 TCP IEC 60870-5-104 受控站（RTU）模拟服务，支持 STARTDT/STOPDT/TESTFR、总召唤（GI）、单点与浮点测量读取（READ）及直接单点命令（C_SC_NA_1 DIRECT）；不提供 TLS、身份认证、物理设备驱动、对时或复位服务。"
+  },
+  {
+    "id": "iec104.configuration.points",
+    "section": "configuration",
+    "topic": "监听地址与点表启动参数",
+    "text": "支持绑定单播 IPv4 地址或 0.0.0.0 与 TCP 端口 1～65535（默认 2404），最大并发连接数 1～64。固定包含单点遥信（M_SP_NA_1）、浮点测量（M_ME_NC_1，按 IEEE754 float32 规整）与直接命令（C_SC_NA_1 DIRECT）三种角色；CA 范围 1～65534、IOA 范围 1～16777215，三个 (CA, IOA) 组合须全局唯一。单点与测量数值仅作为启动初值，非实时遥信；直接命令仅更新内存中关联的模拟单点。"
+  },
+  {
+    "id": "iec104.connection.access",
+    "section": "connection",
+    "topic": "客户端接入",
+    "text": "服务容器运行在主机网络并直接监听配置的 IPv4 与 TCP 端口。外部 IEC 104 主站客户端可通过明文 TCP 建立连接并发送 STARTDT、QOI=20 总召唤、C_RD_NA_1 点读取与 C_SC_NA_1 直接命令；也可通过 plabctl invoke iec104_server --input request.json 查询状态或发起内置验证。"
+  },
+  {
+    "id": "iec104.verification.scope",
+    "section": "verification",
+    "topic": "内置客户端测试",
+    "text": "内置同镜像独立 APCI/ASDU 客户端按两轮顺序执行 CONNECT（STARTDT/TESTFR/STOPDT）、GI（覆盖所有已配置站点，校验 COT7/20/10）、READ（校验真实 COT5 数值与原生 C_RD_NA_1 COT7 确认）和 COMMAND（读取当前模拟单点、下发取反直接命令、核对 READ 与 GI 后在预留时间预算内恢复原值）；ALL 共 8 项，不伪造命令 ACT_TERM。"
+  },
+  {
+    "id": "iec104.runtime.isolation",
+    "section": "runtime",
+    "topic": "运行隔离与就绪探针",
+    "text": "非 root 容器（65532:65532）以私有 PID 命名空间运行并直接绑定配置端口，不落盘持久状态；重启后模拟单点恢复为已应用的启动初值。就绪探针先校验容器存活、身份与 incremental-v1 能力标签，再执行真实 STARTDT、单点 C_RD_NA_1 读取与 STOPDT 握手（不将实时单点值与启动初值强绑定）。"
+  },
+  {
+    "id": "iec104.verification.case.connect",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "连接与启动数据传输（CONNECT）",
+    "choice": {
+      "group": "case_labels",
+      "value": "CONNECT"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "iec104.verification.case.gi",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "总召唤（GI）",
+    "choice": {
+      "group": "case_labels",
+      "value": "GI"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "iec104.verification.case.read",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "点读取（READ）",
+    "choice": {
+      "group": "case_labels",
+      "value": "READ"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "iec104.verification.case.command",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "直接命令与恢复（COMMAND）",
+    "choice": {
+      "group": "case_labels",
+      "value": "COMMAND"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "iec104.verification.case.all",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "全部测试（8 项）",
+    "choice": {
+      "group": "case_labels",
+      "value": "ALL"
+    },
+    "ui_only": true
+  }
+]

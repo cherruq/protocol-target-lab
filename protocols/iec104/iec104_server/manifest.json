@@ -1,0 +1,62 @@
+{
+  "role_id": "iec104_server",
+  "docs": [
+    "docs/iec104.md",
+    "docs/iec104_acceptance.md"
+  ],
+  "tests": [
+    "tests/cases.py"
+  ],
+  "unit_tests": [
+    "worker/test_iec104.py",
+    "worker/test_native_patch.py"
+  ],
+  "worker": [
+    "worker/client.py",
+    "worker/iec104_config.py",
+    "worker/iec104_wire.py",
+    "worker/server.py"
+  ],
+  "image": {
+    "key": "PLAB_IEC104_IMAGE",
+    "reference": "protocol-target-lab/iec104:0.1.1",
+    "build_image": {
+      "reference": "protocol-target-lab/iec104-build:2.2.1",
+      "dockerfile": "image/build.Dockerfile"
+    },
+    "labels": {
+      "iec104-response-schema": "1",
+      "iec104-client-schema": "1",
+      "iec104-stream-framing": "incremental-v1",
+      "c104-patches": "cs104-incremental-length-read-v1",
+      "c104-version": "2.2.1"
+    },
+    "context": [
+      "image/base-image.lock",
+      "image/build-requirements.lock",
+      "image/build.Dockerfile",
+      "image/dependencies.lock.json",
+      "image/requirements.lock",
+      "image/third-party/iec104/README.md",
+      "image/third-party/iec104/c104-2.2.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "image/third-party/iec104/c104-2.2.1.tar.gz",
+      "image/third-party/iec104/licenses/LICENSE",
+      "image/third-party/iec104/licenses/depends/lib60870/COPYING",
+      "image/third-party/iec104/licenses/depends/mbedtls/LICENSE",
+      "image/third-party/iec104/licenses/depends/pybind11/LICENSE",
+      "image/third-party/iec104/patches/0001-cs104-incremental-length-read.patch",
+      "image/third-party/iec104/patches/README.md",
+      "image/third-party/iec104/patches/apply.py",
+      "image/third-party/iec104/patches/source.json",
+      "image/third-party/iec104/setuptools-75.8.0-py3-none-any.whl",
+      "image/third-party/iec104/setuptools-75.8.0.tar.gz",
+      "image/third-party/iec104/wheel-0.45.1-py3-none-any.whl",
+      "image/third-party/iec104/wheel-0.45.1.tar.gz"
+    ],
+    "shared": [
+      "LICENSE"
+    ],
+    "image_id": "iec104_server_runtime"
+  },
+  "matrix": "tests/cases.py"
+}
