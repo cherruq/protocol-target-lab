@@ -1,6 +1,6 @@
 Protocol Target Lab third-party source notes — protocol workers
 
-The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, and Telnet workers,
+The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, and MQTT-SN workers,
 and integration scripts are distributed under the accompanying MIT LICENSE.
 Third-party components retain their original licenses. Full license and copyright
 texts for the locked Linux Rust dependency closure and bundled Web components
@@ -99,3 +99,21 @@ Telnet runtime image:
   and dependencies.lock.json. These Python components run in the separate worker
   image, not in the native manager binary; the Rust/Web license bundle index
   describes its own closure.
+
+MQTT-SN runtime image:
+  Eclipse Paho MQTT-SN Gateway 1.5.1 is built from the pinned public embedded-C
+  source (commit e1e1b733e0fecef6bed92798d7f6d6440d9026f2, EPL-2.0 OR
+  BSD-3-Clause) with its original Eclipse license and notice texts retained. A
+  minimal original project capacity guard (register-capacity-bounded-v1) returns
+  native congestion (REGACK TopicId=0, return code 0x01) rather than
+  dereferencing a null topic entry when the per-client registration table is
+  full; the patch is not represented as an upstream backport.
+  The same supervised image also builds private loopback Eclipse Mosquitto
+  2.0.18 (EPL-2.0 OR BSD-3-Clause, including bundled uthash/utlist BSD notices
+  and the two upstream full-packet-size-v1 backports) from source. Complete
+  pinned archives, patches, licenses, and build recipes live under
+  protocols/mqtt_sn/mqtt_sn_gateway/image/ and inside the runtime image at
+  /usr/share/doc/protocol-target-lab-mqtt-sn/ and accompany exported role
+  assets. These native components run in the separate worker image, not in the
+  native manager binary; the Rust/Web license bundle index describes its own
+  closure.

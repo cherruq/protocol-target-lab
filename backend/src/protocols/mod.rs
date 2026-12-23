@@ -4,6 +4,7 @@ pub mod config;
 pub mod counter;
 pub mod dlt645;
 pub mod http;
+pub mod mqtt_sn;
 pub mod rtcp;
 pub mod rtp;
 pub mod telnet;
@@ -20,6 +21,7 @@ pub const MODULES: &[ProtocolRoleModule] = &[
     rtp::rtp_receiver::MODULE,
     rtcp::rtcp_receiver::MODULE,
     telnet::telnet_server::MODULE,
+    mqtt_sn::mqtt_sn_gateway::MODULE,
     #[cfg(feature = "test-role")]
     counter::test_counter::MODULE,
     #[cfg(feature = "test-pair")]

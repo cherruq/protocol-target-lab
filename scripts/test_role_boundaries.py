@@ -150,3 +150,23 @@ class Boundaries(unittest.TestCase):
             {"id": "single", "text": "test", "section": "overview", "role_ids": roles.RELEASE[:1]}
         ]}), self.assertRaisesRegex(ValueError, "shared guidance scope"):
             roles.check_guidance()
+
+    def test_build_image_requires_context_and_valid_schema(self):
+        key = next(k for k, spec in roles.DEFINITIONS.items() if "build_image" in spec)
+        spec = roles.DEFINITIONS[key]
+        ref, dockerfile = roles.build_image_spec(key)
+        self.assertEqual(ref, spec["build_image"]["reference"])
+        self.assertTrue(dockerfile.is_file())
+        for bad in (
+            {"reference": ref},
+            {"reference": spec["reference"], "dockerfile": spec["build_image"]["dockerfile"]},
+            {"reference": "INVALID REF", "dockerfile": spec["build_image"]["dockerfile"]},
+            {"reference": ref, "dockerfile": "image/missing.Dockerfile"},
+        ):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                roles.build_image_spec(key, {**spec, "build_image": bad})
+        with self.assertRaisesRegex(ValueError, "image.context"):
+            roles.build_image_spec(
+                key,
+                {**spec, "context": [p for p in spec["context"] if p != spec["build_image"]["dockerfile"]]},
+            )

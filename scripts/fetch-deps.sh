@@ -10,6 +10,7 @@ cargo fetch --locked
 (cd frontend && npm ci --cache "$project_root/.local/cache/npm" --no-audit --no-fund)
 bases=$(python3 -B scripts/roles.py bases)
 while IFS= read -r base_image; do
-    docker pull "$base_image"
+    [[ -n "$base_image" ]] && docker pull "$base_image"
 done <<< "$bases"
-printf '%s\n' 'Cargo/npm and locked runtime image dependencies prepared.'
+python3 -B scripts/roles.py build-builders
+printf '%s\n' 'Cargo/npm, locked runtime bases, and build images prepared.'

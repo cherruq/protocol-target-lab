@@ -218,7 +218,8 @@ mod tests {
                 "dlt645_meter",
                 "rtp_receiver",
                 "rtcp_receiver",
-                "telnet_server"
+                "telnet_server",
+                "mqtt_sn_gateway"
             ]
         );
         assert!(

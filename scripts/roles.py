@@ -136,6 +136,23 @@ def base_image(key):
     return base
 
 
+def build_image_spec(key, image=None):
+    spec = (DEFINITIONS[key] if image is None else image).get("build_image")
+    if spec is None:
+        return None
+    require(isinstance(spec, dict) and set(spec) == {"reference", "dockerfile"},
+            f"Invalid build_image declaration for {key}")
+    reference = spec["reference"]
+    require(re.fullmatch(r"[a-z0-9][a-zA-Z0-9_.:/@-]*", reference)
+            and reference != (DEFINITIONS[key] if image is None else image)["reference"],
+            f"Invalid build_image reference for {key}")
+    context = (DEFINITIONS[key] if image is None else image).get("context", [])
+    require(spec["dockerfile"] in context,
+            f"build_image dockerfile must be listed in image.context for {key}")
+    dockerfile, = files(image_root(key), [spec["dockerfile"]])
+    return reference, dockerfile
+
+
 def docs():
     yield from PRODUCT["shared_docs"]
     for g in dict.fromkeys(OWNER[r] for r in RELEASE):
@@ -297,6 +314,13 @@ def check():
                                         for k, v in image["labels"].items()),
                 f"Image capabilities differ for {key}")
         require("ARG BASE_IMAGE=" + base_image(key) in dockerfile, f"Base image differs for {key}")
+        builder = build_image_spec(key, image)
+        if builder is not None:
+            builder_ref, builder_df = builder
+            require("ARG BASE_IMAGE=" + base_image(key) in builder_df.read_text(),
+                    f"Builder base image differs for {key}")
+            require("ARG BUILD_IMAGE=" + builder_ref in dockerfile,
+                    f"Runtime Dockerfile missing ARG BUILD_IMAGE={builder_ref} for {key}")
         list(files(root, image.get("context", [])))
         allowed = set(PRODUCT["shared_assets"] + shared_sources(SCOPE[key][0]))
         require(set(image.get("shared", [])) <= allowed, f"Undeclared shared inputs for {key}")
@@ -333,11 +357,37 @@ def check_delivery():
                if p.is_file() and "__pycache__" not in p.parts), expected, name)
 
 
+def build_builders(keys):
+    built = set()
+    for key in keys:
+        builder = build_image_spec(key)
+        if builder is None:
+            continue
+        reference, builder_df = builder
+        if reference in built:
+            continue
+        base = base_image(key)
+        subprocess.run(["docker", "image", "inspect", base], stdout=subprocess.DEVNULL, check=True)
+        with TemporaryDirectory() as directory:
+            subprocess.run(
+                ["docker", "build", "--pull=false", "--build-arg", "BASE_IMAGE=" + base,
+                 "--tag", reference, "-f", builder_df, directory],
+                check=True,
+            )
+        built.add(reference)
+
+
 def build(key):
     root = image_root(key)
     image = IMAGES[key]
     base = base_image(key)
     subprocess.run(["docker", "image", "inspect", base], stdout=subprocess.DEVNULL, check=True)
+    build_args = ["--build-arg", "BASE_IMAGE=" + base]
+    builder = build_image_spec(key)
+    if builder is not None:
+        builder_ref, _ = builder
+        subprocess.run(["docker", "image", "inspect", builder_ref], stdout=subprocess.DEVNULL, check=True)
+        build_args.extend(["--build-arg", "BUILD_IMAGE=" + builder_ref])
     with TemporaryDirectory() as directory:
         context = Path(directory)
         local = [dockerfile_path(key), *files(root, image.get("context", []))]
@@ -354,13 +404,13 @@ def build(key):
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(path, target)
         subprocess.run(["docker", "build", "--network=none", "--pull=false",
-                        "--build-arg", "BASE_IMAGE=" + base, "--tag", image["reference"],
+                        *build_args, "--tag", image["reference"],
                         "-f", context / dockerfile_path(key).relative_to(ROOT), context], check=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["check", "product", "roles", "render-defaults", "render-postrm", "defaults", "docs", "bases", "build", "test", "smoke", "binary"])
+    parser.add_argument("action", choices=["check", "product", "roles", "render-defaults", "render-postrm", "defaults", "docs", "bases", "builders", "build-builders", "build", "test", "smoke", "binary"])
     parser.add_argument("target", nargs="?")
     args = parser.parse_args()
     check()
@@ -382,6 +432,12 @@ def main():
         print(*docs(), sep="\n")
     elif args.action == "bases":
         print(*sorted({base_image(r) for r in IMAGES}), sep="\n")
+    elif args.action == "builders":
+        refs = sorted({spec[0] for key in IMAGES if (spec := build_image_spec(key)) is not None})
+        if refs:
+            print(*refs, sep="\n")
+    elif args.action == "build-builders":
+        build_builders([ROLE_IMAGES[args.target]] if args.target else list(IMAGES))
     elif args.action == "build":
         for key in [ROLE_IMAGES[args.target]] if args.target else IMAGES:
             build(key)
