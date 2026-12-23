@@ -35,10 +35,13 @@ scope, regression checks and a removal condition.
    checked at build time. The installed inventory omits test registrations.
 2. For a new protocol add `protocols/example/manifest.json` with
    `{"protocol":"example"}` and a matching static Rust protocol binding in
-   the protocol's mod.rs. Declare Rust modules there. Register the role's
-   MODULE in the root protocol table. Reuse the managed lifecycle and
-   typed forwarding for services. Keep role configuration and verification
-   implementations inside the role. Preserve saved and applied state.
+   the protocol's mod.rs (using `.with_routes(...)` if the protocol exposes
+   extra HTTP routes). Declare Rust modules there. Register the role's
+   MODULE in the root protocol table, using optional `init`, `stop_all`, and
+   `logs` hooks for custom state, cleanup, or log streaming. For managed
+   services, implement `ManagedConfig` and `ManagedVerification` inside the
+   role and add one entry each to `protocols/config.rs` and
+   `protocols/verification.rs`. Preserve saved and applied state.
 3. Add the page, tests and CSS under the frontend role. Bind the component
    in pages.ts. Use PageProps and the shared transport, polling and logs.
    Keep drafts while switching pages. Never repeat an unconfirmed submission.

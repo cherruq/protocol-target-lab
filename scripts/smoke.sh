@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
 project_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-exec bash "$project_root/protocols/http/http_server/tests/smoke.sh" "$@"
+exec python3 -B "$project_root/scripts/roles.py" smoke "$@"

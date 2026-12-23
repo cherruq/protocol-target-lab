@@ -12,8 +12,7 @@ impl ProtocolConfig {
         )
     }
 }
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, Serialize)]
 pub struct Instance {
     pub id: String,
     pub role_id: String,
@@ -21,7 +20,6 @@ pub struct Instance {
     pub enabled: bool,
     pub config: ProtocolConfig,
     pub applied_config: Option<ProtocolConfig>,
-    #[serde(default)]
     pub error: Option<String>,
     #[serde(skip)]
     pub status: String,
@@ -37,6 +35,50 @@ pub struct Instance {
     pub retry_count: u32,
     #[serde(skip)]
     pub retry_after: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawInstance {
+    id: String,
+    role_id: String,
+    runtime: String,
+    enabled: bool,
+    config: Value,
+    applied_config: Option<Value>,
+    #[serde(default)]
+    error: Option<String>,
+}
+
+impl<'de> Deserialize<'de> for Instance {
+    fn deserialize<D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> std::result::Result<Self, D::Error> {
+        let raw = RawInstance::deserialize(deserializer)?;
+        let config = ProtocolConfig::deserialize_for(&raw.role_id, raw.config)
+            .map_err(serde::de::Error::custom)?;
+        let applied_config = raw
+            .applied_config
+            .map(|value| ProtocolConfig::deserialize_for(&raw.role_id, value))
+            .transpose()
+            .map_err(serde::de::Error::custom)?;
+        Ok(Self {
+            id: raw.id,
+            role_id: raw.role_id,
+            runtime: raw.runtime,
+            enabled: raw.enabled,
+            config,
+            applied_config,
+            error: raw.error,
+            status: String::new(),
+            runtime_error: None,
+            container_id: None,
+            current_operation: None,
+            last_result: None,
+            retry_count: 0,
+            retry_after: 0,
+        })
+    }
 }
 impl Instance {
     pub fn new(id: String, config: impl Into<ProtocolConfig>) -> Self {
@@ -179,11 +221,19 @@ mod tests {
                 .all(|instance| !instance.enabled && instance.applied_config.is_none())
         );
         for instance in &document.instances {
-            let decoded: ProtocolConfig =
-                serde_json::from_value(serde_json::to_value(&instance.config).unwrap()).unwrap();
+            let decoded = ProtocolConfig::deserialize_for(
+                &instance.role_id,
+                serde_json::to_value(&instance.config).unwrap(),
+            )
+            .unwrap();
             assert_eq!(decoded.role_id(), instance.role_id);
             assert_eq!(decoded.fingerprint(), instance.config.fingerprint());
         }
+        let wrong_role = ProtocolConfig::deserialize_for(
+            &document.instances[1].role_id,
+            serde_json::to_value(&document.instances[0].config).unwrap(),
+        );
+        assert!(wrong_role.is_err());
     }
 
     #[test]

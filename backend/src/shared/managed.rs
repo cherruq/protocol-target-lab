@@ -2,14 +2,69 @@ use crate::{
     api::ApiError,
     manager::{Data, Shared},
 };
+use anyhow::Result;
 use axum::{
     Json,
     extract::{Path, State},
     http::StatusCode,
 };
+use futures_util::future::BoxFuture;
+use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use std::time::Duration;
-pub fn details(data: &Data, entry: crate::protocols::Entry) -> Value {
+
+pub trait ManagedConfig: Sized + Clone + Serialize + DeserializeOwned {
+    const ROLE_ID: &'static str;
+    fn validate(&self) -> Result<()>;
+    fn patch(&self, value: Value) -> Result<Self>;
+    fn connection(&self) -> Value;
+    fn verification(&self) -> Value;
+    fn matches_resource(&self, value: &Value) -> bool;
+    fn service_args(&self, image: String, args: &mut Vec<String>) -> Result<()>;
+    fn probe<'a>(
+        &'a self,
+        deployment: &'a str,
+        instance: &'a str,
+        source_id: &'a str,
+    ) -> BoxFuture<'a, Result<()>>;
+    fn check_candidate<'a>(
+        &'a self,
+        own: Option<&'a Self>,
+        own_id: Option<&'a str>,
+    ) -> BoxFuture<'a, Result<()>>;
+}
+
+pub trait ManagedVerification: Sized {
+    type Config: ManagedConfig;
+    const LIMITS: (u64, u64);
+
+    fn validate(config: &Self::Config, request: &Value) -> Result<()>;
+    fn preflight<'a>(
+        config: &'a Self::Config,
+        request: &'a Value,
+        metadata: &'a Value,
+        resource: &'a Value,
+        image: &'a str,
+        deployment: &'a str,
+    ) -> BoxFuture<'a, Result<()>>;
+    fn prepare<'a>(
+        config: &'a Self::Config,
+        run: &'a crate::testing::TestRun,
+        deployment: &'a str,
+        image: &'a str,
+        args: &'a mut Vec<String>,
+    ) -> BoxFuture<'a, Result<Self>>;
+    fn confirm<'a>(
+        self,
+        config: &'a Self::Config,
+        run: &'a crate::testing::TestRun,
+        deployment: &'a str,
+        target: &'a [Value],
+        report: &'a mut Value,
+    ) -> BoxFuture<'a, ()>;
+}
+
+pub fn details(data: &Data, entry: crate::protocols::Entry, image_error: Option<&str>) -> Value {
     let workspace = data
         .doc
         .instances
@@ -20,12 +75,17 @@ pub fn details(data: &Data, entry: crate::protocols::Entry) -> Value {
     } else if data.docker_error.is_some() {
         "environment-unavailable"
     } else {
-        workspace.map_or("unavailable", |instance| instance.status.as_str())
+        match workspace.map(|instance| instance.status.as_str()) {
+            Some("stopped") if image_error.is_some() => "environment-unavailable",
+            Some(status) => status,
+            None => "unavailable",
+        }
     };
     let error = data
         .config_error
         .as_deref()
         .or(data.docker_error.as_deref())
+        .or(image_error)
         .or_else(|| {
             workspace.and_then(|instance| {
                 instance
@@ -37,12 +97,33 @@ pub fn details(data: &Data, entry: crate::protocols::Entry) -> Value {
 
     json!({"workspace":workspace.map(|i|i.view()),"available":data.config_error.is_none(),"status":status,"error":error})
 }
+
+pub fn logs(
+    manager: Shared,
+    entry: crate::protocols::Entry,
+) -> BoxFuture<'static, Result<Value, ApiError>> {
+    Box::pin(async move {
+        let id = {
+            let data = manager.data.lock().await;
+            data.doc
+                .instances
+                .iter()
+                .find(|instance| instance.role_id == entry.role_id)
+                .map(|instance| instance.id.clone())
+                .ok_or_else(|| {
+                    ApiError(StatusCode::NOT_FOUND, "role workspace unavailable".into())
+                })?
+        };
+        Ok(json!({"lines":manager.logs(&id).await?,"source":"docker"}))
+    })
+}
+
 pub(crate) fn invoke_managed_role(
     manager: Shared,
     entry: crate::protocols::Entry,
     operation: String,
     input: Value,
-) -> futures_util::future::BoxFuture<'static, Value> {
+) -> BoxFuture<'static, Value> {
     Box::pin(async move {
         match managed_role_call(manager, entry, &operation, input).await {
             Ok(reply) => reply,
@@ -57,19 +138,23 @@ pub async fn managed_role_call(
     operation: &str,
     input: Value,
 ) -> Result<Value, ApiError> {
+    if operation == "status" && input.is_null() {
+        let image_errors = manager.cached_image_errors().await;
+        let data = manager.data.lock().await;
+        let mut status = details(
+            &data,
+            entry,
+            image_errors.get(entry.role_id).map(String::as_str),
+        );
+        status["role_id"] = json!(entry.role_id);
+        return Ok(json!({"kind":"result","data":status}));
+    }
     let id = {
         let data = manager.data.lock().await;
-        let workspace = data
-            .doc
+        data.doc
             .instances
             .iter()
-            .find(|instance| instance.role_id == entry.role_id);
-        if operation == "status" && input.is_null() {
-            let mut status = details(&data, entry);
-            status["role_id"] = json!(entry.role_id);
-            return Ok(json!({"kind":"result","data":status}));
-        }
-        workspace
+            .find(|instance| instance.role_id == entry.role_id)
             .ok_or_else(|| ApiError(StatusCode::NOT_FOUND, "role workspace unavailable".into()))?
             .id
             .clone()
@@ -86,9 +171,7 @@ pub async fn managed_role_call(
         }
         "verification.status" if input.is_null() => tests(State(manager), Path(id)).await?.0,
         "verification.start" if input.is_object() => {
-            let request = serde_json::from_value(input)
-                .map_err(|error| ApiError(StatusCode::UNPROCESSABLE_ENTITY, error.to_string()))?;
-            start_verification(State(manager), Path(id), request).await?;
+            crate::testing::begin(&manager, &id, input).await?;
             return Ok(json!({"kind":"accepted","data":{"task_type":"verification"}}));
         }
         _ => {
@@ -211,34 +294,6 @@ async fn tests(
         result["case_labels"] = Value::Object(labels.clone());
     }
     Ok(Json(result))
-}
-
-async fn start_verification(
-    State(manager): State<Shared>,
-    Path(id): Path<String>,
-    request: crate::testing::TestRequest,
-) -> Result<(), ApiError> {
-    crate::testing::begin(&manager, &id, request)
-        .await
-        .map_err(|error| {
-            let message = format!("{error:#}");
-            let message = if message.contains("holds control-")
-                || message.contains("another client test is already running")
-            {
-                "已有客户端测试或实例操作正在执行，请等待完成后重试。".into()
-            } else {
-                message
-            };
-            ApiError(
-                if message.contains("instance not found") {
-                    StatusCode::NOT_FOUND
-                } else {
-                    StatusCode::CONFLICT
-                },
-                message,
-            )
-        })?;
-    Ok(())
 }
 
 async fn connection_info(

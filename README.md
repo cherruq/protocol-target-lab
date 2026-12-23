@@ -69,9 +69,9 @@ to create `dist/role-assets`. Use `ASSET_DIR=path` for another new directory.
 Transfer the whole directory together with the matching Debian package and
 run `sudo plabctl assets import DIRECTORY` on the installed host. The importer
 accepts only version 3 manifests and checks exact image-to-role bindings and every archive
-digest before loading any image. Use a fresh export directory for each run. The separate
-`make assets` and `make bfd-assets` targets include source and build inputs
-for the HTTP Server and BFD images respectively.
+digest before loading any image. Use a fresh export directory for each run. Pass
+`ROLE=<role_id>` to `make images` or `make role-assets` to build or export a
+single role image along with its source and build inputs.
 
 
 Keep v2 exports with the previous manager. Build a fresh v3 export for this version.

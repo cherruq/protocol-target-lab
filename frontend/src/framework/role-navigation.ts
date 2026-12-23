@@ -16,6 +16,59 @@ export function roleUrl(href: string, id: string): URL {
   return url;
 }
 
+export type StatusTone =
+  | "running"
+  | "transition"
+  | "ready"
+  | "stopped"
+  | "error";
+
+export function roleKindLabel(kind: string): string {
+  switch (kind) {
+    case "service":
+      return "服务端";
+    case "client":
+      return "客户端";
+    case "peer":
+      return "对等端";
+    default:
+      return kind;
+  }
+}
+
+export function roleStatusDisplay(
+  status: string,
+  hasError = false,
+): { tone: StatusTone; label: string } {
+  switch (status) {
+    case "running":
+      return { tone: "running", label: "运行中" };
+    case "sending":
+      return { tone: "running", label: "发送中" };
+    case "starting":
+      return { tone: "transition", label: "启动中" };
+    case "stopping":
+      return { tone: "transition", label: "停止中" };
+    case "checking":
+      return { tone: "transition", label: "检测中" };
+    case "ready":
+      return hasError
+        ? { tone: "error", label: "异常" }
+        : { tone: "ready", label: "就绪" };
+    case "stopped":
+      return { tone: "stopped", label: "已停止" };
+    case "unavailable":
+    case "environment-unavailable":
+      return { tone: "error", label: "不可用" };
+    case "error":
+      return { tone: "error", label: "异常" };
+    default:
+      return hasError
+        ? { tone: "error", label: status || "异常" }
+        : { tone: "stopped", label: status || "未知" };
+  }
+}
+
 export function roleNavigationItems<T extends { role_id: string; name: string }>(
   protocols: readonly T[],
   search: string,

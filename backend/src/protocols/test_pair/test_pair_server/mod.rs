@@ -22,6 +22,19 @@ pub const MODULE: ProtocolRoleModule = ProtocolRoleModule {
     )),
     page: "test_pair_server",
     service: None,
+    init: None,
+    stop_all: Some(|deployment| {
+        Box::pin(
+            async move { super::common::stop(&deployment, INSTANCE, MODULE.entry.role_id).await },
+        )
+    }),
+    logs: Some(|manager, entry| {
+        Box::pin(super::common::log_snapshot(
+            manager,
+            entry.role_id,
+            INSTANCE,
+        ))
+    }),
     details: None,
     schema: Some(super::common::schema),
     describe: super::common::describe,

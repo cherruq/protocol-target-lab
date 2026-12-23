@@ -50,9 +50,7 @@ def check_source(path, text, role_ids, private):
         if re.search(r'\b\d[\d_]*\b|"', body):
             raise ValueError(f"{path}: literal in typed role dispatch")
         return
-    if path == "backend/src/api.rs":
-        text = re.sub(r"^\s*\.merge\(crate::protocols::\w+::common::routes\(\)\)$", "", text, flags=re.M)
-    if path != "frontend/src/pages.ts" and path != "scripts/smoke.sh":
+    if path != "frontend/src/pages.ts":
         for protocol in set(role_ids.values()):
             if re.search(rf"\bprotocols(?:::|[./]){protocol}(?:::|[./])", text):
                 raise ValueError(f"{path}: direct dependency on protocol {protocol}")
@@ -62,10 +60,6 @@ def check_source(path, text, role_ids, private):
                       r'^\s*"\w+": \w+,$|^\s*pages\["\w+"\] = \w+;$|'
                       r'^\s*const \{ default: \w+ \} = await import\("\./protocols/\w+/\w+/\w+"\);$',
                       "", text, flags=re.M)
-    elif path == "frontend/src/product.ts":
-        text = re.sub(r'^export const defaultRole = "\w+";$', "", text, flags=re.M)
-    elif path == "scripts/smoke.sh":
-        text = re.sub(r'^exec bash "\$project_root/protocols/\w+/\w+/tests/smoke.sh" "\$@"$', "", text, flags=re.M)
     if re.search(rf"\b(?:{ids})\b", text) or (
         path.endswith(".rs") and re.search(r"(?:ProtocolConfig|Verification)::[A-Z]\w*\b", text)
     ):

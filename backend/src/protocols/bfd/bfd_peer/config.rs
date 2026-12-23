@@ -1,3 +1,4 @@
+use crate::framework::Failure;
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -99,9 +100,11 @@ impl Default for BfdConfig {
 fn address(text: &str) -> Result<std::net::Ipv4Addr> {
     let ip: std::net::Ipv4Addr = text
         .parse()
-        .context("config.bind_ip/peer_ip: expected IPv4")?;
+        .map_err(|_| Failure::invalid_input("config.bind_ip/peer_ip: expected IPv4"))?;
     if ip.is_unspecified() || ip.is_multicast() || ip.is_broadcast() || ip.octets()[0] == 0 {
-        bail!("config.bind_ip/peer_ip: expected explicit unicast IPv4");
+        return Err(Failure::invalid_input(
+            "config.bind_ip/peer_ip: expected explicit unicast IPv4",
+        ));
     }
     Ok(ip)
 }
@@ -110,7 +113,9 @@ impl BfdConfig {
         let a = address(&self.bind_ip)?;
         let b = address(&self.peer_ip)?;
         if a == b {
-            bail!("config.peer_ip: must differ from bind_ip");
+            return Err(Failure::invalid_input(
+                "config.peer_ip: must differ from bind_ip",
+            ));
         }
         let name = self.interface.as_bytes();
         if name.is_empty()
@@ -120,9 +125,9 @@ impl BfdConfig {
                 .iter()
                 .all(|b| b.is_ascii_alphanumeric() || [b'_', b'.', b'-'].contains(b))
         {
-            bail!(
-                "config.interface: expected existing kernel interface name matching [A-Za-z0-9_][A-Za-z0-9_.-]{{0,14}}"
-            );
+            return Err(Failure::invalid_input(
+                "config.interface: expected existing kernel interface name matching [A-Za-z0-9_][A-Za-z0-9_.-]{0,14}",
+            ));
         }
         if self.source_port < 49152
             || self.local_discriminator == 0
@@ -130,13 +135,15 @@ impl BfdConfig {
             || self.min_tx_us < 1000000
             || self.min_rx_us < 1000000
         {
-            bail!(
-                "config: source_port49152..65535, nonzero discriminator/detect_mult and min_tx_us/min_rx_us>=1000000 required"
-            );
+            return Err(Failure::invalid_input(
+                "config: source_port49152..65535, nonzero discriminator/detect_mult and min_tx_us/min_rx_us>=1000000 required",
+            ));
         }
         let (after, duration) = self.scenario.timings();
         if after > 3600000 || duration.is_some_and(|d| d == 0 || d > 3600000) {
-            bail!("config.scenario: after_up_ms0..3600000, duration_ms1..3600000 required");
+            return Err(Failure::invalid_input(
+                "config.scenario: after_up_ms0..3600000, duration_ms1..3600000 required",
+            ));
         }
         Ok(())
     }
@@ -146,9 +153,9 @@ impl BfdConfig {
     pub fn patch(&self, patch: Value) -> Result<Self> {
         let p = patch
             .as_object()
-            .context("config.patch: expected partial object")?;
+            .ok_or_else(|| Failure::invalid_input("config.patch: expected partial object"))?;
         if p.is_empty() {
-            bail!("config.patch: empty object");
+            return Err(Failure::invalid_input("config.patch: empty object"));
         }
         let mut v = serde_json::to_value(self)?;
         for (k, val) in p {
@@ -167,13 +174,16 @@ impl BfdConfig {
             .contains(&k.as_str())
                 || val.is_null()
             {
-                bail!("config.patch: unknown or null field {k}");
+                return Err(Failure::invalid_input(format!(
+                    "config.patch: unknown or null field {k}"
+                )));
             }
             // Tagged scenarios are complete replacements, never merged across modes.
             v[k] = val.clone();
         }
-        let c: Self =
-            serde_json::from_value(v).context("config.patch: invalid BFD configuration")?;
+        let c: Self = serde_json::from_value(v).map_err(|error| {
+            Failure::invalid_input(format!("config.patch: invalid BFD configuration: {error}"))
+        })?;
         c.validate()?;
         Ok(c)
     }
@@ -202,18 +212,18 @@ impl BfdConfig {
             _ => {
                 let f = duration.unwrap() as f64 / 1000.0;
                 if f < (self.detect_mult as f64 * t + 0.5).max(2.0 * t + 0.25) {
-                    bail!(
-                        "config.test: fault window is legal for runtime but too short for observable detection; no test packets sent"
-                    );
+                    return Err(Failure::invalid_input(
+                        "config.test: fault window is legal for runtime but too short for observable detection; no test packets sent",
+                    ));
                 }
                 let f = f + m + 1.0;
                 (vec![h, w, f, h, s], 2.0 * (h + w + f + h + s) + 5.0)
             }
         };
         if phases.iter().any(|p| *p > 15.0) || total > 120.0 {
-            bail!(
-                "config.test: configured timers/window cannot fit bounded120s test and15s phases; runtime configuration remains valid"
-            );
+            return Err(Failure::invalid_input(
+                "config.test: configured timers/window cannot fit bounded120s test and15s phases; runtime configuration remains valid",
+            ));
         }
         Ok(total)
     }
@@ -558,8 +568,20 @@ pub async fn client_preflight(c: &BfdConfig, status: &Value) -> Result<String> {
     c.test_budget()?;
     let peer = address(&c.peer_ip)?;
     let names = interfaces().await?;
-    let iface=names.iter().find(|i|on_interface(i,peer)).and_then(|i|i["ifname"].as_str()).context("config.peer_ip: built-in client cannot bind this remote peer address; run the same-image client on the configured counterpart host")?;
-    drop(std::net::UdpSocket::bind((peer,PORT)).context("config.test: peer receive endpoint is already occupied; existing BFD peer will not be evicted")?);
+    let iface = names
+        .iter()
+        .find(|i| on_interface(i, peer))
+        .and_then(|i| i["ifname"].as_str())
+        .ok_or_else(|| {
+            Failure::invalid_input(
+                "config.peer_ip: built-in client cannot bind this remote peer address; run the same-image client on the configured counterpart host",
+            )
+        })?;
+    drop(std::net::UdpSocket::bind((peer, PORT)).map_err(|_| {
+        Failure::conflict(
+            "config.test: peer receive endpoint is already occupied; existing BFD peer will not be evicted",
+        )
+    })?);
     if ["Up", "Init"].contains(&status["local_state"].as_str().unwrap_or("invalid"))
         || (status["remote_state"] != "AdminDown"
             && status["last_valid_age_ms"].as_u64().is_some_and(|age| {
@@ -570,7 +592,9 @@ pub async fn client_preflight(c: &BfdConfig, status: &Value) -> Result<String> {
                         .max(2000000)
             }))
     {
-        bail!("config.test: active or recently valid BFD peer is busy; no new test epoch sent");
+        return Err(Failure::conflict(
+            "config.test: active or recently valid BFD peer is busy; no new test epoch sent",
+        ));
     }
     Ok(iface.into())
 }

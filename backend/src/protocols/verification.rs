@@ -1,67 +1,72 @@
 use super::{
-    bfd::bfd_peer::verification as peer, config::ProtocolConfig,
-    http::http_server::verification as http,
+    bfd::bfd_peer::verification::BfdVerification, config::ProtocolConfig,
+    http::http_server::verification::HttpVerification,
 };
-use crate::testing::{TestRequest, TestRun};
+use crate::{shared::managed::ManagedVerification, testing::TestRun};
 use anyhow::Result;
 use serde_json::Value;
-impl TestRequest {
-    pub fn validate_for(&self, config: &ProtocolConfig) -> Result<()> {
-        match config {
-            ProtocolConfig::Http(_) => http::validate(self),
-            ProtocolConfig::Bfd(c) => peer::validate(c, self),
-        }
-    }
-    pub async fn preflight(
-        &self,
-        config: &ProtocolConfig,
-        metadata: &Value,
-        resource: &Value,
-        image: &str,
-        deployment: &str,
-    ) -> Result<()> {
-        match config {
-            ProtocolConfig::Http(c) => http::check_assets(c, self, metadata, resource),
-            ProtocolConfig::Bfd(c) => peer::preflight(c, resource, image, deployment).await,
-        }
-    }
-}
-pub enum Verification {
-    Http,
-    Bfd(peer::Identity),
-}
-impl Verification {
-    pub async fn prepare(
-        run: &TestRun,
-        deployment: &str,
-        image: &str,
-        args: &mut Vec<String>,
-    ) -> Result<Self> {
-        match &run.applied_config {
-            ProtocolConfig::Http(c) => {
-                http::prepare(c, run, image, args);
-                Ok(Self::Http)
+
+macro_rules! managed_verifications {
+    ($($variant:ident => $verifier:ty),+ $(,)?) => {
+        pub fn validate_request(config: &ProtocolConfig, request: &Value) -> Result<()> {
+            match config {
+                $(ProtocolConfig::$variant(c) => <$verifier as ManagedVerification>::validate(c, request),)+
             }
-            ProtocolConfig::Bfd(c) => Ok(Self::Bfd(
-                peer::prepare(c, run, deployment, image, args).await?,
-            )),
         }
-    }
-    pub fn limits(&self) -> (u64, u64) {
-        match self {
-            Self::Http => http::LIMITS,
-            Self::Bfd(_) => peer::LIMITS,
+        pub async fn preflight_request(
+            config: &ProtocolConfig,
+            request: &Value,
+            metadata: &Value,
+            resource: &Value,
+            image: &str,
+            deployment: &str,
+        ) -> Result<()> {
+            match config {
+                $(ProtocolConfig::$variant(c) => {
+                    <$verifier as ManagedVerification>::preflight(c, request, metadata, resource, image, deployment).await
+                })+
+            }
         }
-    }
-    pub async fn confirm(
-        self,
-        run: &TestRun,
-        deployment: &str,
-        target: &[Value],
-        report: &mut Value,
-    ) {
-        if let (Self::Bfd(id), ProtocolConfig::Bfd(c)) = (self, &run.applied_config) {
-            peer::confirm(c, run, deployment, target, id, report).await;
+        pub enum Verification {
+            $($variant($verifier),)+
         }
-    }
+        impl Verification {
+            pub async fn prepare(
+                run: &TestRun,
+                deployment: &str,
+                image: &str,
+                args: &mut Vec<String>,
+            ) -> Result<Self> {
+                match &run.applied_config {
+                    $(ProtocolConfig::$variant(c) => {
+                        Ok(Self::$variant(<$verifier as ManagedVerification>::prepare(c, run, deployment, image, args).await?))
+                    })+
+                }
+            }
+            pub fn limits(&self) -> (u64, u64) {
+                match self {
+                    $(Self::$variant(_) => <$verifier as ManagedVerification>::LIMITS,)+
+                }
+            }
+            pub async fn confirm(
+                self,
+                run: &TestRun,
+                deployment: &str,
+                target: &[Value],
+                report: &mut Value,
+            ) {
+                match (self, &run.applied_config) {
+                    $((Self::$variant(state), ProtocolConfig::$variant(c)) => {
+                        state.confirm(c, run, deployment, target, report).await;
+                    })+
+                    _ => unreachable!(),
+                }
+            }
+        }
+    };
+}
+
+managed_verifications! {
+    Http => HttpVerification,
+    Bfd => BfdVerification,
 }

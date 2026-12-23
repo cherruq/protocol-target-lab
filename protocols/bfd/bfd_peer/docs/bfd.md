@@ -152,8 +152,8 @@ The program does not start SSH or expose the observer on the LAN.
 ## Build, delivery and limits
 
 Use `make fetch-deps` for explicit online locked-base preparation,
-`make bfd-images` for network-disabled image build and
-`make bfd-assets` for runtime/source/provenance export. Image
+`make images ROLE=bfd_peer` for network-disabled image build and
+`make role-assets ASSET_DIR=dist/bfd-assets ROLE=bfd_peer` for runtime/source/provenance export. Image
 `protocol-target-lab/bfd:0.1.0` uses only original MIT project code and Python's
 standard library. The pinned CPython/Debian base retains its licenses and notices;
 prepared base inputs are required for offline rebuilding. A full OS/compiler

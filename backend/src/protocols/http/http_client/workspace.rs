@@ -108,7 +108,6 @@ pub struct Workspace {
     image: String,
     #[cfg(test)]
     local_executor: bool,
-    pub(super) image_error: std::sync::RwLock<Option<String>>,
     admission: Mutex<()>,
     state: Mutex<State>,
 }
@@ -122,7 +121,18 @@ enum Executor {
     },
 }
 
+impl Executor {
+    async fn force_remove(self) {
+        match self {
+            Self::Container(container) => container.force_remove().await,
+            #[cfg(test)]
+            Self::Local { .. } => {}
+        }
+    }
+}
+
 struct ContainerExecutor {
+    container_name: String,
     _process: tokio::process::Child,
     input: tokio::process::ChildStdin,
     output: tokio::io::BufReader<tokio::process::ChildStdout>,
@@ -174,6 +184,8 @@ impl ContainerExecutor {
         use std::process::Stdio;
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
+        let prefix = &deployment[..deployment.len().min(8)];
+        let container_name = format!("plab-hc-{prefix}-{}", Uuid::new_v4().simple());
         let socket =
             std::env::var("PLAB_DOCKER_SOCKET").unwrap_or_else(|_| "/var/run/docker.sock".into());
         let mut process = tokio::process::Command::new("docker")
@@ -182,6 +194,8 @@ impl ContainerExecutor {
             .args([
                 "run",
                 "--rm",
+                "--name",
+                &container_name,
                 "--network=host",
                 "--read-only",
                 "--cap-drop=ALL",
@@ -211,19 +225,42 @@ impl ContainerExecutor {
         let mut output = tokio::io::BufReader::new(output);
         let mut request = serde_json::to_vec(form)?;
         request.push(b'\n');
-        tokio::time::timeout(Duration::from_secs(10), async {
+        let startup = tokio::time::timeout(Duration::from_secs(10), async {
             input.write_all(&request).await?;
             let mut ready = [0; 6];
             output.read_exact(&mut ready).await?;
             anyhow::ensure!(&ready == b"ready\n", "invalid worker startup response");
             Ok::<(), anyhow::Error>(())
         })
-        .await??;
-        Ok(Self {
-            _process: process,
-            input,
-            output,
-        })
+        .await;
+        match startup {
+            Ok(Ok(())) => Ok(Self {
+                container_name,
+                _process: process,
+                input,
+                output,
+            }),
+            Ok(Err(error)) => {
+                drop(input);
+                let _ = process.kill().await;
+                let _ = crate::docker::cmd(&["rm", "-f", &container_name]).await;
+                Err(error)
+            }
+            Err(_) => {
+                drop(input);
+                let _ = process.kill().await;
+                let _ = crate::docker::cmd(&["rm", "-f", &container_name]).await;
+                anyhow::bail!("HTTP Client worker startup timed out")
+            }
+        }
+    }
+
+    async fn force_remove(self) {
+        let name = self.container_name;
+        drop(self.input);
+        drop(self.output);
+        drop(self._process);
+        let _ = crate::docker::cmd(&["rm", "-f", &name]).await;
     }
 
     async fn begin_attempt(&mut self) -> anyhow::Result<()> {
@@ -269,7 +306,6 @@ impl Workspace {
             image,
             #[cfg(test)]
             local_executor: false,
-            image_error: std::sync::RwLock::new(Some("正在检查执行镜像".into())),
             admission: Mutex::new(()),
             state: Mutex::new(State {
                 last_form: loaded.ok().flatten(),
@@ -290,13 +326,6 @@ impl Workspace {
         workspace
     }
 
-    pub async fn refresh_image(&self) {
-        let error = crate::docker::prepare_image(&self.image, MODULE.entry.role_id)
-            .await
-            .err()
-            .map(|e| format!("HTTP Client 执行镜像不可用: {e:#}"));
-        *self.image_error.write().unwrap() = error;
-    }
     async fn executor(&self, form: &Form, request: Request) -> Result<Executor, Failure> {
         let unavailable = || {
             Failure::new(
@@ -379,10 +408,14 @@ impl Workspace {
         let stored = remembered.clone();
         let file = self.file.clone();
         let save_error = || Failure::new("save_failed", "保存最近请求参数失败，任务未受理。");
-        let durable = tokio::task::spawn_blocking(move || save(&file, stored))
-            .await
-            .map_err(|_| save_error())?
-            .map_err(|_| save_error())?;
+        let saved = tokio::task::spawn_blocking(move || save(&file, stored)).await;
+        let durable = match saved {
+            Ok(Ok(durable)) => durable,
+            _ => {
+                executor.force_remove().await;
+                return Err(save_error());
+            }
+        };
         let generation = Uuid::new_v4();
         let mut state = self.state.lock().await;
         state.last_form = Some(remembered);
@@ -443,6 +476,8 @@ impl Workspace {
                             }),
                         });
                         run.status = Status::Completed;
+                        drop(state);
+                        executor.force_remove().await;
                         return;
                     }
                 }

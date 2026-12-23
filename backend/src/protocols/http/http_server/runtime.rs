@@ -122,14 +122,6 @@ pub fn matches_resource(_: &HttpConfig, _: &Value) -> bool {
     true
 }
 
-pub async fn check_candidate(config: &HttpConfig, own: Option<&ProtocolConfig>) -> Result<()> {
-    let previous = match own {
-        Some(ProtocolConfig::Http(value)) => Some(value),
-        _ => None,
-    };
-    preflight(config, previous).await
-}
-
 pub async fn preflight(config: &HttpConfig, own: Option<&HttpConfig>) -> Result<()> {
     let address_check = std::net::TcpListener::bind((config.bind_ip.as_str(), 0))
         .context("config.bind_ip: address is not available on this host")?;

@@ -1,4 +1,7 @@
+use futures_util::future::BoxFuture;
 use serde::Serialize;
+use std::any::{Any, TypeId};
+use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -16,6 +19,16 @@ pub struct Entry {
     pub name: &'static str,
 }
 
+pub type RoleDetails =
+    fn(&crate::manager::Manager, &crate::manager::Data, Option<&str>) -> serde_json::Value;
+pub type RoleInit = fn(&crate::storage::Settings, &str) -> Box<dyn Any + Send + Sync>;
+pub type RoleStopAll = fn(String) -> BoxFuture<'static, anyhow::Result<()>>;
+pub type RoleLogs = fn(
+    crate::manager::Shared,
+    Entry,
+) -> BoxFuture<'static, Result<serde_json::Value, crate::api::ApiError>>;
+pub type ProtocolRoutes = fn() -> axum::Router<crate::manager::Shared>;
+
 #[derive(Clone, Copy)]
 pub struct ProtocolRoleModule {
     pub entry: Entry,
@@ -24,7 +37,10 @@ pub struct ProtocolRoleModule {
     pub guidance: Option<&'static str>,
     pub page: &'static str,
     pub service: Option<fn() -> crate::model::Instance>,
-    pub details: Option<fn(&crate::manager::Manager, &crate::manager::Data) -> serde_json::Value>,
+    pub init: Option<RoleInit>,
+    pub stop_all: Option<RoleStopAll>,
+    pub logs: Option<RoleLogs>,
+    pub details: Option<RoleDetails>,
     pub schema: Option<fn() -> serde_json::Value>,
     pub describe: DescribeRole,
     pub invoke: fn(
@@ -32,12 +48,11 @@ pub struct ProtocolRoleModule {
         Entry,
         String,
         serde_json::Value,
-    ) -> futures_util::future::BoxFuture<'static, serde_json::Value>,
+    ) -> BoxFuture<'static, serde_json::Value>,
 }
 
 type Description = Result<serde_json::Value, crate::api::ApiError>;
-type DescribeRole =
-    fn(crate::manager::Shared, Entry) -> futures_util::future::BoxFuture<'static, Description>;
+type DescribeRole = fn(crate::manager::Shared, Entry) -> BoxFuture<'static, Description>;
 
 #[derive(serde::Deserialize)]
 pub struct Manifest {
@@ -55,13 +70,50 @@ pub struct Protocol {
     pub images: Vec<Image>,
     #[serde(skip)]
     pub guidance: Option<&'static str>,
+    #[serde(skip)]
+    pub routes: Option<ProtocolRoutes>,
 }
 
 impl Protocol {
     pub fn parse(source: &str, guidance: Option<&'static str>) -> Self {
         let mut protocol: Self = serde_json::from_str(source).expect("invalid protocol manifest");
         protocol.guidance = guidance;
+        protocol.routes = None;
         protocol
+    }
+
+    pub fn with_routes(mut self, routes: ProtocolRoutes) -> Self {
+        self.routes = Some(routes);
+        self
+    }
+}
+
+pub struct RoleStates {
+    values: HashMap<TypeId, Box<dyn Any + Send + Sync>>,
+}
+
+impl RoleStates {
+    pub fn init(settings: &crate::storage::Settings, deployment: &str) -> Self {
+        let mut values = HashMap::new();
+        for module in crate::protocols::MODULES {
+            if let Some(init) = module.init {
+                let value = init(settings, deployment);
+                let prev = values.insert((*value).type_id(), value);
+                assert!(
+                    prev.is_none(),
+                    "duplicate role state type for {}",
+                    module.entry.role_id
+                );
+            }
+        }
+        Self { values }
+    }
+
+    pub fn get<T: Send + Sync + 'static>(&self) -> &T {
+        self.values
+            .get(&TypeId::of::<T>())
+            .and_then(|value| value.downcast_ref::<T>())
+            .expect("unregistered role state")
     }
 }
 
@@ -130,7 +182,6 @@ impl ProtocolRoleModule {
 pub struct RuntimeImage {
     pub definition: &'static Image,
     pub roles: Vec<&'static str>,
-    pub shared: bool,
 }
 
 pub fn runtime_images() -> std::collections::BTreeMap<&'static str, RuntimeImage> {
@@ -142,7 +193,6 @@ pub fn runtime_images() -> std::collections::BTreeMap<&'static str, RuntimeImage
                 .or_insert_with(|| RuntimeImage {
                     definition,
                     roles: vec![],
-                    shared: module.manifest.image_id.is_some(),
                 });
             assert!(
                 std::ptr::eq(runtime.definition, definition),

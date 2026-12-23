@@ -51,13 +51,16 @@ pub fn sections(role_id: &str) -> Vec<Value> {
                 .iter()
                 .filter(|e| {
                     e["section"] == *id
+                        && e.get("ui_only").and_then(Value::as_bool) != Some(true)
                         && e["role_ids"]
                             .as_array()
                             .is_some_and(|p| p.iter().any(|p| p == role_id))
                 })
                 .map(|e| {
                     let mut item = e.clone();
-                    item.as_object_mut().unwrap().remove("role_ids");
+                    let object = item.as_object_mut().unwrap();
+                    object.remove("role_ids");
+                    object.remove("ui_only");
                     item
                 })
                 .collect::<Vec<_>>();
@@ -91,18 +94,22 @@ mod tests {
             .map(|value| value.as_str().unwrap())
             .collect::<Vec<_>>();
         let public = catalog();
-        assert_eq!(
-            public["role_ids"].as_array().unwrap().len(),
-            crate::protocols::MODULES
-                .iter()
-                .filter(|m| m.image().is_some())
-                .count()
-        );
-        for role in crate::protocols::MODULES
+        let guided = crate::protocols::MODULES
             .iter()
-            .filter(|m| m.image().is_some())
+            .filter(|m| m.guidance.is_some())
             .map(|module| module.entry)
-        {
+            .collect::<Vec<_>>();
+        let product: serde_json::Value =
+            serde_json::from_str(include_str!("../../product.json")).unwrap();
+        for row in product["roles"].as_array().unwrap() {
+            let role_id = row["role_id"].as_str().unwrap();
+            assert!(
+                guided.iter().any(|entry| entry.role_id == role_id),
+                "released role {role_id} is missing guidance"
+            );
+        }
+        assert_eq!(public["role_ids"].as_array().unwrap().len(), guided.len());
+        for role in guided {
             assert!(
                 public["role_ids"]
                     .as_array()
@@ -129,6 +136,19 @@ mod tests {
         }
         for protocol in ids {
             let sections = sections(protocol);
+            for section in &sections {
+                for item in section["items"].as_array().unwrap() {
+                    assert!(item.get("ui_only").is_none());
+                    let id = item["id"].as_str().unwrap();
+                    let raw = TEXT["entries"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .find(|entry| entry["id"] == id)
+                        .unwrap();
+                    assert_ne!(raw.get("ui_only").and_then(Value::as_bool), Some(true));
+                }
+            }
             for required in ["overview", "configuration", "connection", "verification"] {
                 assert!(
                     sections

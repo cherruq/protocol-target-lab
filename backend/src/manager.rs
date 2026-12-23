@@ -1,12 +1,13 @@
 use crate::{
     docker,
-    model::{Document, ProtocolConfig},
+    framework::{Failure, registry::RoleStates},
+    model::{DOCUMENT_VERSION, Document, ProtocolConfig},
     storage::{self, Settings},
 };
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
 use std::{
-    collections::VecDeque,
+    collections::{HashMap, VecDeque},
     sync::Arc,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -18,12 +19,21 @@ pub struct Data {
     pub docker_error: Option<String>,
     pub docker_version: Option<String>,
     pub events: VecDeque<String>,
-    pub tests: std::collections::HashMap<String, crate::testing::TestRun>,
+    pub tests: HashMap<String, crate::testing::TestRun>,
 }
+
+#[derive(Default)]
+struct ImageCache {
+    initialized: bool,
+    errors: HashMap<&'static str, String>,
+}
+
 pub struct Manager {
-    pub roles: crate::protocols::State,
+    roles: RoleStates,
     pub settings: Settings,
     pub data: Mutex<Data>,
+    image_cache: Mutex<ImageCache>,
+    image_refresh: Mutex<()>,
     pub session_id: String,
 }
 pub type Shared = Arc<Manager>;
@@ -36,14 +46,59 @@ fn now() -> u64 {
 }
 
 impl Manager {
+    pub fn role_state<T: Send + Sync + 'static>(&self) -> &T {
+        self.roles.get::<T>()
+    }
+
+    async fn refresh_images_locked(&self) -> HashMap<&'static str, String> {
+        let mut errors = HashMap::new();
+        for runtime in crate::protocols::runtime_images().values() {
+            let first = runtime.roles[0];
+            let image = self.settings.image_for(first);
+            if let Err(error) = docker::prepare_runtime(image, &runtime.roles).await {
+                let message = error.to_string();
+                for &role in &runtime.roles {
+                    errors.insert(role, message.clone());
+                }
+            }
+        }
+        let mut cache = self.image_cache.lock().await;
+        cache.initialized = true;
+        cache.errors = errors.clone();
+        errors
+    }
+
+    pub async fn refresh_images(&self) -> HashMap<&'static str, String> {
+        let _guard = self.image_refresh.lock().await;
+        self.refresh_images_locked().await
+    }
+
+    pub async fn cached_image_errors(&self) -> HashMap<&'static str, String> {
+        {
+            let cache = self.image_cache.lock().await;
+            if cache.initialized {
+                return cache.errors.clone();
+            }
+        }
+        let _guard = self.image_refresh.lock().await;
+        {
+            let cache = self.image_cache.lock().await;
+            if cache.initialized {
+                return cache.errors.clone();
+            }
+        }
+        self.refresh_images_locked().await
+    }
+
     pub(crate) async fn control(&self, id: &str) -> Result<std::fs::File> {
+        let lock_name = format!("control-{id}.lock");
         for _ in 0..20 {
-            if let Ok(lock) = self.settings.lock(&format!("control-{id}.lock")) {
+            if let Ok(lock) = self.settings.lock(&lock_name) {
                 return Ok(lock);
             }
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
-        self.settings.lock(&format!("control-{id}.lock"))
+        self.settings.lock(&lock_name).map_err(|_| Failure::busy())
     }
 
     pub fn new(settings: Settings) -> Self {
@@ -51,7 +106,7 @@ impl Manager {
             Ok(document) => (document, None),
             Err(error) => (
                 Document {
-                    schema_version: 1,
+                    schema_version: DOCUMENT_VERSION,
                     deployment_id: String::new(),
                     instances: vec![],
                 },
@@ -59,7 +114,7 @@ impl Manager {
             ),
         };
         Self {
-            roles: crate::protocols::State::new(&settings, &doc.deployment_id),
+            roles: RoleStates::init(&settings, &doc.deployment_id),
             settings,
             data: Mutex::new(Data {
                 doc,
@@ -69,13 +124,17 @@ impl Manager {
                 events: VecDeque::new(),
                 tests: crate::testing::empty_results(),
             }),
+            image_cache: Mutex::new(ImageCache::default()),
+            image_refresh: Mutex::new(()),
             session_id: uuid::Uuid::new_v4().to_string(),
         }
     }
 
     pub fn writable(data: &Data) -> Result<()> {
         if let Some(error) = &data.config_error {
-            bail!("configuration is read-only: {error}");
+            return Err(Failure::conflict(format!(
+                "configuration is read-only: {error}"
+            )));
         }
         Ok(())
     }
@@ -109,7 +168,7 @@ impl Manager {
             .instances
             .iter_mut()
             .find(|instance| instance.id == id)
-            .context("instance not found")?;
+            .ok_or_else(|| Failure::not_found("instance not found"))?;
         instance.config = instance.config.patch(patch)?;
         let view = instance.view();
         self.persist(&mut data, next)?;
@@ -126,9 +185,9 @@ impl Manager {
                 .instances
                 .iter_mut()
                 .find(|instance| instance.id == id)
-                .context("instance not found")?;
+                .ok_or_else(|| Failure::not_found("instance not found"))?;
             if instance.current_operation.is_some() {
-                bail!("instance operation already in progress");
+                return Err(Failure::conflict("instance operation already in progress"));
             }
             if kind != "stop" {
                 instance.config.validate()?;
@@ -220,14 +279,14 @@ impl Manager {
             .first()
             .filter(|resource| docker::running(resource))
             .and(instance.applied_config.as_ref());
-        crate::protocols::config::preflight_port(
-            &config,
-            own_endpoint,
-            resources
-                .first()
-                .and_then(|resource| resource["Id"].as_str()),
-        )
-        .await?;
+        config
+            .preflight_port(
+                own_endpoint,
+                resources
+                    .first()
+                    .and_then(|resource| resource["Id"].as_str()),
+            )
+            .await?;
         for resource in &resources {
             docker::remove(resource, &deployment, id).await?;
         }
@@ -329,6 +388,11 @@ impl Manager {
         loop {
             match docker::available().await {
                 Err(error) => {
+                    {
+                        let mut cache = self.image_cache.lock().await;
+                        cache.initialized = true;
+                        cache.errors.clear();
+                    }
                     let mut data = self.data.lock().await;
                     data.docker_error = Some(format!("{error:#}"));
                     data.docker_version = None;
@@ -354,7 +418,7 @@ impl Manager {
                         )
                     };
                     if !blocked {
-                        self.roles.refresh().await;
+                        self.refresh_images().await;
                         if let Err(error) = crate::testing::reap_stale(&self, &deployment).await {
                             let mut data = self.data.lock().await;
                             Self::event(
@@ -484,7 +548,7 @@ impl Manager {
                 .instances
                 .iter()
                 .find(|instance| instance.id == id)
-                .context("instance not found")?;
+                .ok_or_else(|| Failure::not_found("instance not found"))?;
             (
                 data.doc.deployment_id.clone(),
                 instance.role_id.clone(),
@@ -496,25 +560,30 @@ impl Manager {
                     .collect::<Vec<_>>(),
             )
         };
-        match docker::owned(&deployment, Some(id)).await {
-            Ok(resources) => {
-                if let Some(resource) = resources.iter().find(|resource| {
-                    container_id
-                        .as_deref()
-                        .is_some_and(|expected| resource["Id"].as_str() == Some(expected))
+        if let Some(expected) = container_id.as_deref() {
+            match docker::cmd(&["inspect", expected]).await {
+                Ok(raw) => {
+                    if let Ok(resources) = serde_json::from_str::<Vec<Value>>(&raw)
+                        && let Some(resource) = resources.first()
+                        && resource["Id"].as_str() == Some(expected)
                         && docker::is_service_resource(resource, &deployment, id, &role)
-                }) {
-                    let container = docker::container_id(resource)?;
-                    let output =
-                        docker::cmd(&["logs", "--tail", "200", "--timestamps", &container]).await?;
-                    lines.extend(
-                        output
-                            .lines()
-                            .map(|line| line.chars().take(4096).collect::<String>()),
-                    );
+                    {
+                        match docker::cmd(&["logs", "--tail", "200", "--timestamps", expected])
+                            .await
+                        {
+                            Ok(output) => lines.extend(
+                                output
+                                    .lines()
+                                    .map(|line| line.chars().take(4096).collect::<String>()),
+                            ),
+                            Err(error) if error.to_string().contains("No such") => {}
+                            Err(error) => lines.push(format!("Docker logs unavailable: {error:#}")),
+                        }
+                    }
                 }
+                Err(error) if error.to_string().contains("No such") => {}
+                Err(error) => lines.push(format!("Docker logs unavailable: {error:#}")),
             }
-            Err(error) => lines.push(format!("Docker logs unavailable: {error:#}")),
         }
         if lines.len() > 250 {
             lines.drain(..lines.len() - 250);
@@ -556,6 +625,39 @@ mod tests {
         assert_eq!(view["last_result"]["operation_id"], "pending");
         assert_eq!(view["last_result"]["success"], false);
         assert!(view["current_operation"].is_null());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn cached_image_errors_serves_cached_results_without_reprobing() {
+        let dir = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        std::fs::create_dir(&dir).unwrap();
+        let settings = Settings {
+            config: dir.join("instances.json"),
+            data: dir.clone(),
+            listen: "127.0.0.1:0".into(),
+            images: crate::protocols::MODULES
+                .iter()
+                .filter_map(|m| {
+                    m.image()
+                        .map(|(_, default)| (m.entry.role_id, default.into()))
+                })
+                .collect(),
+        };
+        let manager = Manager::new(settings);
+        {
+            let mut cache = manager.image_cache.lock().await;
+            cache.initialized = true;
+            cache
+                .errors
+                .insert("http_server", "missing image".to_owned());
+        }
+        let errors = manager.cached_image_errors().await;
+        assert_eq!(
+            errors.get("http_server").map(String::as_str),
+            Some("missing image")
+        );
+        assert!(!errors.contains_key("bfd_peer"));
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

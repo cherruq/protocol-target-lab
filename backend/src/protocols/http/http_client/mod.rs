@@ -175,11 +175,19 @@ pub const MODULE: ProtocolRoleModule = ProtocolRoleModule {
     },
     page: "http_client",
     service: None,
+    init: Some(|settings, deployment| Box::new(initialize(settings, deployment))),
+    stop_all: Some(|deployment| {
+        Box::pin(async move { workspace::clear_workers(&deployment).await })
+    }),
+    logs: None,
     details: Some(details),
     schema: Some(schema),
     invoke: invoke_http_client,
     describe,
 };
+fn workspace(manager: &crate::manager::Manager) -> &std::sync::Arc<workspace::Workspace> {
+    manager.role_state::<std::sync::Arc<workspace::Workspace>>()
+}
 pub(crate) fn invoke_http_client(
     manager: Shared,
     entry: crate::protocols::Entry,
@@ -201,7 +209,7 @@ pub(crate) fn invoke_http_client(
                     }});
                 }
             };
-            return match manager.roles.http_client.submit(form).await {
+            return match workspace(&manager).submit(form).await {
                 Ok(durability_unconfirmed) => json!({"kind":"accepted","data":{
                     "task_type":"send","durability_unconfirmed":durability_unconfirmed
                 }}),
@@ -211,7 +219,7 @@ pub(crate) fn invoke_http_client(
             };
         }
         if operation == "stop" && input.is_null() {
-            return if manager.roles.http_client.stop_current().await {
+            return if workspace(&manager).stop_current().await {
                 json!({"kind":"result","data":{"task_type":"send","stopping":true}})
             } else {
                 json!({"kind":"rejected","data":{
@@ -224,28 +232,32 @@ pub(crate) fn invoke_http_client(
                 "message":"unsupported operation or invalid input"
             }});
         }
-        let mut data = manager
-            .roles
-            .http_client
-            .snapshot(&manager.session_id)
-            .await;
+        let image_errors = manager.cached_image_errors().await;
+        let mut data = workspace(&manager).snapshot(&manager.session_id).await;
         data["role_id"] = json!(entry.role_id);
         let d = manager.data.lock().await;
-        let info = details(&manager, &d);
+        let info = details(
+            &manager,
+            &d,
+            image_errors.get(entry.role_id).map(String::as_str),
+        );
         data["status"] = info["status"].clone();
         data["error"] = info["error"].clone();
         json!({"kind":"result","data":data})
     })
 }
 
-fn details(manager: &crate::manager::Manager, data: &crate::manager::Data) -> Value {
-    let image_error = manager.roles.http_client.image_error.read().unwrap();
+fn details(
+    manager: &crate::manager::Manager,
+    data: &crate::manager::Data,
+    image_error: Option<&str>,
+) -> Value {
     let error = data
         .config_error
-        .as_ref()
-        .or(data.docker_error.as_ref())
-        .or(image_error.as_ref());
-    let status = manager.roles.http_client.protocol_status();
+        .as_deref()
+        .or(data.docker_error.as_deref())
+        .or(image_error);
+    let status = workspace(manager).protocol_status();
     json!({"implementation":"独立 HTTP/HTTPS 请求容器","status":if status=="ready" && error.is_some() {"environment-unavailable"}else{status},"available":error.is_none(),"error":error})
 }
 pub(crate) fn describe(
@@ -254,11 +266,7 @@ pub(crate) fn describe(
 ) -> futures_util::future::BoxFuture<'static, Result<Value, ApiError>> {
     Box::pin(async move {
         let id = entry.role_id.to_owned();
-        let state = manager
-            .roles
-            .http_client
-            .snapshot(&manager.session_id)
-            .await;
+        let state = workspace(&manager).snapshot(&manager.session_id).await;
         Ok(json!({
             "schema_version":1,
             "manager_version":env!("CARGO_PKG_VERSION"),

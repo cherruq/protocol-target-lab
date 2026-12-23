@@ -24,6 +24,9 @@ pub const MODULE: ProtocolRoleModule = ProtocolRoleModule {
     },
     page: "test_counter",
     service: None,
+    init: Some(|_, _| Box::new(std::sync::atomic::AtomicU64::default())),
+    stop_all: None,
+    logs: None,
     schema: None,
     details: None,
     describe: |_, entry| {
@@ -35,16 +38,13 @@ pub const MODULE: ProtocolRoleModule = ProtocolRoleModule {
     },
     invoke: |manager, _, op, input| {
         Box::pin(async move {
+            let counter = manager.role_state::<std::sync::atomic::AtomicU64>();
             let result = match (op.as_str(), input.as_u64()) {
-                ("add", Some(n)) if n > 0 => manager
-                    .roles
-                    .counter
+                ("add", Some(n)) if n > 0 => counter
                     .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |x| x.checked_add(n))
                     .ok()
                     .map(|x| x + n),
-                ("total", _) if input.is_null() => {
-                    Some(manager.roles.counter.load(Ordering::SeqCst))
-                }
+                ("total", _) if input.is_null() => Some(counter.load(Ordering::SeqCst)),
                 _ => None,
             };
             match result {

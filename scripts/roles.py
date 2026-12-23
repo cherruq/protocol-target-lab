@@ -241,8 +241,8 @@ def check():
     require(registered == [(OWNER[r], r) for r in ALL], "Rust module order differs from inventory")
     pages = (ROOT / "frontend/src/pages.ts").read_text()
     product = (ROOT / "frontend/src/product.ts").read_text()
-    default = re.fullmatch(r'export const defaultRole = "(\w+)";', product.strip())
-    require(default and default[1] in PUBLIC, "Web default must be a released role")
+    require('from "../../product.json"' in product and "product.roles[0].role_id" in product,
+            "Web default must come from product.json")
     bindings = re.findall(r'^\s*"([^"]+)":\s*(\w+),', pages, re.M)
     tests = re.findall(r'pages\["([^"]+)"\]\s*=\s*(\w+)', pages)
     exact((k for k, _ in bindings), PUBLIC, "Web pages")
@@ -360,12 +360,14 @@ def build(key):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["check", "product", "render-defaults", "render-postrm", "defaults", "docs", "bases", "build", "test", "binary"])
+    parser.add_argument("action", choices=["check", "product", "roles", "render-defaults", "render-postrm", "defaults", "docs", "bases", "build", "test", "smoke", "binary"])
     parser.add_argument("target", nargs="?")
     args = parser.parse_args()
     check()
     if args.action == "product":
         print(json.dumps(delivered_product(), indent=2))
+    elif args.action == "roles":
+        print(", ".join(RELEASE))
     elif args.action == "render-defaults":
         print(render_defaults(), end="")
     elif args.action == "render-postrm":
@@ -389,6 +391,13 @@ def main():
                 test = role_root(role_id) / path
                 subprocess.run([sys.executable, "-B", "-m", "unittest", "discover",
                                 "-s", test.parent, "-p", test.name], check=True)
+    elif args.action == "smoke":
+        targets = [args.target] if args.target else [r for r in RELEASE if "tests/smoke.sh" in ROLES[r]["tests"]]
+        require(targets, "No smoke tests registered")
+        for role_id in targets:
+            require(role_id in RELEASE and "tests/smoke.sh" in ROLES[role_id]["tests"],
+                    f"No smoke test registered for {role_id}")
+            subprocess.run(["bash", str(role_root(role_id) / "tests/smoke.sh")], check=True)
     elif args.action == "binary":
         binary = sys.stdin.buffer.read() if args.target == "-" else Path(args.target).read_bytes()
         for g in PROTOCOLS:

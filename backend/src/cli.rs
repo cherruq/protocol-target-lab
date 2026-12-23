@@ -11,7 +11,7 @@ pub const HELP: &str = r#"Protocol Target Lab CLI (JSON output for management re
   plabctl [--url http://127.0.0.1:18000] [--timeout 120] [--json] COMMAND
   health | protocols | environment | assets list
   describe ROLE_ID | schema ROLE_ID
-  invoke ROLE_ID --input FILE
+  invoke ROLE_ID --input FILE|-
   logs ROLE_ID [--follow]
 
 Local administration: start | stop-all | status | assets import DIRECTORY | --version
@@ -190,7 +190,7 @@ fn parse(args: &[String]) -> Result<Options> {
                 .into(),
         ),
         ["logs", id]
-            if crate::protocols::published_module(id).is_some_and(|m| m.service.is_some()) =>
+            if crate::protocols::published_module(id).is_some_and(|m| m.logs.is_some()) =>
         {
             Command::Logs(role(id)?, follow)
         }
@@ -216,6 +216,7 @@ fn emit(value: &Value) -> Result<()> {
 struct Api {
     base: Url,
     client: Client,
+    timeout: Duration,
 }
 
 impl Api {
@@ -233,18 +234,25 @@ impl Api {
                 .header("Content-Type", "application/json")
                 .body(data);
         }
-        tokio::time::timeout(Duration::from_secs(10), request.send())
+        tokio::time::timeout(self.timeout, request.send())
             .await
-            .map_err(|_| Failure::transport("API request timed out after 10 seconds"))?
+            .map_err(|_| {
+                Failure::transport(format!(
+                    "API request timed out after {} seconds",
+                    self.timeout.as_secs()
+                ))
+            })?
             .map_err(Failure::transport)
     }
     async fn request(&self, method: Method, path: &str, data: Option<Vec<u8>>) -> Result<Value> {
-        tokio::time::timeout(
-            Duration::from_secs(10),
-            self.request_json(method, path, data),
-        )
-        .await
-        .map_err(|_| Failure::transport("API response timed out after 10 seconds"))?
+        tokio::time::timeout(self.timeout, self.request_json(method, path, data))
+            .await
+            .map_err(|_| {
+                Failure::transport(format!(
+                    "API response timed out after {} seconds",
+                    self.timeout.as_secs()
+                ))
+            })?
     }
     async fn request_json(
         &self,
@@ -276,8 +284,8 @@ impl Api {
     async fn get(&self, path: &str) -> Result<Value> {
         self.request(Method::GET, path, None).await
     }
-    async fn logs(&self, protocol: &str) -> Result<Value> {
-        let path = format!("/api/roles/{protocol}/logs");
+    async fn logs(&self, role_id: &str) -> Result<Value> {
+        let path = format!("/api/roles/{role_id}/logs");
         let mut response = self.response(Method::GET, &path, None).await?;
         if !response.status().is_success() {
             return Err(Failure::new(
@@ -325,7 +333,7 @@ impl Api {
                 }
                 if previous.as_ref() != Some(&value) {
                     emit(
-                        &json!({"schema_version":1,"ok":true,"command":"logs","context":{"protocol":protocol},"data":value}),
+                        &json!({"schema_version":1,"ok":true,"command":"logs","context":{"role_id":role_id},"data":value}),
                     )?;
                     previous = Some(value);
                 }
@@ -378,24 +386,35 @@ async fn invoke(api: &Api, role: &str, input: Vec<u8>) -> Result<Value> {
     }
 }
 
+fn read_input(path: &str, limit: usize) -> Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    let result = if path == "-" {
+        std::io::stdin()
+            .lock()
+            .take((limit + 1) as u64)
+            .read_to_end(&mut bytes)
+    } else {
+        std::fs::File::open(path)
+            .and_then(|file| file.take((limit + 1) as u64).read_to_end(&mut bytes))
+    };
+    result.map_err(|error| Failure::usage(format!("cannot read {path}: {error}")))?;
+    if bytes.len() > limit {
+        return Err(Failure::usage("input exceeded 2 MiB"));
+    }
+    // Forward the original JSON. Round-tripping through Value silently
+    // collapsed duplicate envelope fields before the gateway saw them.
+    serde_json::from_slice::<serde::de::IgnoredAny>(&bytes)
+        .map_err(|error| Failure::usage(format!("invalid JSON in {path}: {error}")))?;
+    Ok(bytes)
+}
+
 async fn execute(api: &Api, command: Command) -> Result<Value> {
     match command {
         Command::Get(_, path) => api.get(path).await,
         Command::Describe(role) => api.get(&format!("/api/protocols/{role}/description")).await,
         Command::Schema(role) => api.get(&format!("/api/protocols/{role}/schema")).await,
         Command::Invoke(role, path) => {
-            let limit = crate::limits::MAX_SUBMISSION_BYTES;
-            let mut bytes = Vec::new();
-            std::fs::File::open(&path)
-                .and_then(|file| file.take((limit + 1) as u64).read_to_end(&mut bytes))
-                .map_err(|error| Failure::usage(format!("cannot read {path}: {error}")))?;
-            if bytes.len() > limit {
-                return Err(Failure::usage("input exceeded 2 MiB"));
-            }
-            // Forward the original JSON. Round-tripping through Value silently
-            // collapsed duplicate envelope fields before the gateway saw them.
-            serde_json::from_slice::<serde::de::IgnoredAny>(&bytes)
-                .map_err(|error| Failure::usage(format!("invalid JSON in {path}: {error}")))?;
+            let bytes = read_input(&path, crate::limits::MAX_SUBMISSION_BYTES)?;
             invoke(api, &role, bytes).await
         }
         Command::Logs(role, true) => api.logs(&role).await,
@@ -447,13 +466,23 @@ pub async fn dispatch(args: &[String]) -> Option<i32> {
             return Some(3);
         }
     };
+    let timeout = Duration::from_secs(options.timeout);
+    let follow_logs = matches!(options.command, Command::Logs(_, true));
     let api = Api {
         base: options.url,
         client,
+        timeout,
     };
-    let result = tokio::select! {
-        result=tokio::time::timeout(Duration::from_secs(options.timeout),execute(&api,options.command))=>result.unwrap_or_else(|_|Err(Failure::new(5,"timeout","CLI deadline exceeded; invocation outcome is unconfirmed."))),
-        _=tokio::signal::ctrl_c()=>Err(Failure::new(6,"interrupted","CLI interrupted; accepted manager work was not cancelled")),
+    let result = if follow_logs {
+        tokio::select! {
+            result = execute(&api, options.command) => result,
+            _ = tokio::signal::ctrl_c() => Err(Failure::new(6, "interrupted", "CLI interrupted; accepted manager work was not cancelled")),
+        }
+    } else {
+        tokio::select! {
+            result = tokio::time::timeout(timeout, execute(&api, options.command)) => result.unwrap_or_else(|_| Err(Failure::new(5, "timeout", "CLI deadline exceeded; invocation outcome is unconfirmed."))),
+            _ = tokio::signal::ctrl_c() => Err(Failure::new(6, "interrupted", "CLI interrupted; accepted manager work was not cancelled")),
+        }
     };
     let context = json!({});
     match result {
@@ -517,5 +546,49 @@ mod tests {
         }
         assert!(!wants_help(&args("invoke http_client --input --help")));
         assert!(wants_help(&args("invoke --help")));
+    }
+
+    #[test]
+    fn invoke_accepts_stdin_dash_and_timeout_option() {
+        let parsed = parse(&args("--timeout 45 invoke http_client --input -")).unwrap();
+        assert_eq!(parsed.timeout, 45);
+        assert!(matches!(
+            parsed.command,
+            Command::Invoke(role, file) if role == "http_client" && file == "-"
+        ));
+    }
+
+    #[tokio::test]
+    async fn api_request_honors_configured_timeout() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let app = axum::Router::new().route(
+                "/slow",
+                axum::routing::get(|| async {
+                    tokio::time::sleep(Duration::from_millis(250)).await;
+                    axum::Json(json!({"ok":true}))
+                }),
+            );
+            let _ = axum::serve(listener, app).await;
+        });
+        let base = Url::parse(&format!("http://{addr}")).unwrap();
+        let client = Client::builder().no_proxy().build().unwrap();
+        let short = Api {
+            base: base.clone(),
+            client: client.clone(),
+            timeout: Duration::from_millis(80),
+        };
+        assert_eq!(
+            short.get("/slow").await.unwrap_err().code,
+            "transport_error"
+        );
+        let long = Api {
+            base,
+            client,
+            timeout: Duration::from_secs(2),
+        };
+        assert_eq!(long.get("/slow").await.unwrap(), json!({"ok":true}));
+        server.abort();
     }
 }

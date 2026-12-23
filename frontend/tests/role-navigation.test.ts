@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   roleFromSearch,
+  roleKindLabel,
   roleNavigationItems,
+  roleStatusDisplay,
   roleUrl,
 } from "../src/framework/role-navigation.ts";
 
@@ -60,4 +62,16 @@ test("protocol search keeps independent roles and accepts their public IDs", () 
   );
   assert.deepEqual(roleNavigationItems(items, "bfd_peer"), [items[2]]);
   assert.deepEqual(roleNavigationItems(items, "HTTP Client"), [items[1]]);
+});
+
+test("role status and kind labels distinguish running services from ready clients and stopped targets", () => {
+  assert.deepEqual(roleStatusDisplay("running"), { tone: "running", label: "运行中" });
+  assert.deepEqual(roleStatusDisplay("sending"), { tone: "running", label: "发送中" });
+  assert.deepEqual(roleStatusDisplay("starting"), { tone: "transition", label: "启动中" });
+  assert.deepEqual(roleStatusDisplay("ready"), { tone: "ready", label: "就绪" });
+  assert.deepEqual(roleStatusDisplay("stopped"), { tone: "stopped", label: "已停止" });
+  assert.deepEqual(roleStatusDisplay("environment-unavailable"), { tone: "error", label: "不可用" });
+  assert.equal(roleKindLabel("service"), "服务端");
+  assert.equal(roleKindLabel("client"), "客户端");
+  assert.equal(roleKindLabel("peer"), "对等端");
 });

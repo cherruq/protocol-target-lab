@@ -13,7 +13,9 @@ import RoleGuidance from "./framework/RoleGuidance";
 import { apiRequest } from "./framework/role-api";
 import {
   roleFromSearch,
+  roleKindLabel,
   roleNavigationItems,
+  roleStatusDisplay,
   roleUrl,
 } from "./framework/role-navigation";
 
@@ -99,6 +101,12 @@ export default function App() {
   const selected =
     navigation.find((role) => role.role_id === selectedId) ??
     null;
+  const activeCount = navigation.filter((role) =>
+    ["running", "sending"].includes(role.status),
+  ).length;
+  const selectedState = selected
+    ? roleStatusDisplay(selected.status, Boolean(selected.error))
+    : null;
 
   function show(role: string) {
     const url = roleUrl(window.location.href, role);
@@ -113,37 +121,52 @@ export default function App() {
       </a>
       <aside className="sidebar" aria-label="协议角色">
         <div className="brand">
-          <span className="brand-mark">PTL</span>
-          <div>
+          <span className="brand-mark" aria-hidden="true">PTL</span>
+          <div className="brand-text">
             <strong>Protocol Target Lab</strong>
             <span className="brand-sub">
               {[
                 ...new Set(protocols.map((p) => p.protocol.toUpperCase())),
-              ].join(" · ")}
+              ].join(" · ") || "WORKBENCH"}
             </span>
           </div>
         </div>
+        <div className="sidebar-section">
+          <span>协议角色</span>
+          {activeCount > 0 ? (
+            <span className="sidebar-count active">{activeCount} 运行中</span>
+          ) : (
+            <span className="sidebar-count">{navigation.length}</span>
+          )}
+        </div>
         <nav className="protocol-navigation" aria-label="已发布角色">
-          {navigation.map((role) => (
-            <button
-              type="button"
-              key={role.role_id}
-              className={`protocol-workspace-button ${selected?.role_id === role.role_id ? "selected" : ""}`}
-              aria-current={selected?.role_id === role.role_id ? "page" : undefined}
-              onClick={() => show(role.role_id)}
-            >
-              <span
-                className={`status-dot ${["running", "sending", "ready"].includes(role.status) ? "online" : "offline"}`}
-              />
-              <span className="protocol-nav-name">{role.name}</span>
-              <span className="protocol-badge">{role.role}</span>
-              {role.error && (
-                <span className="protocol-nav-warning" title={role.error}>
-                  !
+          {navigation.map((role) => {
+            const state = roleStatusDisplay(role.status, Boolean(role.error));
+            return (
+              <button
+                type="button"
+                key={role.role_id}
+                className={`protocol-workspace-button is-${state.tone} ${selected?.role_id === role.role_id ? "selected" : ""}`}
+                aria-current={selected?.role_id === role.role_id ? "page" : undefined}
+                onClick={() => show(role.role_id)}
+              >
+                <span className={`status-dot is-${state.tone}`} aria-hidden="true" />
+                <span className="protocol-nav-main">
+                  <span className="protocol-nav-name">{role.name}</span>
+                  <span className="protocol-nav-meta">
+                    <span className="protocol-role-kind">{roleKindLabel(role.role)}</span>
+                    <span className="protocol-nav-sep" aria-hidden="true">·</span>
+                    <span className={`protocol-nav-state is-${state.tone}`}>{state.label}</span>
+                  </span>
                 </span>
-              )}
-            </button>
-          ))}
+                {role.error && (
+                  <span className="protocol-nav-warning" title={role.error}>
+                    !
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </nav>
         <div className="sidebar-footer">
           {loaded && !protocols.length && !connectionError && (
@@ -165,7 +188,7 @@ export default function App() {
         {loaded && !connectionError && !selected && (
           <p className="banner error" role="alert">该角色未发布，请从导航中选择角色。</p>
         )}
-        {selected && (
+        {selected && selectedState && (
           <>
             <header className="page-header">
               <div>
@@ -174,7 +197,10 @@ export default function App() {
                 </span>
                 <h1>{selected.name}</h1>
               </div>
-              <span className="subtle-pill">{selected.status}</span>
+              <span className={`subtle-pill is-${selectedState.tone}`}>
+                <span className={`status-dot is-${selectedState.tone}`} aria-hidden="true" />
+                {selectedState.label}
+              </span>
             </header>
             {selected.error && (
               <p className="banner error" role="alert">

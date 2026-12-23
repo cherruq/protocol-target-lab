@@ -66,6 +66,7 @@ shlibs=${shlibs#shlibs:Depends=}
 # Reject an unexpanded debhelper placeholder rather than shipping it literally.
 # shellcheck disable=SC2016
 [[ -n $shlibs && $shlibs != *'${'* ]] || { printf '%s\n' 'Could not resolve native library dependencies.' >&2; exit 1; }
+published_roles=$(python3 -B scripts/roles.py roles)
 cat > "$stage/root/DEBIAN/control" <<CONTROL
 Package: protocol-target-lab
 Version: $version
@@ -75,8 +76,8 @@ Architecture: $architecture
 Maintainer: Protocol Target Lab contributors <maintainers@example.invalid>
 Depends: $shlibs, ca-certificates, docker.io, systemd, init-system-helpers, iproute2
 Description: Native protocol test target management service
- Rust management service with an embedded Web UI for HTTP Server, HTTP Client,
- and BFD Peer. Provides configuration, lifecycle, live logs and disposable
+ Rust management service with an embedded Web UI for published protocol roles
+ ($published_roles). Provides configuration, lifecycle, live logs and disposable
  container execution.
 CONTROL
 printf '%s\n' '/etc/default/protocol-target-lab-roles' > "$stage/root/DEBIAN/conffiles"

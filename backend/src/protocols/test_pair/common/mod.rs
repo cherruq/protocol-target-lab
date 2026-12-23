@@ -98,6 +98,26 @@ async fn execute(
     )
 }
 
+pub async fn log_snapshot(manager: Shared, role: &str, instance: &str) -> Result<Value, ApiError> {
+    let deployment = {
+        let data = manager.data.lock().await;
+        Manager::writable(&data)?;
+        data.doc.deployment_id.clone()
+    };
+    let resources = docker::active_service_resources(&deployment, instance, role).await?;
+    let lines = if let Some(resource) = resources.first() {
+        let id = docker::container_id(resource)?;
+        docker::cmd(&["logs", "--tail", "200", &id])
+            .await?
+            .lines()
+            .map(|line| line.chars().take(4096).collect::<String>())
+            .collect::<Vec<_>>()
+    } else {
+        vec![]
+    };
+    Ok(json!({"lines":lines,"source":"docker"}))
+}
+
 pub async fn invoke(
     manager: Shared,
     entry: Entry,

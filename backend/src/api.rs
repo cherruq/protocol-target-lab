@@ -34,40 +34,19 @@ impl IntoResponse for ApiError {
 }
 impl From<anyhow::Error> for ApiError {
     fn from(error: anyhow::Error) -> Self {
-        let text = format!("{error:#}");
-        if text.contains("holds control-")
-            || text.contains("another client test is already running")
-        {
-            return Self(
-                StatusCode::CONFLICT,
-                "已有客户端测试或实例操作正在执行，请等待完成后重试。".into(),
-            );
+        if let Some(failure) = error.downcast_ref::<crate::framework::Failure>() {
+            return Self(failure.status(), failure.message.clone());
         }
-        let status = if text.contains("not found") {
-            StatusCode::NOT_FOUND
-        } else if text.contains("already")
-            || text.contains("holds")
-            || text.contains("must be disabled")
-            || text.contains("still has")
-        {
-            StatusCode::CONFLICT
-        } else if text.contains("config.") || text.contains("expected") || text.contains("invalid")
-        {
-            StatusCode::UNPROCESSABLE_ENTITY
-        } else {
-            StatusCode::INTERNAL_SERVER_ERROR
-        };
-        Self(status, text)
+        Self(StatusCode::INTERNAL_SERVER_ERROR, format!("{error:#}"))
     }
 }
 
 pub fn router(manager: Shared) -> Router {
-    Router::new()
+    let mut app = Router::new()
         .route(
             "/healthz",
             get(|| async { Json(json!({"status":"ok","version":env!("CARGO_PKG_VERSION")})) }),
         )
-        .merge(crate::protocols::http::common::routes())
         .route(
             "/api/descriptions",
             get(|| async { Json(crate::descriptions::catalog()) }),
@@ -81,49 +60,49 @@ pub fn router(manager: Shared) -> Router {
         .route("/api/roles/{role_id}/logs", get(role_logs))
         .route("/api/protocols/{role_id}/schema", get(schema))
         .route("/api/environment", get(environment))
-        .route("/api/assets", get(assets))
-        .fallback(static_file)
+        .route("/api/assets", get(assets));
+    let mut mounted = std::collections::HashSet::new();
+    for module in crate::protocols::MODULES {
+        if mounted.insert(module.entry.protocol)
+            && let Some(routes) = module.protocol.routes
+        {
+            app = app.merge(routes());
+        }
+    }
+    app.fallback(static_file)
         .layer(axum::extract::DefaultBodyLimit::max(512 * 1024))
         .with_state(manager)
 }
 
 async fn protocols(State(manager): State<Shared>) -> Json<Value> {
-    // Shared images have one capability result for every consumer. Inspect
-    // before locking manager state so a slow Docker call cannot block control.
-    let mut unavailable = std::collections::HashMap::new();
-    for runtime in crate::protocols::runtime_images().values() {
-        let first = runtime.roles[0];
-        if !runtime.shared {
-            continue;
-        }
-        let image = manager.settings.image_for(first);
-        if let Err(error) = docker::prepare_runtime(image, &runtime.roles).await {
-            for &role in &runtime.roles {
-                unavailable.insert(role, error.to_string());
-            }
-        }
-    }
+    let image_errors = manager.cached_image_errors().await;
     let data = manager.data.lock().await;
     let mut rows = Vec::new();
     for module in crate::protocols::MODULES {
         let entry = module.entry;
+        let image_error = image_errors.get(entry.role_id).map(String::as_str);
         let mut row = json!({
             "role_id":entry.role_id, "protocol":entry.protocol,"role":entry.role,
             "page":module.page, "name":entry.name,"version":env!("CARGO_PKG_VERSION"),
             "available":true, "status":"ready","error":null,"workspace":null,"session_id":manager.session_id
         });
-        if let Some(details) = module.details
-            && let Value::Object(extra) = details(&manager, &data)
+        if let Some(details) = module.details {
+            if let Value::Object(extra) = details(&manager, &data, image_error) {
+                row.as_object_mut().unwrap().extend(extra);
+            }
+        } else if module.image().is_some()
+            && let Some(error) = data
+                .config_error
+                .as_deref()
+                .or(data.docker_error.as_deref())
+                .or(image_error)
         {
-            row.as_object_mut().unwrap().extend(extra);
-        }
-        if module.image().is_some() {
-            row["image"] = json!(manager.settings.image_for(entry.role_id));
-        }
-        if let Some(error) = unavailable.get(entry.role_id) {
             row["available"] = json!(false);
             row["status"] = json!("unavailable");
             row["error"] = json!(error);
+        }
+        if module.image().is_some() {
+            row["image"] = json!(manager.settings.image_for(entry.role_id));
         }
         rows.push(row);
     }
@@ -280,48 +259,45 @@ async fn assets(State(manager): State<Shared>) -> Json<Value> {
 async fn role_logs(
     State(manager): State<Shared>,
     Path(role): Path<String>,
-) -> Result<impl IntoResponse, ApiError> {
+) -> Result<Sse<impl futures_util::Stream<Item = Result<Event, Infallible>>>, ApiError> {
     let module = role_module(&role)?;
-    if module.service.is_none() {
+    let Some(read_logs) = module.logs else {
         return Err(ApiError(
             StatusCode::NOT_FOUND,
             "logs are unavailable for this role".into(),
         ));
-    }
-    let id = {
-        let data = manager.data.lock().await;
-        data.doc
-            .instances
-            .iter()
-            .find(|instance| instance.role_id == module.entry.role_id)
-            .map(|instance| instance.id.clone())
-            .ok_or_else(|| ApiError(StatusCode::NOT_FOUND, "role workspace unavailable".into()))?
     };
-    logs(State(manager), Path(id)).await
-}
-
-async fn logs(
-    State(manager): State<Shared>,
-    Path(id): Path<String>,
-) -> Result<Sse<impl futures_util::Stream<Item = Result<Event, Infallible>>>, ApiError> {
-    {
-        let data = manager.data.lock().await;
-        if !data.doc.instances.iter().any(|instance| instance.id == id) {
-            return Err(ApiError(StatusCode::NOT_FOUND, "instance not found".into()));
-        }
-    }
-    let events = stream::unfold((manager, id), |(manager, id)| async move {
-        let lines = manager
-            .logs(&id)
-            .await
-            .unwrap_or_else(|error| vec![format!("logs unavailable: {error:#}")]);
-        let event = Event::default()
-            .event("logs")
-            .json_data(json!({"lines":lines,"source":"docker"}))
-            .expect("serializable log event");
-        tokio::time::sleep(Duration::from_secs(1)).await;
-        Some((Ok(event), (manager, id)))
-    });
+    let entry = module.entry;
+    let initial = read_logs(manager.clone(), entry).await?;
+    let events = stream::unfold(
+        (manager, entry, read_logs, Some(initial), None::<Value>),
+        |(manager, entry, read_logs, pending, mut previous)| async move {
+            if let Some(frame) = pending {
+                let event = Event::default()
+                    .event("logs")
+                    .json_data(&frame)
+                    .expect("serializable log event");
+                return Some((Ok(event), (manager, entry, read_logs, None, Some(frame))));
+            }
+            loop {
+                tokio::time::sleep(Duration::from_secs(1)).await;
+                let frame = match read_logs(manager.clone(), entry).await {
+                    Ok(value) => value,
+                    Err(error) => {
+                        json!({"lines":[format!("logs unavailable: {}", error.1)],"source":"docker"})
+                    }
+                };
+                if previous.as_ref() != Some(&frame) {
+                    let event = Event::default()
+                        .event("logs")
+                        .json_data(&frame)
+                        .expect("serializable log event");
+                    previous = Some(frame);
+                    return Some((Ok(event), (manager, entry, read_logs, None, previous)));
+                }
+            }
+        },
+    );
     Ok(Sse::new(events).keep_alive(KeepAlive::new().interval(Duration::from_secs(10))))
 }
 
@@ -382,6 +358,34 @@ mod invocation_tests {
         assert_eq!(reply["category"], "invocation");
         assert_eq!(reply["code"], "module_interrupted");
         assert_eq!(count.load(std::sync::atomic::Ordering::Relaxed), 1);
+    }
+
+    #[test]
+    fn api_error_uses_structured_failures_not_substring_matching() {
+        use crate::framework::Failure;
+        assert_eq!(
+            ApiError::from(Failure::not_found("missing")).0,
+            StatusCode::NOT_FOUND
+        );
+        assert_eq!(
+            ApiError::from(Failure::conflict("in progress")).0,
+            StatusCode::CONFLICT
+        );
+        assert_eq!(
+            ApiError::from(Failure::invalid_input("bad field")).0,
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+        assert_eq!(
+            ApiError::from(Failure::busy()).1,
+            crate::framework::error::BUSY_MESSAGE
+        );
+        assert_eq!(
+            ApiError::from(anyhow::anyhow!(
+                "internal invalid expected already not found"
+            ))
+            .0,
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
     }
 }
 

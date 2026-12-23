@@ -1,5 +1,11 @@
 import { invokeRole } from "../framework/role-api";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  LOG_ROTATION_SUMMARY,
+  MAX_LOG_LINES,
+  visibleLinesAfterClear,
+} from "./log-stream";
+import { useAutoScroll } from "./useAutoScroll";
 
 type LogFrame = { lines: string[]; source: string };
 
@@ -11,6 +17,7 @@ export default function RoleLogs({
   active: boolean;
 }) {
   const [lines, setLines] = useState<string[]>([]);
+  const [clearedAnchor, setClearedAnchor] = useState<string[] | null>(null);
   const [error, setError] = useState("");
   const [connected, setConnected] = useState(false);
 
@@ -22,7 +29,7 @@ export default function RoleLogs({
     void invokeRole<LogFrame>(role, "logs")
       .then((frame) => {
         if (!disposed && !live && Array.isArray(frame.lines))
-          setLines(frame.lines.slice(-200));
+          setLines(frame.lines.slice(-MAX_LOG_LINES));
       })
       .catch((cause) => {
         if (!disposed && !live) setError((cause as Error).message);
@@ -39,7 +46,7 @@ export default function RoleLogs({
         const frame = JSON.parse(event.data) as LogFrame;
         if (!Array.isArray(frame.lines)) throw new Error("日志格式无效");
         live = true;
-        setLines(frame.lines.slice(-200));
+        setLines(frame.lines.slice(-MAX_LOG_LINES));
         setError("");
         setConnected(true);
       } catch {
@@ -59,23 +66,87 @@ export default function RoleLogs({
     };
   }, [role, active]);
 
+  const visibleLines = useMemo(
+    () => visibleLinesAfterClear(lines, clearedAnchor),
+    [lines, clearedAnchor],
+  );
+  const visibleText = visibleLines.join("\n");
+  const { containerRef, following, hasNew, onScroll, followBottom } =
+    useAutoScroll<HTMLPreElement>(visibleText);
+
+  function clearView() {
+    setClearedAnchor(lines.slice());
+    followBottom();
+  }
+
+  function restoreView() {
+    setClearedAnchor(null);
+    followBottom();
+  }
+
+  const limitText =
+    clearedAnchor !== null
+      ? `已清屏 · 新产生 ${visibleLines.length} 行（窗口缓存 ${lines.length} / ${MAX_LOG_LINES} 行）· ${LOG_ROTATION_SUMMARY}`
+      : `显示 ${visibleLines.length} / ${MAX_LOG_LINES} 行 · ${LOG_ROTATION_SUMMARY}`;
+
   return (
     <section className="panel log-panel" aria-labelledby={`${role}-logs`}>
       <div className="panel-heading">
-        <h2 id={`${role}-logs`}>日志</h2>
-        <span className={`stream-status ${connected ? "connected" : ""}`}>
-          {active ? (connected ? "实时" : "连接中") : "未运行"}
-        </span>
+        <div className="log-title">
+          <h2 id={`${role}-logs`}>日志</h2>
+          <span className={`stream-status ${connected ? "connected" : ""}`}>
+            {active ? (connected ? "实时" : "连接中") : "未运行"}
+          </span>
+        </div>
+        <div className="log-tools">
+          {!following && visibleLines.length > 0 && (
+            <button
+              type="button"
+              className={`button log-action ${hasNew ? "highlight" : ""}`}
+              onClick={followBottom}
+            >
+              {hasNew ? "有新日志 · 跳到最新 ↓" : "跳到最新 ↓"}
+            </button>
+          )}
+          {clearedAnchor !== null && (
+            <button
+              type="button"
+              className="button log-action"
+              onClick={restoreView}
+            >
+              恢复全部 ({lines.length})
+            </button>
+          )}
+          <button
+            type="button"
+            className="button log-action"
+            disabled={visibleLines.length === 0}
+            onClick={clearView}
+          >
+            清空显示
+          </button>
+        </div>
       </div>
       {error && (
         <p className="inline-error" role="alert">
           {error}
         </p>
       )}
-      <pre className="log-content">
-        {lines.length ? lines.join("\n") : "暂无日志"}
+      <pre
+        ref={containerRef}
+        className="log-content"
+        onScroll={onScroll}
+      >
+        {visibleText
+          ? visibleText
+          : clearedAnchor !== null
+            ? "已清空当前显示，等待新日志…"
+            : "暂无日志"}
       </pre>
-      <p className="log-footer">关闭或断开日志不会停止服务或任务。</p>
+      <div className="log-footer">
+        <span>{limitText}</span>
+        <span>关闭或断开日志不会停止服务或任务。</span>
+      </div>
     </section>
   );
 }

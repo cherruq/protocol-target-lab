@@ -28,15 +28,59 @@ pub const MODULE: ProtocolRoleModule = ProtocolRoleModule {
     service: Some(|| {
         crate::model::Instance::new("http-demo".into(), config::HttpConfig::default())
     }),
+    init: None,
+    stop_all: None,
+    logs: Some(managed::logs),
     details: Some(details),
     schema: Some(schema),
     invoke: managed::invoke_managed_role,
     describe,
 };
 pub mod config;
-use crate::shared::managed;
-fn details(_: &crate::manager::Manager, data: &crate::manager::Data) -> Value {
-    let mut d = managed::details(data, MODULE.entry);
+use crate::shared::managed::{self, ManagedConfig};
+impl ManagedConfig for config::HttpConfig {
+    const ROLE_ID: &'static str = MODULE.entry.role_id;
+    fn validate(&self) -> anyhow::Result<()> {
+        config::HttpConfig::validate(self)
+    }
+    fn patch(&self, value: Value) -> anyhow::Result<Self> {
+        config::HttpConfig::patch(self, value)
+    }
+    fn connection(&self) -> Value {
+        connection(self)
+    }
+    fn verification(&self) -> Value {
+        verification()
+    }
+    fn matches_resource(&self, value: &Value) -> bool {
+        runtime::matches_resource(self, value)
+    }
+    fn service_args(&self, image: String, args: &mut Vec<String>) -> anyhow::Result<()> {
+        runtime::service_args(self, image, args);
+        Ok(())
+    }
+    fn probe<'a>(
+        &'a self,
+        deployment: &'a str,
+        instance: &'a str,
+        source_id: &'a str,
+    ) -> futures_util::future::BoxFuture<'a, anyhow::Result<()>> {
+        Box::pin(runtime::probe(self, deployment, instance, source_id))
+    }
+    fn check_candidate<'a>(
+        &'a self,
+        own: Option<&'a Self>,
+        _own_id: Option<&'a str>,
+    ) -> futures_util::future::BoxFuture<'a, anyhow::Result<()>> {
+        Box::pin(runtime::preflight(self, own))
+    }
+}
+fn details(
+    _: &crate::manager::Manager,
+    data: &crate::manager::Data,
+    image_error: Option<&str>,
+) -> Value {
+    let mut d = managed::details(data, MODULE.entry, image_error);
     d["implementation"] = json!("controlled responder");
     d["supported_methods"] = json!(config::HTTP_METHODS);
     d

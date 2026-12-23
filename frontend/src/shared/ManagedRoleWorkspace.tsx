@@ -13,6 +13,7 @@ import {
   type Feedback,
 } from "./lifecycle";
 import type { PageProps } from "../framework/page";
+import { roleStatusDisplay } from "../framework/role-navigation";
 import RoleLogs from "./RoleLogs";
 import { invokeRole, submitRole } from "../framework/role-api";
 
@@ -163,12 +164,17 @@ function Managed<C>({
       setBusy("");
     }
   }
+  const workspaceState = roleStatusDisplay(
+    workspace.status,
+    Boolean(workspace.error),
+  );
   const status: ReactNode = (
-    <span className="subtle-pill">
+    <span className={`subtle-pill is-${workspaceState.tone}`}>
       <span
-        className={`status-dot ${workspace.status === "running" ? "online" : "offline"}`}
+        className={`status-dot is-${workspaceState.tone}`}
+        aria-hidden="true"
       />
-      {workspace.status}
+      {workspaceState.label}
     </span>
   );
   const logs = (

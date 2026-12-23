@@ -29,6 +29,8 @@ class Boundaries(unittest.TestCase):
             ("packaging/debian/postrm", 'rm -f "$state/sample-private.json"'),
             ("scripts/deploy.sh", 'if [[ $role == sample_peer ]]; then run; fi'),
             ("scripts/smoke.sh", "case $role in sample_service) run ;; esac"),
+            ("backend/src/api.rs", ".merge(crate::protocols::sample::common::routes())"),
+            ("frontend/src/product.ts", 'export const defaultRole = "sample_peer";'),
             ("frontend/src/pages.ts", 'if (id === "sample_peer") return 45;'),
             ("backend/src/protocols/sample/sample_peer/mod.rs", "use crate::protocols::sample::sample_service;"),
             ("frontend/src/protocols/sample/sample_peer/Page.tsx", 'import x from "../sample_service/x";'),

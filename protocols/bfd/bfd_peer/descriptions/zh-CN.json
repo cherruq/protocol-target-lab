@@ -1,45 +1,34 @@
 [
   {
-    "id": "bfd.overview.app.027",
-    "section": "overview",
-    "topic": "协议能力与范围",
-    "text": " · IPv4 单跳异步"
-  },
-  {
     "id": "bfd.overview.app.041",
     "section": "overview",
     "topic": "协议能力与范围",
-    "text": "服务自主运行并维持一个固定对端会话。Down 是合法监测状态，不等于本地服务故障；ALL 只验证当前生效场景两个新鲜轮次，不自动切换六种模式。"
+    "text": "IPv4 单跳主动异步 BFD Control 对等端（固定 UDP 3784，24 字节无认证，校验实际入向 TTL 255 与接口）。服务自主维持一个固定对端会话；Down 是合法监测状态，不等于本地服务故障。不支持 Echo、认证、Demand、多跳、IPv6 或路由收敛集成。"
   },
   {
     "id": "bfd.connection.app.065",
     "section": "connection",
-    "topic": "连接与接入",
-    "text": "仅测试当前生效模式，每次两个新鲜会话轮次；不会切换或代测其他模式。测试要求对端 IP 已属于执行主机，且该地址 UDP 3784 无其他主站占用；LAN 对端在远机时，本机测试会明确拒绝，不自动配置 IP 或 SSH。故障验证同时核对实际接收报文与私有只读场景证据。"
+    "topic": "对端与内置测试边界",
+    "text": "仅测试当前生效模式，每次运行两个新鲜会话轮次，不会自动切换六种模式。内置客户端要求对端 IP 已属于执行主机且 UDP 3784 未被占用；LAN 对端在远机时，本机测试会明确拒绝，不自动配置 IP 或 SSH。"
   },
   {
     "id": "bfd.connection.app.072",
     "section": "connection",
-    "topic": "连接与接入",
-    "text": "固定控制端口3784；目标接口与异机客户端接口须各自在对应主机核对。"
-  },
-  {
-    "id": "bfd.configuration.bfdconfigform.001",
-    "section": "configuration",
-    "topic": "配置说明",
-    "text": "IPv4 单跳异步 BFD · 固定 UDP 3784"
+    "topic": "端口与接口",
+    "text": "固定控制端口 UDP 3784；目标宿主机接口与异机客户端接口须各自在对应主机核对。"
   },
   {
     "id": "bfd.configuration.bfdconfigform.002",
     "section": "configuration",
-    "topic": "配置说明",
-    "text": "本地主动角色，24 字节无认证 Control。地址和接口必须已在实际机器上配置；保存仅校验格式，启动 / 重启前服务端会核对目标绑定地址、接口归属和端点占用。"
+    "topic": "端点与接口要求",
+    "text": "地址和接口必须已在实际机器上配置；保存仅校验格式，启动或重启前服务端会核对目标绑定地址、接口归属和端点占用。"
   },
   {
     "id": "bfd.configuration.bfdconfigform.003",
     "section": "configuration",
     "topic": "配置说明",
-    "text": "明确单播地址，两端须不同；不允许 0.0.0.0。"
+    "text": "明确单播地址，两端须不同；不允许 0.0.0.0。",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfdconfigform.004",
@@ -51,175 +40,38 @@
     "id": "bfd.configuration.bfdconfigform.005",
     "section": "configuration",
     "topic": "配置说明",
-    "text": "本地 discriminator"
-  },
-  {
-    "id": "bfd.configuration.bfdconfigform.006",
-    "section": "configuration",
-    "topic": "配置说明",
-    "text": "服务运行与对端会话 Up 分别显示。无真实对端时 Down 是正常监测状态；运行态轮询只读取目标状态，不创建 BFD 对端或发送业务探测。"
+    "text": "本地 discriminator",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfdconfigform.007",
     "section": "configuration",
-    "topic": "配置说明",
-    "text": "场景在每个新鲜对端身份完成双向 Up 后触发一次；同一身份恢复不会重新触发故障。ALL 仅验证当前已生效模式的全部阶段，运行两个新鲜会话轮次，不会执行其余五种模式。"
+    "topic": "场景触发规则",
+    "text": "场景在每个新鲜对端身份完成双向 Up 后触发一次；同一身份恢复不会重新触发故障。ALL 仅验证当前已生效模式的全部阶段（两个新鲜会话轮次），不会执行其余五种模式。"
   },
   {
     "id": "bfd.configuration.bfdconfigform.008",
     "section": "configuration",
-    "topic": "配置说明",
-    "text": "内置客户端要求对端地址已属于执行客户端的宿主机；远端 LAN 对端不能在目标本机伪造。接口、占用和测试时间预算不满足时会明确拒绝；合法的大间隔或过短故障窗口仍可能无法在有界测试中验收。"
-  },
-  {
-    "id": "bfd.configuration.bfdconfigform.009",
-    "section": "configuration",
-    "topic": "配置说明",
-    "text": "保存不自动应用，需显式运行或重启。此有限 profile 不含 Echo、认证、Demand、多跳、IPv6 或路由收敛集成；默认环回验证不代表 LAN 或物理故障验收。"
+    "topic": "验证预算约束",
+    "text": "接口、占用和测试时间预算不满足时会明确拒绝；合法的大间隔或过短故障窗口仍可能无法在有界测试中验收。"
   },
   {
     "id": "bfd.runtime.bfdruntimepanel.001",
     "section": "runtime",
-    "topic": "运行态与证据",
-    "text": "本地服务运行与真实对端会话分别核对。没有真实对端时 Down 不代表服务启动失败；私有观察器仅在受管容器身份核对后读取。"
-  },
-  {
-    "id": "bfd.runtime.bfdruntimepanel.002",
-    "section": "runtime",
-    "topic": "运行态与证据",
-    "text": "管理服务失联，运行态待确认。"
-  },
-  {
-    "id": "bfd.runtime.bfdruntimepanel.003",
-    "section": "runtime",
-    "topic": "运行态与证据",
-    "text": "服务未运行，实时会话状态不可用。"
-  },
-  {
-    "id": "bfd.runtime.bfdruntimepanel.004",
-    "section": "runtime",
-    "topic": "运行态与证据",
-    "text": "运行态样本已过期，当前会话待重新核对。"
-  },
-  {
-    "id": "bfd.runtime.bfdruntimepanel.005",
-    "section": "runtime",
-    "topic": "运行态与证据",
-    "text": "实时状态不可用。"
-  },
-  {
-    "id": "bfd.runtime.bfdruntimepanel.006",
-    "section": "runtime",
-    "topic": "运行态与证据",
-    "text": "正在读取真实会话状态…"
+    "topic": "运行态观测",
+    "text": "本地服务运行与真实对端会话分别核对。无真实对端时 Down 不代表启动失败；运行态轮询只读取受管容器的私有只读状态，不创建 BFD 对端或发送业务探测。"
   },
   {
     "id": "bfd.runtime.bfdruntimepanel.007",
     "section": "runtime",
-    "topic": "运行态与证据",
-    "text": "发送计数只证明成功提交本地 socket，不替代对端实际收到的证据。接收有效性与故障窗口以真实报文和当前 epoch 为准。"
+    "topic": "计数与证据边界",
+    "text": "发送计数只证明成功提交本地 socket，不替代对端实际收到的证据；接收有效性与故障窗口以真实报文和当前 epoch 为准。"
   },
   {
-    "id": "shared.verification.protocolclienttests.001",
+    "id": "bfd.verification.summary",
     "section": "verification",
-    "topic": "测试与判定",
-    "text": "结构化收发记录；报文预览、原始长度和截断标记以记录字段为准。"
-  },
-  {
-    "id": "shared.verification.protocolclienttests.002",
-    "section": "verification",
-    "topic": "测试与判定",
-    "text": "显示摘要已截断，结构化记录原长"
-  },
-  {
-    "id": "shared.verification.protocolclienttests.003",
-    "section": "verification",
-    "topic": "测试与判定",
-    "text": "个字符；完整结果可下载 JSON 报告。"
-  },
-  {
-    "id": "shared.verification.protocolclienttests.004",
-    "section": "verification",
-    "topic": "测试与判定",
-    "text": "未取得此方向的收发摘要。"
-  },
-  {
-    "id": "shared.verification.protocolclienttests.007",
-    "section": "verification",
-    "topic": "测试与判定",
-    "text": "使用当前生效参数，在目标宿主机运行一次性客户端容器，核对实际协议收发。此测试不能替代跨节点验收。"
-  },
-  {
-    "id": "shared.verification.protocolclienttests.008",
-    "section": "verification",
-    "topic": "测试与判定",
-    "text": "存在未应用的配置；测试使用当前生效快照，不会自动保存或重启协议服务。"
-  },
-  {
-    "id": "shared.verification.protocolclienttests.009",
-    "section": "verification",
-    "topic": "测试与判定",
-    "text": "启动 "
-  },
-  {
-    "id": "shared.verification.protocolclienttests.010",
-    "section": "verification",
-    "topic": "测试与判定",
-    "text": " 服务并确认运行就绪后，可发起客户端测试。"
-  },
-  {
-    "id": "shared.verification.protocolclienttests.011",
-    "section": "verification",
-    "topic": "测试与判定",
-    "text": "本次发起出现错误。下方为当前保留结果（测试ID "
-  },
-  {
-    "id": "shared.verification.protocolclienttests.012",
-    "section": "verification",
-    "topic": "测试与判定",
-    "text": "），不能把它当作这次新请求已通过；请求超时也不代表一定未受理，请按测试ID核对。"
-  },
-  {
-    "id": "shared.verification.protocolclienttests.013",
-    "section": "verification",
-    "topic": "测试与判定",
-    "text": "此结果来自先前的被测容器，不代表当前协议服务的新状态。"
-  },
-  {
-    "id": "shared.verification.protocolclienttests.014",
-    "section": "verification",
-    "topic": "测试与判定",
-    "text": "实际完成且具完整证据的交换："
-  },
-  {
-    "id": "shared.verification.protocolclienttests.015",
-    "section": "verification",
-    "topic": "测试与判定",
-    "text": "未提供"
-  },
-  {
-    "id": "shared.verification.protocolclienttests.016",
-    "section": "verification",
-    "topic": "测试与判定",
-    "text": "次；计划次数不计为完成。"
-  },
-  {
-    "id": "shared.verification.protocolclienttests.018",
-    "section": "verification",
-    "topic": "测试与判定",
-    "text": "正在发送请求并收集实际协议响应，结果将自动刷新。"
-  },
-  {
-    "id": "shared.verification.protocolclienttests.019",
-    "section": "verification",
-    "topic": "测试与判定",
-    "text": "没有可展示的逐项结果，请查看本次状态与错误原因。"
-  },
-  {
-    "id": "shared.verification.protocolclienttests.020",
-    "section": "verification",
-    "topic": "测试与判定",
-    "text": "尚无客户端测试结果。仅保留当前或最后一次测试，不保存历史记录。"
+    "topic": "内置场景验证",
+    "text": "使用当前生效配置在宿主机启动一次性对端容器完成两个新鲜会话轮次，并同步核对实际报文与私有只读观测证据；默认环回验证不代表跨物理设备或 LAN 验收。"
   },
   {
     "id": "bfd.configuration.bfd-config.001",
@@ -229,7 +81,8 @@
     "choice": {
       "group": "mode_labels",
       "value": "normal"
-    }
+    },
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfd-config.002",
@@ -239,7 +92,8 @@
     "choice": {
       "group": "mode_labels",
       "value": "poll"
-    }
+    },
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfd-config.003",
@@ -249,7 +103,8 @@
     "choice": {
       "group": "mode_labels",
       "value": "quiet"
-    }
+    },
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfd-config.004",
@@ -259,7 +114,8 @@
     "choice": {
       "group": "mode_labels",
       "value": "wrong-your"
-    }
+    },
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfd-config.005",
@@ -269,7 +125,8 @@
     "choice": {
       "group": "mode_labels",
       "value": "ttl254"
-    }
+    },
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfd-config.006",
@@ -279,7 +136,8 @@
     "choice": {
       "group": "mode_labels",
       "value": "short"
-    }
+    },
+    "ui_only": true
   },
   {
     "id": "bfd.verification.bfd-config.007",
@@ -289,7 +147,8 @@
     "choice": {
       "group": "case_labels",
       "value": "NORMAL"
-    }
+    },
+    "ui_only": true
   },
   {
     "id": "bfd.verification.bfd-config.008",
@@ -299,7 +158,8 @@
     "choice": {
       "group": "case_labels",
       "value": "POLL"
-    }
+    },
+    "ui_only": true
   },
   {
     "id": "bfd.verification.bfd-config.009",
@@ -309,7 +169,8 @@
     "choice": {
       "group": "case_labels",
       "value": "QUIET"
-    }
+    },
+    "ui_only": true
   },
   {
     "id": "bfd.verification.bfd-config.010",
@@ -319,7 +180,8 @@
     "choice": {
       "group": "case_labels",
       "value": "WRONG_YOUR"
-    }
+    },
+    "ui_only": true
   },
   {
     "id": "bfd.verification.bfd-config.011",
@@ -329,7 +191,8 @@
     "choice": {
       "group": "case_labels",
       "value": "TTL254"
-    }
+    },
+    "ui_only": true
   },
   {
     "id": "bfd.verification.bfd-config.012",
@@ -339,7 +202,8 @@
     "choice": {
       "group": "case_labels",
       "value": "SHORT"
-    }
+    },
+    "ui_only": true
   },
   {
     "id": "bfd.verification.bfd-config.013",
@@ -349,400 +213,346 @@
     "choice": {
       "group": "case_labels",
       "value": "ALL"
-    }
+    },
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfd-config.014",
     "section": "configuration",
     "topic": "配置说明",
-    "text": " / Up后 "
+    "text": " / Up后 ",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfd-config.015",
     "section": "configuration",
     "topic": "配置说明",
-    "text": " / 持续 "
+    "text": " / 持续 ",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfd-config.016",
     "section": "configuration",
     "topic": "配置说明",
-    "text": ":3784 · 目标接口 "
+    "text": ":3784 · 目标接口 ",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfd-config.017",
     "section": "configuration",
     "topic": "配置说明",
-    "text": " · 源端口 "
+    "text": " · 源端口 ",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfd-config.018",
     "section": "configuration",
     "topic": "配置说明",
-    "text": " μs · 检测倍数 "
+    "text": " μs · 检测倍数 ",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfd-config.019",
     "section": "configuration",
     "topic": "配置说明",
-    "text": " 场景完整验证（2轮 · 测试时生效快照）"
+    "text": " 场景完整验证（2轮 · 测试时生效快照）",
+    "ui_only": true
   },
   {
     "id": "bfd.overview.bfd-runtime.001",
     "section": "runtime",
-    "topic": "协议能力与范围",
+    "topic": "运行态与证据",
     "text": "Up（双向建立）",
     "choice": {
       "group": "mode_labels",
       "value": "Up"
-    }
+    },
+    "ui_only": true
   },
   {
     "id": "bfd.overview.bfd-runtime.002",
     "section": "runtime",
-    "topic": "协议能力与范围",
+    "topic": "运行态与证据",
     "text": "Down（未建立）",
     "choice": {
       "group": "mode_labels",
       "value": "Down"
-    }
+    },
+    "ui_only": true
   },
   {
     "id": "bfd.overview.bfd-runtime.003",
     "section": "runtime",
-    "topic": "协议能力与范围",
+    "topic": "运行态与证据",
     "text": "Init（协商中）",
     "choice": {
       "group": "mode_labels",
       "value": "Init"
-    }
+    },
+    "ui_only": true
   },
   {
     "id": "bfd.overview.bfd-runtime.004",
     "section": "runtime",
-    "topic": "协议能力与范围",
+    "topic": "运行态与证据",
     "text": "AdminDown（管理停止）",
     "choice": {
       "group": "mode_labels",
       "value": "AdminDown"
-    }
+    },
+    "ui_only": true
   },
   {
     "id": "bfd.overview.bfd-runtime.005",
     "section": "runtime",
-    "topic": "协议能力与范围",
+    "topic": "运行态与证据",
     "text": "无诊断",
     "choice": {
       "group": "mode_labels",
-      "value": 0
-    }
+      "value": "0"
+    },
+    "ui_only": true
   },
   {
     "id": "bfd.overview.bfd-runtime.006",
     "section": "runtime",
-    "topic": "协议能力与范围",
+    "topic": "运行态与证据",
     "text": "控制检测超时",
     "choice": {
       "group": "mode_labels",
-      "value": 1
-    }
+      "value": "1"
+    },
+    "ui_only": true
   },
   {
     "id": "bfd.overview.bfd-runtime.007",
     "section": "runtime",
-    "topic": "协议能力与范围",
+    "topic": "运行态与证据",
     "text": "Echo 失败",
     "choice": {
       "group": "mode_labels",
-      "value": 2
-    }
+      "value": "2"
+    },
+    "ui_only": true
   },
   {
     "id": "bfd.overview.bfd-runtime.008",
     "section": "runtime",
-    "topic": "协议能力与范围",
+    "topic": "运行态与证据",
     "text": "对端报告会话 Down",
     "choice": {
       "group": "mode_labels",
-      "value": 3
-    }
+      "value": "3"
+    },
+    "ui_only": true
   },
   {
     "id": "bfd.overview.bfd-runtime.009",
     "section": "runtime",
-    "topic": "协议能力与范围",
+    "topic": "运行态与证据",
     "text": "转发平面重置",
     "choice": {
       "group": "mode_labels",
-      "value": 4
-    }
+      "value": "4"
+    },
+    "ui_only": true
   },
   {
     "id": "bfd.overview.bfd-runtime.010",
     "section": "runtime",
-    "topic": "协议能力与范围",
+    "topic": "运行态与证据",
     "text": "路径 Down",
     "choice": {
       "group": "mode_labels",
-      "value": 5
-    }
+      "value": "5"
+    },
+    "ui_only": true
   },
   {
     "id": "bfd.overview.bfd-runtime.011",
     "section": "runtime",
-    "topic": "协议能力与范围",
+    "topic": "运行态与证据",
     "text": "连接路径 Down",
     "choice": {
       "group": "mode_labels",
-      "value": 6
-    }
+      "value": "6"
+    },
+    "ui_only": true
   },
   {
     "id": "bfd.overview.bfd-runtime.012",
     "section": "runtime",
-    "topic": "协议能力与范围",
+    "topic": "运行态与证据",
     "text": "管理停止",
     "choice": {
       "group": "mode_labels",
-      "value": 7
-    }
+      "value": "7"
+    },
+    "ui_only": true
   },
   {
     "id": "bfd.overview.bfd-runtime.013",
     "section": "runtime",
-    "topic": "协议能力与范围",
+    "topic": "运行态与证据",
     "text": "反向连接路径 Down",
     "choice": {
       "group": "mode_labels",
-      "value": 8
-    }
-  },
-  {
-    "id": "bfd.overview.app.085",
-    "section": "overview",
-    "topic": "协议能力与范围",
-    "text": "固定对端与场景"
-  },
-  {
-    "id": "bfd.overview.app.119",
-    "section": "overview",
-    "topic": "协议能力与范围",
-    "text": "24字节 · 无认证"
+      "value": "8"
+    },
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfdconfigform.010",
     "section": "configuration",
     "topic": "配置与参数",
-    "text": "目标绑定 IPv4"
+    "text": "目标绑定 IPv4",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfdconfigform.011",
     "section": "configuration",
     "topic": "配置与参数",
-    "text": "固定对端 IPv4"
+    "text": "固定对端 IPv4",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfdconfigform.012",
     "section": "configuration",
     "topic": "配置与参数",
-    "text": "目标宿主机接口"
+    "text": "目标宿主机接口",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfdconfigform.013",
     "section": "configuration",
     "topic": "配置与参数",
-    "text": "稳定源 UDP 端口"
+    "text": "稳定源 UDP 端口",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfdconfigform.014",
     "section": "configuration",
     "topic": "配置与参数",
-    "text": "最小发送间隔（微秒）"
+    "text": "最小发送间隔（微秒）",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfdconfigform.015",
     "section": "configuration",
     "topic": "配置与参数",
-    "text": "最小接收间隔（微秒）"
+    "text": "最小接收间隔（微秒）",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfdconfigform.016",
     "section": "configuration",
     "topic": "配置与参数",
-    "text": "检测倍数"
+    "text": "检测倍数",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfdconfigform.017",
     "section": "configuration",
     "topic": "配置与参数",
-    "text": "目标场景"
+    "text": "目标场景",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfdconfigform.018",
     "section": "configuration",
     "topic": "配置与参数",
-    "text": "双向 Up 后延迟（毫秒）"
+    "text": "双向 Up 后延迟（毫秒）",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfdconfigform.019",
     "section": "configuration",
     "topic": "配置与参数",
-    "text": "故障窗口持续时间（毫秒）"
-  },
-  {
-    "id": "bfd.runtime.bfdruntimepanel.008",
-    "section": "runtime",
-    "topic": "运行态与证据",
-    "text": "约每2秒更新 · 不发送探测"
-  },
-  {
-    "id": "bfd.runtime.bfdruntimepanel.009",
-    "section": "runtime",
-    "topic": "运行态与证据",
-    "text": "对端状态 / discriminator"
-  },
-  {
-    "id": "bfd.runtime.bfdruntimepanel.010",
-    "section": "runtime",
-    "topic": "运行态与证据",
-    "text": "主循环心跳距今（保守估计）"
-  },
-  {
-    "id": "bfd.runtime.bfdruntimepanel.011",
-    "section": "runtime",
-    "topic": "运行态与证据",
-    "text": "协商发送 / 接收检测"
-  },
-  {
-    "id": "bfd.runtime.bfdruntimepanel.012",
-    "section": "runtime",
-    "topic": "运行态与证据",
-    "text": "场景次数与 Poll"
-  },
-  {
-    "id": "bfd.runtime.bfdruntimepanel.013",
-    "section": "runtime",
-    "topic": "运行态与证据",
-    "text": " · Poll 已发起"
-  },
-  {
-    "id": "bfd.runtime.bfdruntimepanel.014",
-    "section": "runtime",
-    "topic": "运行态与证据",
-    "text": "会话 epoch / peer discriminator"
-  },
-  {
-    "id": "bfd.runtime.bfdruntimepanel.015",
-    "section": "runtime",
-    "topic": "运行态与证据",
-    "text": "接收总数 / 有效 / 拒绝"
-  },
-  {
-    "id": "bfd.runtime.bfdruntimepanel.016",
-    "section": "runtime",
-    "topic": "运行态与证据",
-    "text": "周期发送 / Final / 抑制"
+    "text": "故障窗口持续时间（毫秒）",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfd-config.020",
     "section": "configuration",
     "topic": "配置与参数",
-    "text": "BFD 必须含固定 profile、完整10字段及与模式匹配的场景字段；不能含额外字段。"
+    "text": "BFD 必须含固定 profile、完整10字段及与模式匹配的场景字段；不能含额外字段。",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfd-config.021",
     "section": "configuration",
     "topic": "配置与参数",
-    "text": "绑定地址与对端地址必须是两个不同的明确单播 IPv4 地址，不能使用通配、组播或广播地址。"
+    "text": "绑定地址与对端地址必须是两个不同的明确单播 IPv4 地址，不能使用通配、组播或广播地址。",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfd-config.022",
     "section": "configuration",
     "topic": "配置与参数",
-    "text": "目标接口名须为1～15个 ASCII 字符，以字母、数字或下划线开头，其余仅可含字母、数字、下划线、点、连字符。"
+    "text": "目标接口名须为1～15个 ASCII 字符，以字母、数字或下划线开头，其余仅可含字母、数字、下划线、点、连字符。",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfd-config.023",
     "section": "configuration",
     "topic": "配置与参数",
-    "text": "源 UDP 端口"
+    "text": "源 UDP 端口",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfd-config.024",
     "section": "configuration",
     "topic": "配置与参数",
-    "text": "本地 discriminator"
+    "text": "本地 discriminator",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfd-config.025",
     "section": "configuration",
     "topic": "配置与参数",
-    "text": "最小发送间隔"
+    "text": "最小发送间隔",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfd-config.026",
     "section": "configuration",
     "topic": "配置与参数",
-    "text": "最小接收间隔"
+    "text": "最小接收间隔",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfd-config.027",
     "section": "configuration",
     "topic": "配置与参数",
-    "text": "检测倍数"
+    "text": "检测倍数",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfd-config.028",
     "section": "configuration",
     "topic": "配置与参数",
-    "text": "必须是 "
+    "text": "必须是 ",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfd-config.029",
     "section": "configuration",
     "topic": "配置与参数",
-    "text": " 之间的整数。"
+    "text": " 之间的整数。",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfd-config.030",
     "section": "configuration",
     "topic": "配置与参数",
-    "text": "Up 后延迟须为0～3600000之间的整毫秒数。"
+    "text": "Up 后延迟须为0～3600000之间的整毫秒数。",
+    "ui_only": true
   },
   {
     "id": "bfd.configuration.bfd-config.031",
     "section": "configuration",
     "topic": "配置与参数",
-    "text": "故障持续时间须为1～3600000之间的整毫秒数。"
-  },
-  {
-    "id": "bfd.configuration.app.166",
-    "section": "configuration",
-    "topic": "配置与参数",
-    "text": "固定对端、时序与场景"
-  },
-  {
-    "id": "bfd.connection.app.220",
-    "section": "connection",
-    "topic": "连接与接入",
-    "text": "BFD 当前模式客户端"
-  },
-  {
-    "id": "bfd.connection.app.240",
-    "section": "connection",
-    "topic": "连接与接入",
-    "text": "等待管理服务提供 BFD 接入命令。"
-  },
-  {
-    "id": "bfd.overview.app.263",
-    "section": "overview",
-    "topic": "协议能力与范围",
-    "text": "BFD · IPv4 单跳异步"
-  },
-  {
-    "id": "bfd.overview.app.264",
-    "section": "overview",
-    "topic": "协议能力与范围",
-    "text": "固定对端 · 自主会话 · UDP3784"
+    "text": "故障持续时间须为1～3600000之间的整毫秒数。",
+    "ui_only": true
   }
 ]

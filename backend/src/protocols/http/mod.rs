@@ -9,4 +9,5 @@ pub static PROTOCOL: LazyLock<Protocol> = LazyLock::new(|| {
         include_str!("../../../../protocols/http/manifest.json"),
         None,
     )
+    .with_routes(common::routes)
 });

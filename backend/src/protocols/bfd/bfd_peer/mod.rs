@@ -26,15 +26,58 @@ pub const MODULE: ProtocolRoleModule = ProtocolRoleModule {
     },
     page: "bfd_peer",
     service: Some(|| crate::model::Instance::new("bfd-demo".into(), config::BfdConfig::default())),
+    init: None,
+    stop_all: None,
+    logs: Some(managed::logs),
     details: Some(details),
     schema: Some(schema),
     invoke,
     describe,
 };
 pub mod config;
-use crate::shared::managed;
-fn details(_: &crate::manager::Manager, data: &crate::manager::Data) -> Value {
-    let mut d = managed::details(data, MODULE.entry);
+use crate::shared::managed::{self, ManagedConfig};
+impl ManagedConfig for config::BfdConfig {
+    const ROLE_ID: &'static str = MODULE.entry.role_id;
+    fn validate(&self) -> anyhow::Result<()> {
+        config::BfdConfig::validate(self)
+    }
+    fn patch(&self, value: Value) -> anyhow::Result<Self> {
+        config::BfdConfig::patch(self, value)
+    }
+    fn connection(&self) -> Value {
+        connection(self)
+    }
+    fn verification(&self) -> Value {
+        verification(self)
+    }
+    fn matches_resource(&self, value: &Value) -> bool {
+        config::container_matches(value)
+    }
+    fn service_args(&self, image: String, args: &mut Vec<String>) -> anyhow::Result<()> {
+        runtime::service_args(self, image, args)
+    }
+    fn probe<'a>(
+        &'a self,
+        deployment: &'a str,
+        instance: &'a str,
+        source_id: &'a str,
+    ) -> futures_util::future::BoxFuture<'a, anyhow::Result<()>> {
+        Box::pin(runtime::probe(self, deployment, instance, source_id))
+    }
+    fn check_candidate<'a>(
+        &'a self,
+        own: Option<&'a Self>,
+        own_id: Option<&'a str>,
+    ) -> futures_util::future::BoxFuture<'a, anyhow::Result<()>> {
+        Box::pin(config::preflight(self, own, own_id))
+    }
+}
+fn details(
+    _: &crate::manager::Manager,
+    data: &crate::manager::Data,
+    image_error: Option<&str>,
+) -> Value {
+    let mut d = managed::details(data, MODULE.entry, image_error);
     d["implementation"] = json!("IPv4 single-hop active BFD Control");
     d["supported_transports"] = json!(["UDP"]);
     d["supported_features"] = json!([

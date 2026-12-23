@@ -25,27 +25,12 @@ pub fn published_module(id: &str) -> Option<&'static ProtocolRoleModule> {
 }
 
 pub async fn stop_all(deployment: &str) -> anyhow::Result<()> {
-    #[cfg(feature = "test-pair")]
-    test_pair::stop_all(deployment).await?;
-    http::http_client::workspace::clear_workers(deployment).await
-}
-
-pub struct State {
-    pub http_client: std::sync::Arc<http::http_client::workspace::Workspace>,
-    #[cfg(feature = "test-role")]
-    pub counter: std::sync::atomic::AtomicU64,
-}
-impl State {
-    pub fn new(settings: &crate::storage::Settings, deployment: &str) -> Self {
-        Self {
-            http_client: http::http_client::initialize(settings, deployment),
-            #[cfg(feature = "test-role")]
-            counter: Default::default(),
+    for module in MODULES {
+        if let Some(stop) = module.stop_all {
+            stop(deployment.to_owned()).await?;
         }
     }
-    pub async fn refresh(&self) {
-        self.http_client.refresh_image().await;
-    }
+    Ok(())
 }
 #[cfg(test)]
 mod tests {

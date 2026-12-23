@@ -26,20 +26,6 @@ pub fn service_args(
     Ok(())
 }
 
-use crate::model::ProtocolConfig;
-
-pub async fn check_candidate(
-    config: &BfdConfig,
-    own: Option<&ProtocolConfig>,
-    own_id: Option<&str>,
-) -> Result<()> {
-    let previous = match own {
-        Some(ProtocolConfig::Bfd(value)) => Some(value),
-        _ => None,
-    };
-    super::config::preflight(config, previous, own_id).await
-}
-
 pub async fn probe(
     config: &BfdConfig,
     deployment: &str,

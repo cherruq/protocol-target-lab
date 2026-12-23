@@ -1,4 +1,4 @@
-import { invokeRole } from "../framework/role-api";
+import { RoleApiError, invokeRole } from "../framework/role-api";
 import { useEffect, useState } from "react";
 import type { RuntimeEnvelope, RuntimeTarget } from "./runtime-status.ts";
 
@@ -38,7 +38,7 @@ export default function useRuntimeSnapshot<R>(
         if (!disposed) {
           setSnapshot(null);
           setError(
-            (cause as Error).name === "AbortError"
+            cause instanceof RoleApiError && cause.code === "timeout"
               ? "运行态读取超时，当前会话待确认。"
               : (cause as Error).message,
           );

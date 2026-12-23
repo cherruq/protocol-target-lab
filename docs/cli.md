@@ -46,14 +46,16 @@ view does not change the role's service or any running verification.
 | `environment`, `assets list` | Docker conditions and runtime image availability |
 | `describe ROLE_ID` | Module help and JSON request examples |
 | `schema ROLE_ID` | Module input schema |
-| `invoke ROLE_ID --input FILE` | Submit a JSON operation without protocol-specific flags |
-| `logs ROLE_ID [--follow]` | HTTP Server or BFD Peer log snapshots |
+| `invoke ROLE_ID --input FILE\|-` | Submit a JSON operation from a file or stdin without protocol-specific flags |
+| `logs ROLE_ID [--follow]` | Bounded or streaming log snapshots for roles that expose logs |
 
 The CLI writes one JSON object on stdout for ordinary calls. An `accepted`
 module reply is not the result of the task. Check the corresponding `status`
-or `verification.status` operation explicitly. If the CLI times out or loses
+or `verification.status` operation explicitly. `--timeout` bounds ordinary
+requests and log stream connection setup. If the CLI times out or loses
 its connection, the invocation outcome is unconfirmed; it does not look up or
-resubmit the request. Following logs is read-only; interrupt it with Ctrl+C.
+resubmit the request. Following logs is read-only and stays connected until
+interrupted with Ctrl+C or closed by the server.
 
 Local administration commands include `start`, `stop-all`, `status`,
 `assets import DIRECTORY`, and `--version`. They run on the installed host.

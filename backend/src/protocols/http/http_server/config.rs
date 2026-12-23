@@ -1,4 +1,5 @@
-use anyhow::{Result, bail};
+use crate::framework::Failure;
+use anyhow::Result;
 use serde::{Deserialize, Serialize};
 pub const MAX_RESPONSE_LENGTH: u32 = 1024 * 1024;
 pub const HTTP_METHODS: [&str; 7] = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
@@ -43,7 +44,7 @@ impl Default for HttpConfig {
 impl HttpConfig {
     pub fn patch(&self, value: serde_json::Value) -> Result<Self> {
         serde_json::from_value::<HttpConfigPatch>(value)
-            .map_err(|error| anyhow::anyhow!("config.patch: {error}"))?
+            .map_err(|error| Failure::invalid_input(format!("config.patch: {error}")))?
             .apply(self.clone())
     }
 
@@ -51,15 +52,21 @@ impl HttpConfig {
         let ip: std::net::Ipv4Addr = self
             .bind_ip
             .parse()
-            .map_err(|_| anyhow::anyhow!("config.bind_ip: expected an IPv4 address"))?;
+            .map_err(|_| Failure::invalid_input("config.bind_ip: expected an IPv4 address"))?;
         if ip.is_multicast() || ip.is_broadcast() {
-            bail!("config.bind_ip: expected a unicast or wildcard address");
+            return Err(Failure::invalid_input(
+                "config.bind_ip: expected a unicast or wildcard address",
+            ));
         }
         if self.port == 0 {
-            bail!("config.port: must be between 1 and 65535");
+            return Err(Failure::invalid_input(
+                "config.port: must be between 1 and 65535",
+            ));
         }
         if self.response_length > MAX_RESPONSE_LENGTH {
-            bail!("config.response_length: must be between 0 and 1048576 bytes");
+            return Err(Failure::invalid_input(
+                "config.response_length: must be between 0 and 1048576 bytes",
+            ));
         }
         Ok(())
     }
@@ -132,7 +139,9 @@ impl HttpConfigPatch {
             && self.response_mode.is_none()
             && self.tls_enabled.is_none()
         {
-            bail!("config.patch: provide at least one configuration field");
+            return Err(Failure::invalid_input(
+                "config.patch: provide at least one configuration field",
+            ));
         }
         if let Some(ip) = self.bind_ip {
             config.bind_ip = ip;
@@ -181,7 +190,10 @@ mod tests {
     #[test]
     fn legacy_http_response_body_is_rejected() {
         let raw = r#"{"bind_ip":"127.0.0.1","port":18090,"response_body":"hello"}"#;
-        assert!(serde_json::from_str::<ProtocolConfig>(raw).is_err());
+        assert!(
+            ProtocolConfig::deserialize_for("http_server", serde_json::from_str(raw).unwrap())
+                .is_err()
+        );
     }
 
     #[test]

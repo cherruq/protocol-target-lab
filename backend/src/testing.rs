@@ -1,5 +1,4 @@
-pub use crate::shared::verification_client::TestRequest;
-use crate::{docker, manager::Shared, model::ProtocolConfig};
+use crate::{docker, framework::Failure, manager::Shared, model::ProtocolConfig};
 use anyhow::{Context, Result, bail};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -25,7 +24,7 @@ pub struct TestRun {
     pub id: String,
     pub instance_id: String,
     #[serde(flatten)]
-    pub request: TestRequest,
+    pub request: Value,
     pub status: String,
     pub started_at: u64,
     pub finished_at: Option<u64>,
@@ -168,7 +167,12 @@ pub async fn reap_stale(manager: &Shared, deployment: &str) -> Result<()> {
     Ok(())
 }
 
-pub async fn begin(manager: &Shared, instance_id: &str, request: TestRequest) -> Result<()> {
+pub async fn begin(manager: &Shared, instance_id: &str, request: Value) -> Result<()> {
+    if !request.is_object() {
+        return Err(Failure::invalid_input(
+            "verification request must be a JSON object",
+        ));
+    }
     let control = manager.control(instance_id).await?;
     let (deployment, instance) = {
         let data = manager.data.lock().await;
@@ -178,33 +182,37 @@ pub async fn begin(manager: &Shared, instance_id: &str, request: TestRequest) ->
             .get(instance_id)
             .is_some_and(|test| test.status == "running")
         {
-            bail!("another client test is already running");
+            return Err(Failure::busy());
         }
         let instance = data
             .doc
             .instances
             .iter()
             .find(|instance| instance.id == instance_id)
-            .context("instance not found")?
+            .ok_or_else(|| Failure::not_found("instance not found"))?
             .clone();
         if !instance.enabled || instance.status != "running" || instance.current_operation.is_some()
         {
-            bail!("instance must be running and idle before client testing");
+            return Err(Failure::conflict(
+                "instance must be running and idle before client testing",
+            ));
         }
         (data.doc.deployment_id.clone(), instance)
     };
     let config = instance
         .applied_config
         .clone()
-        .context("instance has no applied configuration")?;
-    request.validate_for(&config)?;
+        .ok_or_else(|| Failure::conflict("instance has no applied configuration"))?;
+    crate::protocols::verification::validate_request(&config, &request)?;
     let resources =
         docker::active_service_resources(&deployment, instance_id, &instance.role_id).await?;
     if resources.len() != 1
         || !docker::running(&resources[0])
         || !docker::matches(&resources[0], &config)
     {
-        bail!("no unique running target matches the applied configuration");
+        return Err(Failure::conflict(
+            "no unique running target matches the applied configuration",
+        ));
     }
     let source_id = docker::container_id(&resources[0])?;
     let image_id = docker::prepare_image(
@@ -212,15 +220,23 @@ pub async fn begin(manager: &Shared, instance_id: &str, request: TestRequest) ->
         config.role_id(),
     )
     .await
-    .context("client image is unavailable; import the matching protocol image")?;
+    .map_err(|_| {
+        Failure::conflict("client image is unavailable; import the matching protocol image")
+    })?;
     let metadata: Vec<Value> =
         serde_json::from_str(&docker::cmd(&["image", "inspect", &image_id]).await?)?;
     let [metadata] = metadata.as_slice() else {
         bail!("expected exactly one client image")
     };
-    request
-        .preflight(&config, metadata, &resources[0], &image_id, &deployment)
-        .await?;
+    crate::protocols::verification::preflight_request(
+        &config,
+        &request,
+        metadata,
+        &resources[0],
+        &image_id,
+        &deployment,
+    )
+    .await?;
     cleanup_tests(&deployment, None, &[instance])
         .await
         .context("cannot clean previous client resources")?;
@@ -236,12 +252,7 @@ pub async fn begin(manager: &Shared, instance_id: &str, request: TestRequest) ->
 }
 
 impl TestRun {
-    fn new(
-        instance_id: &str,
-        request: TestRequest,
-        config: ProtocolConfig,
-        source_id: String,
-    ) -> Self {
+    fn new(instance_id: &str, request: Value, config: ProtocolConfig, source_id: String) -> Self {
         Self {
             id: uuid::Uuid::new_v4().to_string(),
             instance_id: instance_id.into(),
@@ -325,12 +336,14 @@ async fn spawn_test(
                 }
             }
         }
+        let label = run
+            .request
+            .get("method")
+            .and_then(Value::as_str)
+            .unwrap_or("verification");
         crate::manager::Manager::event(
             &mut data,
-            format!(
-                "{}: client {} test completed",
-                run.instance_id, run.request.method
-            ),
+            format!("{}: client {label} test completed", run.instance_id),
         );
     });
 }

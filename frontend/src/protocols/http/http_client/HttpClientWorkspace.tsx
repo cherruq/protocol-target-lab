@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { invokeRole, submitRole } from "../../../framework/role-api";
+import { useAutoScroll } from "../../../shared/useAutoScroll";
 import {
   clearCredentials,
   initialForm,
@@ -94,6 +95,24 @@ export default function HttpClientWorkspace({
   const run = state?.current;
   const active = run?.status === "running" || run?.status === "stopping";
   const limits = state?.limits;
+  const attemptCount = run?.attempts.length ?? 0;
+  const lastAttemptNumber =
+    attemptCount > 0 ? run?.attempts[attemptCount - 1]?.number ?? 0 : 0;
+  const attemptsKey = `${run?.status ?? ""}:${run?.started ?? 0}:${attemptCount}:${lastAttemptNumber}`;
+  const {
+    containerRef: attemptsRef,
+    following: followingAttempts,
+    hasNew: hasNewAttempts,
+    onScroll: onAttemptsScroll,
+    followBottom: followAttemptsBottom,
+  } = useAutoScroll<HTMLOListElement>(attemptsKey);
+  const previousAttemptCount = useRef(0);
+  useEffect(() => {
+    if (attemptCount < previousAttemptCount.current) {
+      followAttemptsBottom();
+    }
+    previousAttemptCount.current = attemptCount;
+  }, [attemptCount, followAttemptsBottom]);
 
   function edit(patch: Partial<RequestForm>) {
     edited.current = true;
@@ -139,6 +158,7 @@ export default function HttpClientWorkspace({
           ? "请求已受理，参数保存耐久性未确认。"
           : "请求已受理。",
       );
+      followAttemptsBottom();
       if (mounted.current) await refresh(true);
     } catch (cause) {
       if (mounted.current) setError((cause as Error).message);
@@ -276,7 +296,7 @@ export default function HttpClientWorkspace({
         <hr className="http-request-divider" />
         <div className="http-request-options">
           <label>
-            次数
+            次数（1–{limits?.max_count ?? 100}）
             <input
               type="number"
               min={1}
@@ -338,6 +358,23 @@ export default function HttpClientWorkspace({
       <section className="panel" aria-labelledby="http-client-result">
         <div className="panel-heading">
           <h2 id="http-client-result">请求结果</h2>
+          {run && run.attempts.length > 0 && (
+            <div className="http-result-tools">
+              {!followingAttempts ? (
+                <button
+                  type="button"
+                  className={`button http-follow-button ${hasNewAttempts ? "highlight" : ""}`}
+                  onClick={followAttemptsBottom}
+                >
+                  {hasNewAttempts ? "有新记录 · 跳到最新 ↓" : "跳到最新 ↓"}
+                </button>
+              ) : (
+                active && (
+                  <span className="http-follow-status">自动跟随最新</span>
+                )
+              )}
+            </div>
+          )}
         </div>
         {run ? (
           <>
@@ -351,17 +388,31 @@ export default function HttpClientWorkspace({
               <p className="muted">参数保存耐久性未确认。</p>
             )}
             {run.attempts.length > 0 && (
-              <ol className="http-attempt-list">
-                {run.attempts.map((attempt) => (
-                  <li key={attempt.number}>
-                    {attempt.status_code != null
-                      ? `HTTP ${attempt.status_code}`
-                      : "未收到 HTTP 响应"}
-                    {" · "}
-                    {attempt.elapsed_ms} ms
-                    {attempt.error && ` · ${attempt.error.message}`}
-                  </li>
-                ))}
+              <ol
+                ref={attemptsRef}
+                className="http-attempt-list"
+                onScroll={onAttemptsScroll}
+              >
+                {run.attempts.map((attempt) => {
+                  const tone = attempt.error
+                    ? "http-attempt-error"
+                    : attempt.status_code != null && attempt.status_code >= 500
+                      ? "http-attempt-error"
+                      : attempt.status_code != null &&
+                          attempt.status_code >= 400
+                        ? "http-attempt-warn"
+                        : "http-attempt-ok";
+                  return (
+                    <li key={attempt.number} className={tone}>
+                      {attempt.status_code != null
+                        ? `HTTP ${attempt.status_code}`
+                        : "未收到 HTTP 响应"}
+                      {" · "}
+                      {attempt.elapsed_ms} ms
+                      {attempt.error && ` · ${attempt.error.message}`}
+                    </li>
+                  );
+                })}
               </ol>
             )}
             {run.last && (
