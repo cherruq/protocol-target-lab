@@ -27,6 +27,10 @@
     {
       "protocol": "telnet",
       "role_id": "telnet_server"
+    },
+    {
+      "protocol": "mqtt_sn",
+      "role_id": "mqtt_sn_gateway"
     }
   ],
   "test_roles": [

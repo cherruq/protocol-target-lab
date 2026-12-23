@@ -1,7 +1,8 @@
 use super::{
     bfd::bfd_peer::config::BfdConfig, dlt645::dlt645_meter::config::Dlt645Config,
-    http::http_server::config::HttpConfig, rtcp::rtcp_receiver::config::RtcpConfig,
-    rtp::rtp_receiver::config::RtpConfig, telnet::telnet_server::config::TelnetConfig,
+    http::http_server::config::HttpConfig, mqtt_sn::mqtt_sn_gateway::config::MqttSnConfig,
+    rtcp::rtcp_receiver::config::RtcpConfig, rtp::rtp_receiver::config::RtpConfig,
+    telnet::telnet_server::config::TelnetConfig,
 };
 use crate::{framework::Failure, shared::managed::ManagedConfig};
 use anyhow::Result;
@@ -106,4 +107,5 @@ managed_configs! {
     Rtp => RtpConfig,
     Rtcp => RtcpConfig,
     Telnet => TelnetConfig,
+    MqttSn => MqttSnConfig,
 }

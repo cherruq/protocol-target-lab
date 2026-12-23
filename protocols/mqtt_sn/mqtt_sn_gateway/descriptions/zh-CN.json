@@ -1,0 +1,93 @@
+[
+  {
+    "id": "mqtt_sn.overview.summary",
+    "section": "overview",
+    "topic": "协议能力与范围",
+    "text": "运行真实 Eclipse Paho MQTT-SN UDP 网关 1.5.1（含项目注册容量保护修正）与同容器私有环回 Mosquitto 2.0.18/full-v1 Broker，不依赖其他工作台。当前验证范围覆盖透明网关下的 QoS 1 端到端交付与真实组播 GWINFO 发现，不宣称 QoS 0/QoS 2、DTLS、串口传感网、聚合转发、鉴权或持久化。"
+  },
+  {
+    "id": "mqtt_sn.configuration.endpoints",
+    "section": "configuration",
+    "topic": "原生固定绑定与端口隔离",
+    "text": "Paho UDP 网关固定监听 0.0.0.0（宿主机全部 IPv4 接口），同容器私有 Broker 固定仅监听 127.0.0.1 TCP，均不提供任意 IP 选项。主 UDP 端口（默认 1884）与组播发现 UDP 端口（默认 1885）须为 1～65535 且互不相同；私有 Broker TCP 端口（默认 28897）可与 UDP 端口号相同，不隐式占用 1883。discovery_group 须为 IPv4 组播地址（224.0.0.0～239.255.255.255），gateway_id 范围 1～255。"
+  },
+  {
+    "id": "mqtt_sn.configuration.predefined_topics",
+    "section": "configuration",
+    "topic": "预定义主题约束",
+    "text": "支持 1～16 条全局预定义主题映射，topic_id（1～65534）与主题名各自唯一且区分大小写。主题名仅接受 1～128 字节可见 ASCII（0x21～0x7e），禁止空白字符、逗号、通配符 +/#、前导 $，以及保留给内置测试的 plab/test 及其下级命名空间。"
+  },
+  {
+    "id": "mqtt_sn.connection.access",
+    "section": "connection",
+    "topic": "网关接入与组播发现",
+    "text": "容器使用主机网络以保留原生组播发现；向网关主 UDP 端口发送 SEARCHGW 后，网关会从主 UDP 端口向配置的组播地址与发现端口发送 GWINFO，而非向请求源端口单播回复。内置测试保留客户端 ID plab-sn-normal 与 plab-sn-predef（及其短前缀匹配），外部手动测试请避免复用；也可通过 plabctl invoke mqtt_sn_gateway --input request.json 查询或触发验证。"
+  },
+  {
+    "id": "mqtt_sn.verification.scope",
+    "section": "verification",
+    "topic": "内置客户端测试",
+    "text": "内置同镜像客户端覆盖 CONNECT（CleanSession 建连与断开）、REGISTER_PUBLISH（动态注册 plab/test/<nonce> 并校验独立 MQTT 3.1.1 订阅者收到的 QoS 1 载荷）、PREDEFINED_PUBLISH（校验全部已配置预定义主题的真实 Broker 交付）及 DISCOVERY（组播 SEARCHGW/GWINFO 校验），每项连测两轮（ALL 共 8 项）。仅面向本机当前生效容器，不能替代跨节点验收。"
+  },
+  {
+    "id": "mqtt_sn.runtime.supervision",
+    "section": "runtime",
+    "topic": "双进程监管与注册容量保护",
+    "text": "非 root 容器（65532:65532）以私有 IPC 与私有 PID 命名空间同容器监管网关与私有 Broker，任一原生子进程异常退出均会同步停止对端并上报失败；原生客户端对象池容量为 64（非并发上限）。单会话注册表满 50 条后，受保护的原生处理器返回 TopicId=0 与拥塞码 0x01 的 REGACK，保留已有映射并避免空指针崩溃。"
+  },
+  {
+    "id": "mqtt_sn.verification.case.connect",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "连接与会话",
+    "choice": {
+      "group": "case_labels",
+      "value": "CONNECT"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mqtt_sn.verification.case.register_publish",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "注册主题与 QoS 1 交付",
+    "choice": {
+      "group": "case_labels",
+      "value": "REGISTER_PUBLISH"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mqtt_sn.verification.case.predefined_publish",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "预定义主题 QoS 1 交付",
+    "choice": {
+      "group": "case_labels",
+      "value": "PREDEFINED_PUBLISH"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mqtt_sn.verification.case.discovery",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "组播发现与 GWINFO",
+    "choice": {
+      "group": "case_labels",
+      "value": "DISCOVERY"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mqtt_sn.verification.case.all",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "全部测试（8 项）",
+    "choice": {
+      "group": "case_labels",
+      "value": "ALL"
+    },
+    "ui_only": true
+  }
+]

@@ -1,0 +1,67 @@
+{
+  "role_id": "mqtt_sn_gateway",
+  "docs": [
+    "docs/mqtt_sn.md",
+    "docs/mqtt_sn_acceptance.md"
+  ],
+  "tests": [
+    "tests/cases.py"
+  ],
+  "unit_tests": [
+    "worker/test_mqttsn.py"
+  ],
+  "worker": [
+    "worker/client.py",
+    "worker/mqtt_wire.py",
+    "worker/mqttsn_wire.py",
+    "worker/server.py"
+  ],
+  "image": {
+    "key": "PLAB_MQTTSN_IMAGE",
+    "reference": "protocol-target-lab/mqtt-sn:0.1.1",
+    "build_image": {
+      "reference": "protocol-target-lab/mqtt-sn-build:1.5.1",
+      "dockerfile": "image/build.Dockerfile"
+    },
+    "labels": {
+      "mqtt-sn-response-schema": "1",
+      "mqtt-sn-client-schema": "1",
+      "mqtt-sn-register-capacity": "bounded-v1",
+      "paho-mqtt-sn-version": "1.5.1",
+      "mqtt-sn-broker-packet-size": "full-v1"
+    },
+    "context": [
+      "image/base-image.lock",
+      "image/build.Dockerfile",
+      "image/dependencies.lock.json",
+      "image/third-party/mosquitto/LICENSE.txt",
+      "image/third-party/mosquitto/README.md",
+      "image/third-party/mosquitto/UTHASH-LICENSE.txt",
+      "image/third-party/mosquitto/UTLIST-LICENSE.txt",
+      "image/third-party/mosquitto/edl-v10",
+      "image/third-party/mosquitto/epl-v20",
+      "image/third-party/mosquitto/mosquitto-2.0.18.tar.gz",
+      "image/third-party/mosquitto/patches/0001-full-packet-size.patch",
+      "image/third-party/mosquitto/patches/README.md",
+      "image/third-party/mosquitto/patches/apply.py",
+      "image/third-party/mosquitto/patches/source.json",
+      "image/third-party/paho-mqtt-sn/LICENSE",
+      "image/third-party/paho-mqtt-sn/NOTICE",
+      "image/third-party/paho-mqtt-sn/README.md",
+      "image/third-party/paho-mqtt-sn/about.html",
+      "image/third-party/paho-mqtt-sn/edl-v10",
+      "image/third-party/paho-mqtt-sn/epl-v20",
+      "image/third-party/paho-mqtt-sn/notice.html",
+      "image/third-party/paho-mqtt-sn/paho-mqtt-sn-e1e1b733.tar.gz",
+      "image/third-party/paho-mqtt-sn/patches/0001-register-capacity.patch",
+      "image/third-party/paho-mqtt-sn/patches/README.md",
+      "image/third-party/paho-mqtt-sn/patches/apply.py",
+      "image/third-party/paho-mqtt-sn/patches/source.json"
+    ],
+    "shared": [
+      "LICENSE"
+    ],
+    "image_id": "mqtt_sn_gateway_runtime"
+  },
+  "matrix": "tests/cases.py"
+}

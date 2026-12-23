@@ -8,7 +8,7 @@ The CLI uses the same management HTTP endpoint as the Web workbench. Set
 ## Protocol role module calls
 
 Use the exact `role_id` from the catalog. The release contains `http_server`,
-`http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver` and `telnet_server`. For example, `plabctl describe http_client`
+`http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server` and `mqtt_sn_gateway`. For example, `plabctl describe http_client`
 reads the same information as `GET /api/protocols/http_client/description`.
 The role category `role`, protocol name `protocol` and instance `id` are
 separate fields. Use `POST /api/roles/{role_id}/invoke` for direct JSON calls.
@@ -64,5 +64,6 @@ See [HTTP Server](../protocols/http/http_server/docs/http.md),
 [BFD Peer](../protocols/bfd/bfd_peer/docs/bfd.md),
 [DL/T645 Meter](../protocols/dlt645/dlt645_meter/docs/dlt645.md),
 [RTP Receiver](../protocols/rtp/rtp_receiver/docs/rtp.md),
-[RTCP Receiver](../protocols/rtcp/rtcp_receiver/docs/rtcp.md) and
-[Telnet Server](../protocols/telnet/telnet_server/docs/telnet.md) for examples.
+[RTCP Receiver](../protocols/rtcp/rtcp_receiver/docs/rtcp.md),
+[Telnet Server](../protocols/telnet/telnet_server/docs/telnet.md) and
+[MQTT-SN Gateway](../protocols/mqtt_sn/mqtt_sn_gateway/docs/mqtt_sn.md) for examples.
