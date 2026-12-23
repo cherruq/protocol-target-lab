@@ -82,6 +82,8 @@ impl Protocol {
         protocol
     }
 
+    // Kept as part of the documented protocol framework contract for protocol-owned routes.
+    #[allow(dead_code)]
     pub fn with_routes(mut self, routes: ProtocolRoutes) -> Self {
         self.routes = Some(routes);
         self

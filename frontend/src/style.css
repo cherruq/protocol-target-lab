@@ -1595,6 +1595,68 @@ input[aria-invalid="true"] {
   border-radius: 3px;
 }
 
+.wire-summary dl {
+  margin: 0;
+  font-size: 11px;
+}
+
+.wire-summary dl > div {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.wire-summary dt {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.wire-summary dd {
+  margin: 0;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, monospace;
+}
+
+.wire-headers {
+  margin-top: 12px;
+}
+
+.wire-headers > summary {
+  font-size: 11px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.wire-body {
+  margin-top: 12px;
+}
+
+.wire-body > span,
+.wire-hash > span {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.wire-body > p {
+  font-size: 11px;
+  line-height: 1.8;
+  color: var(--warning-text);
+}
+
+.wire-hash {
+  margin-top: 12px;
+}
+
+.wire-hash code {
+  display: block;
+  margin-top: 7px;
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.8;
+}
+
 .connection-help {
   border-top: 1px solid var(--line);
 }

@@ -30,9 +30,9 @@
       "tests/http_smoke.py"
     ],
     "shared": [
-      "protocols/http/common/tls/lab.crt",
-      "protocols/http/common/tls/lab.key",
-      "protocols/http/common/tls/README.md"
+      "shared/tls/lab.crt",
+      "shared/tls/lab.key",
+      "shared/tls/README.md"
     ],
     "image_id": "http_server_runtime"
   },

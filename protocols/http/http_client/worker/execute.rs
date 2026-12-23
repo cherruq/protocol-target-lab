@@ -8,7 +8,7 @@ pub fn transport() -> Result<Client, reqwest::Error> {
 }
 
 pub fn client_builder() -> Result<reqwest::ClientBuilder, reqwest::Error> {
-    let lab = reqwest::Certificate::from_pem(include_bytes!("../../common/tls/lab.crt"))?;
+    let lab = reqwest::Certificate::from_pem(include_bytes!("../../../../shared/tls/lab.crt"))?;
     Ok(Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())

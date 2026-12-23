@@ -1,0 +1,82 @@
+[
+  {
+    "id": "dns.overview.summary",
+    "section": "overview",
+    "topic": "协议能力与范围",
+    "text": "标准模式运行真实、未修改的 dnsmasq 2.90 解析引擎，按已配置记录回答 A / AAAA，已知域名缺省类型返回 NODATA，未知域名返回 NXDOMAIN，不向公网递归转发；UDP 与 TCP 共用 DNS 端口，DNS over TLS（DoT）使用独立 TLS 端口。固定场景模式（legacy-fixtures）精确匹配预设请求字节并回放 57 个实验室报文（含畸形、截断、延迟、静默与受控 NOTIFY / UPDATE / DSO 响应），不代表真实区域更新或 DSO 订阅。"
+  },
+  {
+    "id": "dns.configuration.transports_and_ports",
+    "section": "configuration",
+    "topic": "监听地址、传输与 TLS 端口",
+    "text": "绑定地址须为单播 IPv4 或 0.0.0.0（默认 0.0.0.0），DNS 端口默认 15353，TLS 端口默认 1853，范围均为 1～65535。UDP、TCP 和 TLS 至少启用一种；同时启用 TCP 与 TLS 时两者端口必须不同。启用 TLS 使用内置公开实验室证书 lab.crt（主机名 protocol-target-lab.test），可从页面或 /api/tls/lab.crt 下载。"
+  },
+  {
+    "id": "dns.configuration.profiles_and_records",
+    "section": "configuration",
+    "topic": "响应模式与静态记录约束",
+    "text": "标准模式支持 1～32 条 A / AAAA 记录；域名须为 ASCII DNS 名称（每段 1～63 字符，总长不超过 253，不区分大小写，保存时去除末尾点），同名称同类型 RRset 最多 16 条且 TTL（0～86400 秒）必须一致，禁止重复记录。固定场景模式支持 final（UDP / TCP / TLS）、short（仅 UDP）与 wrong-id（仅 UDP）场景集；启用 short 或 wrong-id 时须先关闭 TCP 与 TLS，切换回标准模式会保留未激活的场景集与记录配置。"
+  },
+  {
+    "id": "dns.connection.access",
+    "section": "connection",
+    "topic": "接入命令与证书校验",
+    "text": "绑定 0.0.0.0 时，外部客户端请使用目标宿主机实际可达的 IP 地址。标准模式可使用 dig @<目标IP> -p <端口> <域名> <类型> +notcp/+tcp 验证 UDP/TCP；启用 DNS over TLS 时请下载公开实验室证书 lab.crt，并以 protocol-target-lab.test 校验服务端证书与主机名。也可通过 plabctl invoke dns_server --input request.json 查询接入信息或触发验证。"
+  },
+  {
+    "id": "dns.verification.scope",
+    "section": "verification",
+    "topic": "内置客户端测试与判定",
+    "text": "内置同镜像客户端面向本机当前生效容器运行两轮有界验证（总超时 30 秒，单次套接字超时 3 秒，报告上限 768 KiB）：标准模式对已启用的 UDP / TCP / TLS 校验所有选定域名的 A / AAAA 应答、事务 ID、标志位、确切 TTL，以及同域名缺省类型 NODATA 与未知域名 NXDOMAIN；固定场景模式按预设字节、时序、连接关闭/保持及同连接静默正对照核对回放。固定场景通过仅表示目标准确输出预设报文，不表示畸形报文为合法 DNS 应答；本机测试不能替代跨节点验收。"
+  },
+  {
+    "id": "dns.runtime.isolation",
+    "section": "runtime",
+    "topic": "主机网络端口隔离与非 root 运行",
+    "text": "非 root 容器（65532:65532）在主机网络模式下仅绑定已启用的公开 UDP / TCP / TLS 监听端口；标准模式将真实 dnsmasq 2.90 隔离在容器私有环回地址 127.0.0.1（默认 28353 起自动避让）并仅通过启用的前端传输转发，确保禁用的传输不会在宿主机暴露，也不会改动宿主机解析器或占用 53 端口。"
+  },
+  {
+    "id": "dns.verification.case.udp",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "UDP 测试",
+    "choice": {
+      "group": "case_labels",
+      "value": "UDP"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "dns.verification.case.tcp",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "TCP 测试",
+    "choice": {
+      "group": "case_labels",
+      "value": "TCP"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "dns.verification.case.tls",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "TLS 测试",
+    "choice": {
+      "group": "case_labels",
+      "value": "TLS"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "dns.verification.case.all",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "全部测试",
+    "choice": {
+      "group": "case_labels",
+      "value": "ALL"
+    },
+    "ui_only": true
+  }
+]

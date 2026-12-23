@@ -1,0 +1,58 @@
+{
+  "role_id": "dns_server",
+  "docs": [
+    "docs/dns.md",
+    "docs/dns_acceptance.md"
+  ],
+  "tests": [
+    "tests/cases.py"
+  ],
+  "unit_tests": [
+    "worker/test_dns_wire.py",
+    "worker/test_tls_fixtures.py"
+  ],
+  "worker": [
+    "worker/client.py",
+    "worker/dns_wire.py",
+    "worker/legacy_client.py",
+    "worker/legacy_fixtures.py",
+    "worker/server.py",
+    "worker/fixtures/README.md",
+    "worker/fixtures/catalog.json",
+    "worker/fixtures/short.json",
+    "worker/fixtures/stream-final.json",
+    "worker/fixtures/udp-final.json",
+    "worker/fixtures/wrong-id.json"
+  ],
+  "image": {
+    "key": "PLAB_DNS_IMAGE",
+    "reference": "protocol-target-lab/dns:0.2.2",
+    "build_image": {
+      "reference": "protocol-target-lab/dns-build:2.90",
+      "dockerfile": "image/build.Dockerfile"
+    },
+    "labels": {
+      "tls-scenarios": "1",
+      "dns-response-schema": "1",
+      "dns-client-schema": "1",
+      "dnsmasq-version": "2.90"
+    },
+    "context": [
+      "image/base-image.lock",
+      "image/build.Dockerfile",
+      "image/dependencies.lock.json",
+      "image/third-party/dnsmasq/COPYING",
+      "image/third-party/dnsmasq/COPYING-v3",
+      "image/third-party/dnsmasq/README.md",
+      "image/third-party/dnsmasq/dnsmasq-2.90.tar.xz"
+    ],
+    "shared": [
+      "LICENSE",
+      "shared/tls/lab.crt",
+      "shared/tls/lab.key",
+      "shared/tls/README.md"
+    ],
+    "image_id": "dns_server_runtime"
+  },
+  "matrix": "tests/cases.py"
+}

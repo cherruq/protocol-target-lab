@@ -10,7 +10,7 @@ LABEL io.protocol-target-lab.http-client-schema="1"
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /opt/protocol-target-lab
 COPY protocols/http/http_server/worker/server.py protocols/http/http_server/worker/scenarios.py ./
-COPY protocols/http/common/tls/ ./tls/
+COPY shared/tls/ ./tls/
 COPY protocols/http/http_server/worker/client.py ./client.py
 COPY protocols/http/http_server/tests/http_smoke.py ./http_smoke.py
 USER 65532:65532

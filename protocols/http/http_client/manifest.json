@@ -32,6 +32,6 @@
     "backend/src/limits.rs",
     "Cargo.toml",
     "Cargo.lock",
-    "protocols/http/common/tls/lab.crt"
+    "shared/tls/lab.crt"
   ]
 }
