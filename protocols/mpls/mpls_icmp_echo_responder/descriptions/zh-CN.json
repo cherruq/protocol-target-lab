@@ -1,0 +1,280 @@
+[
+  {
+    "id": "mpls.overview.summary",
+    "section": "overview",
+    "topic": "协议能力与范围",
+    "text": "有限单标签 MPLS / IPv4 / ICMP Echo 软件目标（wire_profile 为 mpls-single-label-ipv4-icmp-echo）。工作容器通过 AF_PACKET SOCK_RAW 绑定 4 指令 cBPF 过滤器，仅接收真实以太网单播 EtherType 0x8847 + 单个 S=1 标签封装的 IPv4 ICMP Echo Request，并在 14 种可配置目标场景下返回普通未打标签的 EtherType 0x0800 IPv4 Echo Reply 或明确执行故障/静默。它不是通用 LSR/LER、标签交换路由器、LDP/RSVP 或 RFC 4379 MPLS OAM 实现，不修改宿主机路由、MPLS 模块或 sysctl。"
+  },
+  {
+    "id": "mpls.configuration.schema",
+    "section": "configuration",
+    "topic": "必填参数、协议角色与 14 种场景",
+    "text": "九个顶层字段（wire_profile、link、source_mac、source_ip、client_mac、client_ip、label、reply_ttl、scenario）全部必填，拒绝未知字段、null 与布尔伪整数。label 为 16～1048575（20 bit 普通单标签），reply_ttl 为 1～255；source_mac 与 client_mac 须为互异非零单播 MAC（保存规范为小写），source_ip 与 client_ip 须为互异非零单播 IPv4（不含 0/8、组播和 255.255.255.255）。角色 IP 仅用于报文封装校验，不配置为 OS 地址，且启动与测试预检会拒绝与真实宿主机/网桥地址或当前变异地址冲突的配置。"
+  },
+  {
+    "id": "mpls.configuration.links",
+    "section": "configuration",
+    "topic": "二层链路模式",
+    "text": "默认 docker-bridge 模式创建管理端自有的内部 Docker Bridge，目标与一次性测试对端分别使用不同 veth 并赋予各自的 role MAC，不复用默认桥、不创建永驻假对端。host-interface 模式只读校验宿主机既有 UP 以太网接口（实际 MAC 须与 source_mac 一致），不改写宿主机接口、IP、路由、邻居或原生 MPLS 路由；若宿主机存在同标签原生 MPLS 路由或角色 IP 冲突将拒绝启动。不存在应用层 TCP/UDP 业务端口或 bind_ip。"
+  },
+  {
+    "id": "mpls.connection.access",
+    "section": "connection",
+    "topic": "接入方式、私有观察器与 CLI",
+    "text": "目标容器以 uid 0:0 及最小权限 NET_RAW（CapDrop=ALL、Privileged=false、IpcMode=private）运行。私有只读观察器固定监听 TCP 18089（bridge 模式在内部桥未发布端口，host 模式仅绑定 127.0.0.1:18089），仅提供状态与事件只读查询，既不是 MPLS 业务端口也不充当协议 ACK。可通过 plabctl describe mpls_icmp_echo_responder 与 plabctl invoke mpls_icmp_echo_responder --input request.json 调用 runtime、interfaces、connection、logs 及 verification.start；host 模式下跨主机外部测试需人工在对应主机执行模板命令并按需建立只读回环转发，Web 不会自动 SSH。"
+  },
+  {
+    "id": "mpls.verification.scope",
+    "section": "verification",
+    "topic": "分层内置验证、预算与环境受限语义",
+    "text": "内置一次性同镜像对端针对当前生效配置快照执行验证：ECHO、TC_TTL、PADDING、INVALID_REQUEST 各 2 项检查，ALL 合计 8 项检查（客户端总预算 30 秒、每项 3 秒、管理端执行上限 40 秒 + 5 秒清理预留），不会静默切换到 normal。TX 提交不等于对端实收，故障场景通过不代表 normal 互通。在 short-ethernet 场景下，原以太网实收用例若遭遇 Linux 内核拒绝 13 字节帧（EINVAL 22）会标记为 environment_limited（passed=false）而非假绿；需显式选择独立用例 TX_BOUNDARY（6 项、18 次实际请求、前后各 1 次无效请求控制、0 次实收回复）验证真实内核拒绝边界与服务连续性。"
+  },
+  {
+    "id": "mpls.runtime.bounds",
+    "section": "runtime",
+    "topic": "只读运行态与内核过滤器核验",
+    "text": "运行态快照通过容器 PID 1 的 /proc 套接字 inode、实际以太网接口（ifindex/MAC/MTU）、4 指令 cBPF 过滤器回读与 SHA-256、PACKET_AUXDATA 支持以及 32 位运行时 nonce 双重交叉校验，并要求主循环心跳不超过 2000 毫秒。服务保留最近 256 条有界事件与 256 条日志队列，单次观察响应上限 64 KiB、最多 8 个并发连接；最近请求与最近输出均为当前 boot 历史记录，未收到真实帧时不从配置伪造。"
+  },
+  {
+    "id": "mpls.configuration.link_mode.docker_bridge",
+    "section": "configuration",
+    "topic": "链路模式标签",
+    "text": "受管内部桥（docker-bridge）",
+    "choice": {
+      "group": "link_mode_labels",
+      "value": "docker-bridge"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mpls.configuration.link_mode.host_interface",
+    "section": "configuration",
+    "topic": "链路模式标签",
+    "text": "宿主机既有以太网接口（host-interface）",
+    "choice": {
+      "group": "link_mode_labels",
+      "value": "host-interface"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mpls.configuration.scenario.normal",
+    "section": "configuration",
+    "topic": "场景标签",
+    "text": "normal · 正常普通 IPv4 Echo Reply（0x0800）",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "normal"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mpls.configuration.scenario.silent",
+    "section": "configuration",
+    "topic": "场景标签",
+    "text": "silent · 接收当前请求但不发送回复",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "silent"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mpls.configuration.scenario.wrong_eth_src",
+    "section": "configuration",
+    "topic": "场景标签",
+    "text": "wrong-eth-src · 源 MAC 末字节异或 1",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "wrong-eth-src"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mpls.configuration.scenario.wrong_eth_dst",
+    "section": "configuration",
+    "topic": "场景标签",
+    "text": "wrong-eth-dst · 目的 MAC 末字节异或 1",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "wrong-eth-dst"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mpls.configuration.scenario.wrong_ip_src",
+    "section": "configuration",
+    "topic": "场景标签",
+    "text": "wrong-ip-src · 源 IPv4 末字节异或 1（重算校验和）",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "wrong-ip-src"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mpls.configuration.scenario.wrong_ip_dst",
+    "section": "configuration",
+    "topic": "场景标签",
+    "text": "wrong-ip-dst · 目的 IPv4 末字节异或 1（重算校验和）",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "wrong-ip-dst"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mpls.configuration.scenario.wrong_id",
+    "section": "configuration",
+    "topic": "场景标签",
+    "text": "wrong-id · ICMP Identifier 加 1（模 65536）",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "wrong-id"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mpls.configuration.scenario.wrong_seq",
+    "section": "configuration",
+    "topic": "场景标签",
+    "text": "wrong-seq · ICMP Sequence 加 1（模 65536）",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "wrong-seq"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mpls.configuration.scenario.wrong_payload",
+    "section": "configuration",
+    "topic": "场景标签",
+    "text": "wrong-payload · 首载荷字节异或 1（空载荷改为 0x01）",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "wrong-payload"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mpls.configuration.scenario.bad_ip_checksum",
+    "section": "configuration",
+    "topic": "场景标签",
+    "text": "bad-ip-checksum · 破坏 IPv4 首部校验和",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "bad-ip-checksum"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mpls.configuration.scenario.bad_icmp_checksum",
+    "section": "configuration",
+    "topic": "场景标签",
+    "text": "bad-icmp-checksum · 破坏 ICMP 校验和",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "bad-icmp-checksum"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mpls.configuration.scenario.short_ethernet",
+    "section": "configuration",
+    "topic": "场景标签",
+    "text": "short-ethernet · 截断为 13 字节以太网短帧（内核可能 EINVAL）",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "short-ethernet"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mpls.configuration.scenario.short_ipv4",
+    "section": "configuration",
+    "topic": "场景标签",
+    "text": "short-ipv4 · 截断为 33 字节（不完整 IPv4 首部）",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "short-ipv4"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mpls.configuration.scenario.short_icmp",
+    "section": "configuration",
+    "topic": "场景标签",
+    "text": "short-icmp · 截断为 41 字节（不完整 ICMP 首部）",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "short-icmp"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mpls.verification.case.echo",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "基础单标签回显（ECHO · 2 轮）",
+    "choice": {
+      "group": "case_labels",
+      "value": "ECHO"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mpls.verification.case.tc_ttl",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "TC 与标签 TTL 边界（TC_TTL · 2 轮）",
+    "choice": {
+      "group": "case_labels",
+      "value": "TC_TTL"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mpls.verification.case.padding",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "以太网尾部填充分离（PADDING · 2 轮）",
+    "choice": {
+      "group": "case_labels",
+      "value": "PADDING"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mpls.verification.case.invalid_request",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "非法请求拒绝与静默窗（INVALID_REQUEST · 2 轮）",
+    "choice": {
+      "group": "case_labels",
+      "value": "INVALID_REQUEST"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mpls.verification.case.all",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "当前生效场景全量验证（ALL · 8 项）",
+    "choice": {
+      "group": "case_labels",
+      "value": "ALL"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mpls.verification.case.tx_boundary",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "13 字节发送边界验证（TX_BOUNDARY · 6 项，不含实收）",
+    "choice": {
+      "group": "case_labels",
+      "value": "TX_BOUNDARY"
+    },
+    "ui_only": true
+  }
+]

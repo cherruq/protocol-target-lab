@@ -1,6 +1,6 @@
 # Protocol Target Lab
 
-A local protocol workbench for **HTTP Server**, **HTTP Client**, **BFD Peer**, **DL/T645 Meter**, **RTP Receiver**, **RTCP Receiver**, **Telnet Server**, **MQTT-SN Gateway**, **DNS Server**, **MQTT Broker**, **IEC 104 Server**, **IEC 101 Slave**, **VXLAN ARP Responder**, **ARP Client**, and **IGMP Member**.
+A local protocol workbench for **HTTP Server**, **HTTP Client**, **BFD Peer**, **DL/T645 Meter**, **RTP Receiver**, **RTCP Receiver**, **Telnet Server**, **MQTT-SN Gateway**, **DNS Server**, **MQTT Broker**, **IEC 104 Server**, **IEC 101 Slave**, **VXLAN ARP Responder**, **ARP Client**, **IGMP Member**, and **MPLS ICMP Echo Responder**.
 The Rust manager serves a Web UI and the same JSON operations through `plabctl`.
 Each published protocol role is compiled in; a deployment cannot load plugins.
 Run the management endpoint on a controlled test network.
@@ -22,8 +22,9 @@ Run the management endpoint on a controlled test network.
 | [VXLAN ARP Responder](protocols/vxlan/vxlan_arp_responder/docs/vxlan.md) | Run a finite IPv4 unicast VXLAN Ethernet/IPv4 ARP VTEP with 11 target-side modes, fixed peer return path, private loopback causal observer (`127.0.0.1:18085`), and independent validation. |
 | [ARP Client](protocols/arp/arp_client/docs/arp_client.md) | Send single or finite batches of Ethernet/IPv4 ARP (WHOIS/response-fuzz), RARP, or InARP requests on an isolated Docker bridge or existing host Ethernet interface with optional inverse-responder validation. |
 | [IGMP Member](protocols/igmp/igmp_member/docs/igmp.md) | Hold persistent native Linux kernel IPv4 multicast memberships (`239/8`) on an owned Docker bridge, existing host interface, or owned kernel VXLAN device with private TCP 18088 observation and IGMPv2 Query/Report validation. |
+| [MPLS ICMP Echo Responder](protocols/mpls/mpls_icmp_echo_responder/docs/mpls.md) | Run a finite single-label MPLS (`0x8847`) to plain IPv4 (`0x0800`) ICMP Echo software target with 14 scenarios, private TCP 18089 observation, and layered L2/TX-boundary validation. |
 
-The published IDs are `http_server`, `http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway`, `dns_server`, `mqtt_broker`, `iec104_server`, `iec101_slave`, `vxlan_arp_responder`, `arp_client` and `igmp_member`.
+The published IDs are `http_server`, `http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway`, `dns_server`, `mqtt_broker`, `iec104_server`, `iec101_slave`, `vxlan_arp_responder`, `arp_client`, `igmp_member` and `mpls_icmp_echo_responder`.
 The Web link `/?role_id=bfd_peer` selects the same role as
 `plabctl describe bfd_peer`. See the [release inventory](product.json)
 and [role development guide](docs/role-development.md). The three source

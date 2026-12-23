@@ -59,6 +59,10 @@
     {
       "protocol": "igmp",
       "role_id": "igmp_member"
+    },
+    {
+      "protocol": "mpls",
+      "role_id": "mpls_icmp_echo_responder"
     }
   ],
   "test_roles": [
