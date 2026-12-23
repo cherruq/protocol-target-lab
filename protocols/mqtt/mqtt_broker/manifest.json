@@ -1,0 +1,55 @@
+{
+  "role_id": "mqtt_broker",
+  "docs": [
+    "docs/mqtt.md",
+    "docs/mqtt_acceptance.md"
+  ],
+  "tests": [
+    "tests/cases.py"
+  ],
+  "unit_tests": [
+    "worker/test_mosquitto_patch.py",
+    "worker/test_mqtt_wire.py"
+  ],
+  "worker": [
+    "worker/client.py",
+    "worker/mqtt_wire.py",
+    "worker/server.py"
+  ],
+  "image": {
+    "key": "PLAB_MQTT_IMAGE",
+    "reference": "protocol-target-lab/mqtt:0.1.1",
+    "build_image": {
+      "reference": "protocol-target-lab/mqtt-build:2.0.18",
+      "dockerfile": "image/build.Dockerfile"
+    },
+    "labels": {
+      "mqtt-response-schema": "1",
+      "mqtt-packet-size": "full-v1",
+      "mosquitto-patches": "full-packet-size-v1",
+      "mqtt-client-schema": "1",
+      "mosquitto-version": "2.0.18"
+    },
+    "context": [
+      "image/base-image.lock",
+      "image/build.Dockerfile",
+      "image/dependencies.lock.json",
+      "image/third-party/mosquitto/LICENSE.txt",
+      "image/third-party/mosquitto/README.md",
+      "image/third-party/mosquitto/UTHASH-LICENSE.txt",
+      "image/third-party/mosquitto/UTLIST-LICENSE.txt",
+      "image/third-party/mosquitto/edl-v10",
+      "image/third-party/mosquitto/epl-v20",
+      "image/third-party/mosquitto/mosquitto-2.0.18.tar.gz",
+      "image/third-party/mosquitto/patches/0001-full-packet-size.patch",
+      "image/third-party/mosquitto/patches/README.md",
+      "image/third-party/mosquitto/patches/apply.py",
+      "image/third-party/mosquitto/patches/source.json"
+    ],
+    "shared": [
+      "LICENSE"
+    ],
+    "image_id": "mqtt_broker_runtime"
+  },
+  "matrix": "tests/cases.py"
+}

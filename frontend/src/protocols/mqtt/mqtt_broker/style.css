@@ -1,0 +1,134 @@
+.mqtt-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 16px;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+
+.mqtt-workspace > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+
+.mqtt-panel-body,
+.mqtt-connection,
+.mqtt-tests-body {
+  padding: 18px 20px 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mqtt-endpoint {
+  margin-bottom: 10px;
+}
+
+.mqtt-endpoint > code {
+  display: block;
+  font-size: 15px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.mqtt-endpoint > span {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.mqtt-note-box {
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 11px 12px;
+  margin-bottom: 16px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.mqtt-note-box strong {
+  display: block;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.mqtt-note-box p {
+  margin: 0;
+}
+
+.mqtt-commands {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mqtt-commands li {
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 8px 10px;
+}
+
+.mqtt-commands code {
+  font-size: 12px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.mqtt-notes {
+  margin: 12px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--text-muted);
+}
+
+.mqtt-case-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 10px;
+}
+
+.mqtt-case-buttons .button {
+  min-height: 32px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+.mqtt-test-counts {
+  margin: 14px 0 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.mqtt-wire {
+  margin: 0;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+@media (max-width: 1050px) {
+  .mqtt-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 650px) {
+  .mqtt-panel-body,
+  .mqtt-connection,
+  .mqtt-tests-body {
+    padding: 15px 16px;
+  }
+
+  .mqtt-workspace .field-row,
+  .mqtt-workspace .test-wire-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

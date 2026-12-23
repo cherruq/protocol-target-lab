@@ -1,6 +1,6 @@
 # Protocol Target Lab
 
-A local protocol workbench for **HTTP Server**, **HTTP Client**, **BFD Peer**, **DL/T645 Meter**, **RTP Receiver**, **RTCP Receiver**, **Telnet Server**, **MQTT-SN Gateway**, and **DNS Server**.
+A local protocol workbench for **HTTP Server**, **HTTP Client**, **BFD Peer**, **DL/T645 Meter**, **RTP Receiver**, **RTCP Receiver**, **Telnet Server**, **MQTT-SN Gateway**, **DNS Server**, and **MQTT Broker**.
 The Rust manager serves a Web UI and the same JSON operations through `plabctl`.
 Each published protocol role is compiled in; a deployment cannot load plugins.
 Run the management endpoint on a controlled test network.
@@ -16,8 +16,9 @@ Run the management endpoint on a controlled test network.
 | [Telnet Server](protocols/telnet/telnet_server/docs/telnet.md) | Run an unmodified `telnetlib3 4.0.3` Telnet target with finite `ECHO`/`INFO`/`CLOSE` lab commands and verify native IAC option negotiation. |
 | [MQTT-SN Gateway](protocols/mqtt_sn/mqtt_sn_gateway/docs/mqtt_sn.md) | Run Eclipse Paho MQTT-SN UDP gateway 1.5.1 with a private loopback Mosquitto 2.0.18 broker and verify QoS 1 delivery and multicast `GWINFO` discovery. |
 | [DNS Server](protocols/dns/dns_server/docs/dns.md) | Run unmodified `dnsmasq 2.90` over UDP/TCP/DoT or 57 byte-exact legacy DNS fixtures, inspect logs, and run independent validation. |
+| [MQTT Broker](protocols/mqtt/mqtt_broker/docs/mqtt.md) | Run Eclipse Mosquitto 2.0.18 with full-packet-size backports over anonymous plain TCP (MQTT 3.1.1 / 5.0, QoS 0/1/2) and run independent publisher/subscriber validation. |
 
-The published IDs are `http_server`, `http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway` and `dns_server`.
+The published IDs are `http_server`, `http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway`, `dns_server` and `mqtt_broker`.
 The Web link `/?role_id=bfd_peer` selects the same role as
 `plabctl describe bfd_peer`. See the [release inventory](product.json)
 and [role development guide](docs/role-development.md). The three source

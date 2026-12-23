@@ -9,6 +9,7 @@ import RtcpReceiver from "./protocols/rtcp/rtcp_receiver/RtcpPage";
 import TelnetServer from "./protocols/telnet/telnet_server/TelnetPage";
 import MqttSnGateway from "./protocols/mqtt_sn/mqtt_sn_gateway/MqttSnPage";
 import DnsServer from "./protocols/dns/dns_server/DnsPage";
+import MqttBroker from "./protocols/mqtt/mqtt_broker/MqttPage";
 
 export const pages: Record<string, ComponentType<PageProps>> = {
   "http_server": Server,
@@ -20,6 +21,7 @@ export const pages: Record<string, ComponentType<PageProps>> = {
   "telnet_server": TelnetServer,
   "mqtt_sn_gateway": MqttSnGateway,
   "dns_server": DnsServer,
+  "mqtt_broker": MqttBroker,
 };
 if (import.meta.env.MODE === "test-role") {
   const { default: Counter } = await import("./protocols/counter/test_counter/CounterPage");

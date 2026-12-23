@@ -8,7 +8,7 @@ The CLI uses the same management HTTP endpoint as the Web workbench. Set
 ## Protocol role module calls
 
 Use the exact `role_id` from the catalog. The release contains `http_server`,
-`http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway` and `dns_server`. For example, `plabctl describe http_client`
+`http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway`, `dns_server` and `mqtt_broker`. For example, `plabctl describe http_client`
 reads the same information as `GET /api/protocols/http_client/description`.
 The role category `role`, protocol name `protocol` and instance `id` are
 separate fields. Use `POST /api/roles/{role_id}/invoke` for direct JSON calls.
@@ -66,5 +66,6 @@ See [HTTP Server](../protocols/http/http_server/docs/http.md),
 [RTP Receiver](../protocols/rtp/rtp_receiver/docs/rtp.md),
 [RTCP Receiver](../protocols/rtcp/rtcp_receiver/docs/rtcp.md),
 [Telnet Server](../protocols/telnet/telnet_server/docs/telnet.md),
-[MQTT-SN Gateway](../protocols/mqtt_sn/mqtt_sn_gateway/docs/mqtt_sn.md) and
-[DNS Server](../protocols/dns/dns_server/docs/dns.md) for examples.
+[MQTT-SN Gateway](../protocols/mqtt_sn/mqtt_sn_gateway/docs/mqtt_sn.md),
+[DNS Server](../protocols/dns/dns_server/docs/dns.md) and
+[MQTT Broker](../protocols/mqtt/mqtt_broker/docs/mqtt.md) for examples.

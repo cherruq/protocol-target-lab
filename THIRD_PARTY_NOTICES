@@ -1,6 +1,6 @@
 Protocol Target Lab third-party source notes — protocol workers
 
-The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, and DNS workers,
+The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, DNS, and MQTT workers,
 and integration scripts are distributed under the accompanying MIT LICENSE.
 Third-party components retain their original licenses. Full license and copyright
 texts for the locked Linux Rust dependency closure and bundled Web components
@@ -131,3 +131,16 @@ DNS runtime image:
   described above. dnsmasq runs in the separately imported image, not in the
   native manager binary; the Rust/Web license bundle index describes its own
   closure.
+
+MQTT runtime image:
+  Eclipse Mosquitto 2.0.18 is distributed under the upstream choice of Eclipse
+  Public License 2.0 or Eclipse Distribution License 1.0 (BSD-3-Clause).
+  Complete unmodified original source (`mosquitto-2.0.18.tar.gz`), the two
+  documented upstream full-packet-size-v1 backports, both license texts
+  (`epl-v20`, `edl-v10`, `LICENSE.txt`), bundled uthash/utlist BSD notices, and
+  exact build recipes/lockfile are preserved under
+  protocols/mqtt/mqtt_broker/image/ and inside the runtime image at
+  /usr/share/doc/protocol-target-lab-mqtt/; `make role-assets ROLE=mqtt_broker`
+  exports them beside the saved runtime image. Mosquitto runs in the separately
+  imported image, not in the native manager binary; original Python
+  wrappers/clients use MIT and base components retain their own licenses.
