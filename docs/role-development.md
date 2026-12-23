@@ -80,6 +80,46 @@ override key. The API field `image_id` remains the Docker ID. Never use
 either image identifier as evidence of container ownership. A v3 export
 contains one archive per image and lists all consumer roles.
 
+## Reference templates
+
+Start from the existing role closest to your protocol's runtime model:
+
+- **Managed service with independent verification**: `http/http_server` and
+  `bfd/bfd_peer` (persistent service container, saved vs. applied config,
+  `ManagedConfig` / `ManagedVerification`, SSE logs, and verification runner).
+- **Finite active client**: `http/http_client` (custom `init` / `stop_all`
+  hooks, dedicated per-run worker container, bounded attempt summaries and
+  single latest response preview).
+- **Multi-role protocol with a shared image**: `test_pair` (`test_pair_server`
+  + `test_pair_client` sharing one protocol image and `common/` code/UI).
+- **Containerless stateful fixture**: `counter/test_counter` (minimal role
+  without Docker, useful for exercising framework registration and state).
+
+## Frontend UI and interaction standards
+
+Reuse shared workbench primitives so new roles match existing navigation,
+status semantics and log behavior without duplicating boilerplate:
+
+- **Managed lifecycle**: Wrap managed service pages with `managedPage`
+  (`shared/ManagedRoleWorkspace.tsx`) to keep draft, saved and applied config
+  separate, preserve unsaved drafts across tab switches, and mount `RoleLogs`.
+- **Status semantics**: Return standard role statuses (`running`, `sending`,
+  `starting`, `stopping`, `checking`, `ready`, `stopped`, `error`) so
+  `roleStatusDisplay` and `roleKindLabel` (`framework/role-navigation.ts`)
+  render consistent sidebar indicators, active counters and header pills.
+- **Logs and streaming lists**: Use `RoleLogs` (`shared/RoleLogs.tsx`) for
+  service logs (200-line window, rotation limit footer, view-level clear and
+  restore) and `useAutoScroll` (`shared/useAutoScroll.ts`) for any growing
+  log or attempt list (sticky auto-follow by default, pause on upward scroll,
+  one-click jump to latest, auto-resume when scrolled back to bottom).
+- **Runtime polling and guidance**: Use `useRuntimeSnapshot` for managed
+  polling and `RoleGuidance` / `guideText` for versioned protocol guidance.
+  Surface explicit input limits (such as repeat count bounds) beside controls.
+- **CSS ownership**: Keep role-specific selectors in the role's own `style.css`
+  under `frontend/src/protocols/<protocol>/<role_id>/`. Reserve
+  `frontend/src/style.css` strictly for shared workbench and `shared/` styles;
+  `make check-roles` rejects single-role selectors in shared CSS.
+
 ## Validate
 
 Run `make check-roles`, `make test`, `make test-module` and `make test-pair`.
