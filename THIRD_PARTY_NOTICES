@@ -1,6 +1,6 @@
 Protocol Target Lab third-party source notes — protocol workers
 
-The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, DNS, MQTT, IEC 104, VXLAN, ARP Client, and IGMP Member workers,
+The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, DNS, MQTT, IEC 104, VXLAN, ARP Client, IGMP Member, and MPLS ICMP Echo Responder workers,
 and integration scripts are distributed under the accompanying MIT LICENSE.
 The IEC 101 native C wrapper (`protocols/iec101/iec101_slave/worker/native_slave.c`) is GPL-3.0-or-later as identified in its source; its Python supervisor, verification client, and optional local serial helper use MIT.
 Third-party components retain their original licenses. Full license and copyright
@@ -229,3 +229,20 @@ IGMP runtime image and local helper:
   exports them beside the saved runtime image. Host iproute2 is supplied by its
   system package for the narrow local helper and interface inspection, not
   copied into the repository or runtime image.
+
+MPLS runtime image:
+  The finite single-label MPLS/IPv4 ICMP Echo software target (14 output
+  scenarios), private read-only observer (TCP 18089), and same-image L2
+  verification client (including opt-in 13-byte short-ethernet TX_BOUNDARY
+  verification) use original MIT-licensed project code and the Python standard
+  library. It is not a native Linux MPLS router or complete MPLS protocol
+  suite; no label table, route, kernel module, or sysctl is changed by the
+  source or client. The digest-locked `python:3.12-slim-bookworm` base image
+  retains its CPython license and Debian package notices under /usr/share/doc.
+  Original worker sources, unit tests, NOTICE, and build/base provenance live
+  under protocols/mpls/mpls_icmp_echo_responder/ and inside the runtime image
+  under /usr/share/doc/protocol-target-lab-mpls/;
+  `make role-assets ROLE=mpls_icmp_echo_responder` exports them beside the saved
+  runtime image. Host iproute2 is supplied by its system package, invoked
+  read-only by the manager for Ethernet interface and native MPLS route
+  inspection, and not copied into the repository or runtime image.

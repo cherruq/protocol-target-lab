@@ -6,6 +6,7 @@ use super::{
     iec101::iec101_slave::verification::Iec101Verification,
     iec104::iec104_server::verification::Iec104Verification,
     igmp::igmp_member::verification::IgmpVerification,
+    mpls::mpls_icmp_echo_responder::verification::MplsVerification,
     mqtt::mqtt_broker::verification::MqttVerification,
     mqtt_sn::mqtt_sn_gateway::verification::MqttSnVerification,
     rtcp::rtcp_receiver::verification::RtcpVerification,
@@ -122,4 +123,5 @@ managed_verifications! {
     Iec101 => Iec101Verification,
     Vxlan => VxlanVerification,
     Igmp => IgmpVerification,
+    Mpls => MplsVerification,
 }

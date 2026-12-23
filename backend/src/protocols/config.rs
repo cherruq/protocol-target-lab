@@ -2,10 +2,10 @@ use super::{
     bfd::bfd_peer::config::BfdConfig, dlt645::dlt645_meter::config::Dlt645Config,
     dns::dns_server::config::DnsConfig, http::http_server::config::HttpConfig,
     iec101::iec101_slave::config::Iec101Config, iec104::iec104_server::config::Iec104Config,
-    igmp::igmp_member::config::IgmpConfig, mqtt::mqtt_broker::config::MqttConfig,
-    mqtt_sn::mqtt_sn_gateway::config::MqttSnConfig, rtcp::rtcp_receiver::config::RtcpConfig,
-    rtp::rtp_receiver::config::RtpConfig, telnet::telnet_server::config::TelnetConfig,
-    vxlan::vxlan_arp_responder::config::VxlanConfig,
+    igmp::igmp_member::config::IgmpConfig, mpls::mpls_icmp_echo_responder::config::MplsConfig,
+    mqtt::mqtt_broker::config::MqttConfig, mqtt_sn::mqtt_sn_gateway::config::MqttSnConfig,
+    rtcp::rtcp_receiver::config::RtcpConfig, rtp::rtp_receiver::config::RtpConfig,
+    telnet::telnet_server::config::TelnetConfig, vxlan::vxlan_arp_responder::config::VxlanConfig,
 };
 use crate::{
     framework::Failure,
@@ -199,4 +199,5 @@ managed_configs! {
     Iec101 => Iec101Config,
     Vxlan => VxlanConfig,
     Igmp => IgmpConfig,
+    Mpls => MplsConfig,
 }

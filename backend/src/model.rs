@@ -225,7 +225,8 @@ mod tests {
                 "iec104_server",
                 "iec101_slave",
                 "vxlan_arp_responder",
-                "igmp_member"
+                "igmp_member",
+                "mpls_icmp_echo_responder"
             ]
         );
         assert!(

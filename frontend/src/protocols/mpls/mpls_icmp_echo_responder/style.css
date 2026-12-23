@@ -1,0 +1,246 @@
+.mpls-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 16px;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+
+.mpls-workspace > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+
+.mpls-workspace > .panel,
+.mpls-workspace select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.mpls-panel-body,
+.mpls-connection-body,
+.mpls-runtime-body,
+.mpls-tests-body {
+  padding: 18px 20px 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mpls-endpoint {
+  margin-bottom: 10px;
+}
+
+.mpls-endpoint > code {
+  display: block;
+  font-size: 15px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.mpls-endpoint > span {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.mpls-binding-note,
+.mpls-summary-note {
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 11px 12px;
+  margin-bottom: 14px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.75;
+}
+
+.mpls-binding-note strong,
+.mpls-summary-note strong {
+  display: block;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.mpls-iface-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.mpls-iface-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.mpls-iface-chip {
+  font-size: 12px;
+  padding: 5px 9px;
+}
+
+.mpls-runtime-empty {
+  margin-top: 10px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.mpls-runtime-details {
+  margin-top: 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 12px 14px;
+}
+
+.mpls-runtime-details h3 {
+  margin: 14px 0 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.mpls-runtime-details dl {
+  margin: 0;
+  font-size: 12px;
+}
+
+.mpls-runtime-details dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 7px 0;
+}
+
+.mpls-runtime-details dt {
+  flex: 0 0 14em;
+  color: var(--text-muted);
+}
+
+.mpls-runtime-details dd {
+  margin: 0;
+  color: var(--text-secondary);
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.mpls-command-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 8px 10px;
+  margin: 8px 0;
+}
+
+.mpls-command-row code {
+  flex: 1 1 220px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.mpls-notes {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.75;
+  color: var(--text-muted);
+}
+
+.mpls-case-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 10px;
+}
+
+.mpls-case-buttons .button {
+  min-height: 32px;
+  padding: 7px 10px;
+  font-size: 12px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.mpls-test-counts {
+  margin: 14px 0 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.mpls-wire {
+  margin: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mpls-section-subtitle {
+  margin: 16px 0 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.mpls-report-box {
+  margin: 12px 0;
+  padding: 12px 14px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.mpls-report-box strong {
+  display: block;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.mpls-report-box h4 {
+  margin: 10px 0 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.mpls-status-limited {
+  background: var(--warning-bg, #fff7e6);
+  color: var(--warning-text, #92400e);
+  border: 1px solid var(--warning-border, #f59e0b);
+}
+
+@media (max-width: 1050px) {
+  .mpls-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 650px) {
+  .mpls-panel-body,
+  .mpls-connection-body,
+  .mpls-runtime-body,
+  .mpls-tests-body {
+    padding: 15px 16px;
+  }
+
+  .mpls-runtime-details dt {
+    flex-basis: 100%;
+  }
+
+  .mpls-workspace .field-row,
+  .mpls-workspace .test-wire-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

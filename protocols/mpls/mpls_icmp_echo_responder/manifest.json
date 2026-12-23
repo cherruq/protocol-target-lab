@@ -1,0 +1,39 @@
+{
+  "role_id": "mpls_icmp_echo_responder",
+  "docs": [
+    "docs/mpls.md"
+  ],
+  "tests": [
+    "tests/cases.py"
+  ],
+  "unit_tests": [
+    "worker/test_mpls.py"
+  ],
+  "worker": [
+    "worker/client.py",
+    "worker/mpls_wire.py",
+    "worker/server.py"
+  ],
+  "image": {
+    "key": "PLAB_MPLS_IMAGE",
+    "reference": "protocol-target-lab/mpls:0.1.1",
+    "labels": {
+      "mpls-request-schema": "1",
+      "mpls-response-schema": "1",
+      "mpls-client-schema": "1",
+      "mpls-tx-boundary-schema": "1",
+      "mpls-control-schema": "1",
+      "mpls-observer-schema": "1"
+    },
+    "context": [
+      "image/base-image.lock",
+      "image/dependencies.lock.json",
+      "image/NOTICE"
+    ],
+    "shared": [
+      "LICENSE"
+    ],
+    "image_id": "mpls_icmp_echo_responder_runtime"
+  },
+  "matrix": "tests/cases.py"
+}
