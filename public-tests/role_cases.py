@@ -3,9 +3,10 @@ import json
 import sys
 from pathlib import Path
 
-__all__ = ["client", "server", "MATRICES"]
+__all__ = ["arp_client", "client", "server", "MATRICES"]
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from protocols.arp.arp_client.tests import cases as arp_client
 from protocols.bfd.bfd_peer.tests import cases as peer
 from protocols.dlt645.dlt645_meter.tests import cases as dlt645
 from protocols.dns.dns_server.tests import cases as dns

@@ -1,6 +1,7 @@
 import * as counter from "../protocols/counter/test_counter/tests/browser.mjs";
 import * as server from "../protocols/http/http_server/tests/browser.mjs";
 import * as client from "../protocols/http/http_client/tests/browser.mjs";
+import * as arpClient from "../protocols/arp/arp_client/tests/browser.mjs";
 import { checkPeerLayout } from "../protocols/bfd/bfd_peer/tests/browser.mjs";
 // Run with a feature build of the manager. All state is temporary and Docker is absent.
 import { spawn, execFileSync } from "node:child_process";
@@ -37,7 +38,7 @@ try {
     ).data;
   }
   const roles = cli("protocols");
-  assert.equal(roles.length, 14);
+  assert.equal(roles.length, 15);
   const invoke = counter.prepare(cli, join(root, "input.json"));
   browser = await chromium.launch({
     executablePath: process.env.CHROME || "/usr/bin/google-chrome",
@@ -61,6 +62,8 @@ try {
   await server.editDraft(page, cli);
   await open(registered["http_client"]);
   await client.editDraft(page);
+  await open(registered["arp_client"]);
+  await arpClient.editDraft(page);
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     for (const role of roles) {
@@ -77,6 +80,8 @@ try {
   await server.checkDraft(page);
   await open(registered["http_client"]);
   await client.checkDraft(page);
+  await open(registered["arp_client"]);
+  await arpClient.checkDraft(page);
   await open(registered["test_counter"]);
   await counter.checkSharedState(page, invoke);
   const second = await browser.newPage();

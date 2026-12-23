@@ -1,6 +1,6 @@
 # Protocol Target Lab
 
-A local protocol workbench for **HTTP Server**, **HTTP Client**, **BFD Peer**, **DL/T645 Meter**, **RTP Receiver**, **RTCP Receiver**, **Telnet Server**, **MQTT-SN Gateway**, **DNS Server**, **MQTT Broker**, **IEC 104 Server**, **IEC 101 Slave**, and **VXLAN ARP Responder**.
+A local protocol workbench for **HTTP Server**, **HTTP Client**, **BFD Peer**, **DL/T645 Meter**, **RTP Receiver**, **RTCP Receiver**, **Telnet Server**, **MQTT-SN Gateway**, **DNS Server**, **MQTT Broker**, **IEC 104 Server**, **IEC 101 Slave**, **VXLAN ARP Responder**, and **ARP Client**.
 The Rust manager serves a Web UI and the same JSON operations through `plabctl`.
 Each published protocol role is compiled in; a deployment cannot load plugins.
 Run the management endpoint on a controlled test network.
@@ -20,8 +20,9 @@ Run the management endpoint on a controlled test network.
 | [IEC 104 Server](protocols/iec104/iec104_server/docs/iec104.md) | Run `c104 2.2.1` (bundled `lib60870-C` with incremental TCP framing fix) over plain TCP with three finite point roles and independent APCI/ASDU validation. |
 | [IEC 101 Slave](protocols/iec101/iec101_slave/docs/iec101.md) | Run unmodified `lib60870-C 2.4.1` dual-channel unbalanced slave (`1/1/1/1` & `2/2/2/3`) via software PTY/TCP with independent FT1.2 validation and an optional test-host PTY helper. |
 | [VXLAN ARP Responder](protocols/vxlan/vxlan_arp_responder/docs/vxlan.md) | Run a finite IPv4 unicast VXLAN Ethernet/IPv4 ARP VTEP with 11 target-side modes, fixed peer return path, private loopback causal observer (`127.0.0.1:18085`), and independent validation. |
+| [ARP Client](protocols/arp/arp_client/docs/arp_client.md) | Send single or finite batches of Ethernet/IPv4 ARP (WHOIS/response-fuzz), RARP, or InARP requests on an isolated Docker bridge or existing host Ethernet interface with optional inverse-responder validation. |
 
-The published IDs are `http_server`, `http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway`, `dns_server`, `mqtt_broker`, `iec104_server`, `iec101_slave` and `vxlan_arp_responder`.
+The published IDs are `http_server`, `http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway`, `dns_server`, `mqtt_broker`, `iec104_server`, `iec101_slave`, `vxlan_arp_responder` and `arp_client`.
 The Web link `/?role_id=bfd_peer` selects the same role as
 `plabctl describe bfd_peer`. See the [release inventory](product.json)
 and [role development guide](docs/role-development.md). The three source

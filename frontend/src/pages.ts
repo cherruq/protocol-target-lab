@@ -13,6 +13,7 @@ import MqttBroker from "./protocols/mqtt/mqtt_broker/MqttPage";
 import Iec104Server from "./protocols/iec104/iec104_server/Iec104Page";
 import Iec101Slave from "./protocols/iec101/iec101_slave/Iec101Page";
 import VxlanArpResponder from "./protocols/vxlan/vxlan_arp_responder/VxlanPage";
+import ArpClient from "./protocols/arp/arp_client/ArpPage";
 
 export const pages: Record<string, ComponentType<PageProps>> = {
   "http_server": Server,
@@ -28,6 +29,7 @@ export const pages: Record<string, ComponentType<PageProps>> = {
   "iec104_server": Iec104Server,
   "iec101_slave": Iec101Slave,
   "vxlan_arp_responder": VxlanArpResponder,
+  "arp_client": ArpClient,
 };
 if (import.meta.env.MODE === "test-role") {
   const { default: Counter } = await import("./protocols/counter/test_counter/CounterPage");

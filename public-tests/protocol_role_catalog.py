@@ -6,7 +6,7 @@ import json
 import os
 from pathlib import Path
 import select
-from role_cases import client, server as server_cases
+from role_cases import arp_client, client, server as server_cases
 import subprocess
 import tempfile
 from urllib.error import HTTPError
@@ -36,6 +36,7 @@ def check_catalog(binary: Path, root: Path) -> None:
         ("iec104_server", "iec104", "service", "IEC 104 Server"),
         ("iec101_slave", "iec101", "service", "IEC 101 Slave"),
         ("vxlan_arp_responder", "vxlan", "service", "VXLAN ARP Responder"),
+        ("arp_client", "arp", "client", "ARP Client"),
     }
     with subprocess.Popen(
         [str(binary), "serve"], env=env, stdout=subprocess.PIPE, text=True,
@@ -77,7 +78,7 @@ def check_catalog(binary: Path, root: Path) -> None:
                 "http_server", "bfd_peer", "dlt645_meter", "rtp_receiver", "rtcp_receiver", "telnet_server", "mqtt_sn_gateway", "dns_server", "mqtt_broker", "iec104_server", "iec101_slave", "vxlan_arp_responder",
             }, config
             assert config["schema_version"] == 5
-            for legacy in ("-".join(("http", "server")), "-".join(("http", "client")), "-".join(("bfd", "peer")), "-".join(("dlt645", "meter")), "-".join(("rtp", "receiver")), "-".join(("rtcp", "receiver")), "-".join(("telnet", "server")), "-".join(("mqtt", "sn", "gateway")), "-".join(("dns", "server")), "-".join(("mqtt", "broker")), "-".join(("iec104", "server")), "-".join(("iec101", "slave")), "-".join(("vxlan", "arp", "responder"))):
+            for legacy in ("-".join(("http", "server")), "-".join(("http", "client")), "-".join(("bfd", "peer")), "-".join(("dlt645", "meter")), "-".join(("rtp", "receiver")), "-".join(("rtcp", "receiver")), "-".join(("telnet", "server")), "-".join(("mqtt", "sn", "gateway")), "-".join(("dns", "server")), "-".join(("mqtt", "broker")), "-".join(("iec104", "server")), "-".join(("iec101", "slave")), "-".join(("vxlan", "arp", "responder")), "-".join(("arp", "client"))):
                 invalid = subprocess.run(
                     [str(binary), "--url", base_url, "describe", legacy],
                     env=env, capture_output=True, text=True, timeout=5,
@@ -176,6 +177,7 @@ def check_catalog(binary: Path, root: Path) -> None:
             with urlopen(request, timeout=5) as response:
                 assert json.load(response)["kind"] == "rejected"
             client.check_unavailable(base_url)
+            arp_client.check_unavailable(base_url)
             server_cases.check_saved(base_url)
             for path in (
                 "/api/protocols/dns-server/description",
