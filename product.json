@@ -11,6 +11,10 @@
     {
       "protocol": "http",
       "role_id": "http_client"
+    },
+    {
+      "protocol": "dlt645",
+      "role_id": "dlt645_meter"
     }
   ],
   "test_roles": [

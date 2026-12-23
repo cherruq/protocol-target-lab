@@ -26,6 +26,7 @@ def check_catalog(binary: Path, root: Path) -> None:
         ("http_server", "http", "service", "HTTP Server"),
         ("http_client", "http", "client", "HTTP Client"),
         ("bfd_peer", "bfd", "peer", "BFD Peer"),
+        ("dlt645_meter", "dlt645", "service", "DL/T645 Meter"),
     }
     with subprocess.Popen(
         [str(binary), "serve"], env=env, stdout=subprocess.PIPE, text=True,
@@ -64,10 +65,10 @@ def check_catalog(binary: Path, root: Path) -> None:
             assert set(inventory["roles"]) == {row[0] for row in expected}, inventory
             config = json.loads((root / "instances.json").read_text())
             assert {item["role_id"] for item in config["instances"]} == {
-                "http_server", "bfd_peer",
+                "http_server", "bfd_peer", "dlt645_meter",
             }, config
             assert config["schema_version"] == 5
-            for legacy in ("-".join(("http", "server")), "-".join(("http", "client")), "-".join(("bfd", "peer"))):
+            for legacy in ("-".join(("http", "server")), "-".join(("http", "client")), "-".join(("bfd", "peer")), "-".join(("dlt645", "meter"))):
                 invalid = subprocess.run(
                     [str(binary), "--url", base_url, "describe", legacy],
                     env=env, capture_output=True, text=True, timeout=5,

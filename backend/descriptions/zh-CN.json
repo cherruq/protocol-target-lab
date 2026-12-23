@@ -9,7 +9,8 @@
       "text": "保存配置不会自动重启服务；点击“启动”或“重启并应用”后新配置才生效。",
       "role_ids": [
         "http_server",
-        "bfd_peer"
+        "bfd_peer",
+        "dlt645_meter"
       ]
     },
     {
@@ -19,7 +20,8 @@
       "text": "未保存的表单草稿在切换角色页面时会保留；刷新或关闭页面后以最近保存的配置为准。",
       "role_ids": [
         "http_server",
-        "bfd_peer"
+        "bfd_peer",
+        "dlt645_meter"
       ]
     },
     {
@@ -29,7 +31,8 @@
       "text": "管理服务停止或重启不会自动停止运行中的协议容器；整体清理请使用 plabctl stop-all。",
       "role_ids": [
         "http_server",
-        "bfd_peer"
+        "bfd_peer",
+        "dlt645_meter"
       ]
     },
     {
@@ -39,7 +42,8 @@
       "text": "日志面板展示最近 200 行有界快照（含管理事件与容器输出）；关闭页面不会停止服务或验证任务。",
       "role_ids": [
         "http_server",
-        "bfd_peer"
+        "bfd_peer",
+        "dlt645_meter"
       ]
     }
   ]

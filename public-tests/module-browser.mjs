@@ -37,7 +37,7 @@ try {
     ).data;
   }
   const roles = cli("protocols");
-  assert.equal(roles.length, 4);
+  assert.equal(roles.length, 5);
   const invoke = counter.prepare(cli, join(root, "input.json"));
   browser = await chromium.launch({
     executablePath: process.env.CHROME || "/usr/bin/google-chrome",
@@ -89,7 +89,7 @@ try {
   await counter.checkSecondPage(second, base);
   assert.deepEqual(errors, []);
   console.log(
-    "Four registered pages, isolated state shared by CLI and two browser contexts",
+    `${roles.length} registered pages, isolated state shared by CLI and two browser contexts`,
   );
 } finally {
   await browser?.close();

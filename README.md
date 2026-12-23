@@ -1,6 +1,6 @@
 # Protocol Target Lab
 
-A local protocol workbench for **HTTP Server**, **HTTP Client**, and **BFD Peer**.
+A local protocol workbench for **HTTP Server**, **HTTP Client**, **BFD Peer**, and **DL/T645 Meter**.
 The Rust manager serves a Web UI and the same JSON operations through `plabctl`.
 Each published protocol role is compiled in; a deployment cannot load plugins.
 Run the management endpoint on a controlled test network.
@@ -10,8 +10,9 @@ Run the management endpoint on a controlled test network.
 | [HTTP Server](protocols/http/http_server/docs/http.md) | Run an HTTP or HTTPS target, set responses, inspect logs, and run independent validation. |
 | [HTTP Client](protocols/http/http_client/docs/http_client.md) | Send a single request or finite batch from a disposable execution container. |
 | [BFD Peer](protocols/bfd/bfd_peer/docs/bfd.md) | Manage the A endpoint, inspect the B endpoint, and validate two sessions for the applied scenario. |
+| [DL/T645 Meter](protocols/dlt645/dlt645_meter/docs/dlt645.md) | Run a finite DL/T645-2007 software meter over TCP, configure startup values/permissions, and run read-only or optional verification checks. |
 
-The published IDs are `http_server`, `http_client` and `bfd_peer`.
+The published IDs are `http_server`, `http_client`, `bfd_peer` and `dlt645_meter`.
 The Web link `/?role_id=bfd_peer` selects the same role as
 `plabctl describe bfd_peer`. See the [release inventory](product.json)
 and [role development guide](docs/role-development.md). The three source
@@ -22,7 +23,7 @@ locations group full role IDs by protocol under `backend/src/protocols/`,
 
 Run `make fetch-deps` to prepare locked inputs, `make verify-deps` to check
 local caches, and `make test` to run the project checks. `make build-ubuntu24`
-builds the supported Linux amd64 distribution binary. Build the three runtime
+builds the supported Linux amd64 distribution binary. Build the runtime
 images with `make images` and make the Debian
 package with `make deb PLAB_BINARY=.local/build/ubuntu24/target/release/protocol-target-lab`.
 
@@ -55,7 +56,7 @@ delivered through the image, separately from the Debian package.
 
 Deployment uses Python 3 on the initiating machine for the readiness check.
 It verifies the transferred package digest, installed version, manager API,
-Docker, image inventory and all three role states. With `--deb-only` the
+Docker, image inventory and all published role states. With `--deb-only` the
 target must already have the required images. Before removing the previous
 package, the script checks image capabilities from
 `protocols/<protocol>/<role_id>/manifest.json` and the owning protocol manifest. A failed switch requires operator
@@ -64,7 +65,7 @@ registration contract and cross-entry test.
 
 ## Offline runtime images
 
-After building the three images, run `make role-assets` with Python 3.11+
+After building the runtime images, run `make role-assets` with Python 3.11+
 to create `dist/role-assets`. Use `ASSET_DIR=path` for another new directory.
 Transfer the whole directory together with the matching Debian package and
 run `sudo plabctl assets import DIRECTORY` on the installed host. The importer

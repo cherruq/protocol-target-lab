@@ -8,7 +8,7 @@ The CLI uses the same management HTTP endpoint as the Web workbench. Set
 ## Protocol role module calls
 
 Use the exact `role_id` from the catalog. The release contains `http_server`,
-`http_client` and `bfd_peer`. For example, `plabctl describe http_client`
+`http_client`, `bfd_peer` and `dlt645_meter`. For example, `plabctl describe http_client`
 reads the same information as `GET /api/protocols/http_client/description`.
 The role category `role`, protocol name `protocol` and instance `id` are
 separate fields. Use `POST /api/roles/{role_id}/invoke` for direct JSON calls.
@@ -33,7 +33,7 @@ Keep operation names and input validation in the module. Verify that the built
 manager publishes the same role to Web and CLI and dispatches the same JSON
 to the registered handler from either entry point.
 
-Both managed roles support `logs` with `input: null` for a bounded snapshot.
+Managed service roles support `logs` with `input: null` for a bounded snapshot.
 Use `plabctl logs ROLE_ID --follow` for live log snapshots. Closing the live
 view does not change the role's service or any running verification.
 
@@ -42,7 +42,7 @@ view does not change the role's service or any running verification.
 | Command | Result |
 | --- | --- |
 | `health` | Management process health and version |
-| `protocols` | The three published roles and their current state |
+| `protocols` | The published roles and their current state |
 | `environment`, `assets list` | Docker conditions and runtime image availability |
 | `describe ROLE_ID` | Module help and JSON request examples |
 | `schema ROLE_ID` | Module input schema |
@@ -60,5 +60,6 @@ interrupted with Ctrl+C or closed by the server.
 Local administration commands include `start`, `stop-all`, `status`,
 `assets import DIRECTORY`, and `--version`. They run on the installed host.
 See [HTTP Server](../protocols/http/http_server/docs/http.md),
-[HTTP Client](../protocols/http/http_client/docs/http_client.md) and
-[BFD Peer](../protocols/bfd/bfd_peer/docs/bfd.md) for examples.
+[HTTP Client](../protocols/http/http_client/docs/http_client.md),
+[BFD Peer](../protocols/bfd/bfd_peer/docs/bfd.md) and
+[DL/T645 Meter](../protocols/dlt645/dlt645_meter/docs/dlt645.md) for examples.

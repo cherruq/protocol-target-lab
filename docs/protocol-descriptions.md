@@ -1,7 +1,7 @@
 # Shared protocol guidance
 
 Use `plabctl protocols` to list public role IDs. The production catalog contains
-`http_server`, `http_client` and `bfd_peer`. Read any role with
+`http_server`, `http_client`, `bfd_peer` and `dlt645_meter`. Read any role with
 `plabctl describe ROLE_ID`. The CLI and browser use the manager's
 `/api/protocols/{role_id}/description` and `/api/descriptions` resources.
 
@@ -11,7 +11,7 @@ includes identity, sections, notes and example requests. Save a value from
 `plabctl invoke ROLE_ID --input request.json`. Read the example first.
 An example can change the saved settings, start a service or send traffic.
 
-For the three shipped roles, `configuration.schema` equals the result of
+For the shipped roles, `configuration.schema` equals the result of
 `plabctl schema ROLE_ID`. Services distinguish saved settings from applied
 settings and include connection and verification details. See [HTTP Client](../protocols/http/http_client/docs/http_client.md) for the request model.
 

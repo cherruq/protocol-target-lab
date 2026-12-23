@@ -1,5 +1,6 @@
 use super::{
     bfd::bfd_peer::verification::BfdVerification, config::ProtocolConfig,
+    dlt645::dlt645_meter::verification::Dlt645Verification,
     http::http_server::verification::HttpVerification,
 };
 use crate::{shared::managed::ManagedVerification, testing::TestRun};
@@ -69,4 +70,5 @@ macro_rules! managed_verifications {
 managed_verifications! {
     Http => HttpVerification,
     Bfd => BfdVerification,
+    Dlt645 => Dlt645Verification,
 }
