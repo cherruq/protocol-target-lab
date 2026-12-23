@@ -273,6 +273,7 @@ pub async fn start_with_plan(
         "--label".into(),
         format!("{HASH}={}", config.fingerprint()),
     ];
+    args.extend(plan.extra_docker_args.iter().cloned());
     config.service_args(immutable_image, &mut args)?;
     args.extend(plan.extra_worker_args.iter().cloned());
     let container = command(&args).await?.trim().to_owned();

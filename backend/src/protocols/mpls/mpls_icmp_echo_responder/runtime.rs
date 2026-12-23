@@ -42,6 +42,7 @@ pub async fn prepare_start(
     let network = link::network_for_start(deployment, instance, config).await?;
     Ok(StartPlan {
         network,
+        extra_docker_args: vec![],
         extra_worker_args: vec![],
     })
 }

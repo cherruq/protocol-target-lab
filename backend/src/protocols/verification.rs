@@ -9,6 +9,7 @@ use super::{
     mpls::mpls_icmp_echo_responder::verification::MplsVerification,
     mqtt::mqtt_broker::verification::MqttVerification,
     mqtt_sn::mqtt_sn_gateway::verification::MqttSnVerification,
+    profinet::profinet_target::verification::ProfinetVerification,
     rtcp::rtcp_receiver::verification::RtcpVerification,
     rtp::rtp_receiver::verification::RtpVerification,
     telnet::telnet_server::verification::TelnetVerification,
@@ -124,4 +125,5 @@ managed_verifications! {
     Vxlan => VxlanVerification,
     Igmp => IgmpVerification,
     Mpls => MplsVerification,
+    Profinet => ProfinetVerification,
 }

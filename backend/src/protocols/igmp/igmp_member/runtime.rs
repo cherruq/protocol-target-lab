@@ -61,6 +61,7 @@ pub async fn prepare_start(
     };
     Ok(StartPlan {
         network,
+        extra_docker_args: vec![],
         extra_worker_args,
     })
 }

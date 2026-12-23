@@ -1,0 +1,65 @@
+{
+  "role_id": "profinet_target",
+  "docs": [
+    "docs/profinet.md"
+  ],
+  "tests": [
+    "tests/cases.py"
+  ],
+  "unit_tests": [
+    "worker/test_profinet.py",
+    "worker/test_profinet_package.py"
+  ],
+  "worker": [
+    "worker/client.py",
+    "worker/config.py",
+    "worker/net.py",
+    "worker/profinet_identity.py",
+    "worker/ptcp.py",
+    "worker/runtime-contract.json",
+    "worker/server.py",
+    "worker/set_network_parameters"
+  ],
+  "helpers": [
+    "worker/profinet_identity.py"
+  ],
+  "image": {
+    "key": "PLAB_PROFINET_IMAGE",
+    "reference": "protocol-target-lab/profinet:0.1.1",
+    "build_image": {
+      "reference": "protocol-target-lab/profinet-build:0.2.0",
+      "dockerfile": "image/build.Dockerfile"
+    },
+    "labels": {
+      "profinet-request-schema": "1",
+      "profinet-response-schema": "1",
+      "profinet-client-schema": "1",
+      "profinet-control-schema": "1",
+      "profinet-observer-schema": "1",
+      "profinet-native-schema": "1",
+      "profinet-native-abi": "pnet-v0.2.0-linux-x86_64-v1"
+    },
+    "context": [
+      "image/base-image.lock",
+      "image/build.Dockerfile",
+      "image/dependencies.lock.json",
+      "image/NOTICE",
+      "image/native/build.py",
+      "image/native/main.c",
+      "image/third-party/profinet/CMAKE-TOOLS-LICENSE.txt",
+      "image/third-party/profinet/GPL-3.0.txt",
+      "image/third-party/profinet/OSAL-LICENSE.txt",
+      "image/third-party/profinet/PNET-LICENSE.md",
+      "image/third-party/profinet/README.md",
+      "image/third-party/profinet/cmake-tools-45c751c60d75bbad5eb327624c259cc02b6564b2.tar.gz",
+      "image/third-party/profinet/osal-88784fcfff7a1b74e20bdeb71a55c2cdd22b4a59.tar.gz",
+      "image/third-party/profinet/p-net-3e650720850e1f31f8a419c8aa135a2e81b44ddb.tar.gz",
+      "image/third-party/profinet/sources.lock.json"
+    ],
+    "shared": [
+      "LICENSE"
+    ],
+    "image_id": "profinet_target_runtime"
+  },
+  "matrix": "tests/cases.py"
+}

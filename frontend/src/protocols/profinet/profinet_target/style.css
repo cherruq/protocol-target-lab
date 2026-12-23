@@ -1,0 +1,275 @@
+.profinet-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 16px;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+
+.profinet-workspace > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+
+.profinet-workspace > .panel,
+.profinet-workspace select,
+.profinet-workspace fieldset {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.profinet-panel-body,
+.profinet-connection-body,
+.profinet-runtime-body,
+.profinet-tests-body {
+  padding: 18px 20px 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.profinet-endpoint {
+  margin-bottom: 10px;
+}
+
+.profinet-endpoint > code {
+  display: block;
+  font-size: 15px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.profinet-endpoint > span {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.profinet-binding-note,
+.profinet-summary-note {
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 11px 12px;
+  margin-bottom: 14px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.75;
+}
+
+.profinet-binding-note strong,
+.profinet-summary-note strong {
+  display: block;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.profinet-fieldset {
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 12px 14px 14px;
+  margin: 0 0 14px;
+  background: var(--surface-subtle);
+}
+
+.profinet-fieldset legend {
+  padding: 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.profinet-ip-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.profinet-runtime-empty {
+  margin-top: 10px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.profinet-runtime-details {
+  margin-top: 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 12px 14px;
+}
+
+.profinet-runtime-details h3 {
+  margin: 14px 0 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.profinet-runtime-details dl {
+  margin: 0;
+  font-size: 12px;
+}
+
+.profinet-runtime-details dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 7px 0;
+}
+
+.profinet-runtime-details dt {
+  flex: 0 0 14em;
+  color: var(--text-muted);
+}
+
+.profinet-runtime-details dd {
+  margin: 0;
+  color: var(--text-secondary);
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.profinet-command-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 8px 10px;
+  margin: 8px 0;
+}
+
+.profinet-command-row code {
+  flex: 1 1 220px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.profinet-command-row .button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.profinet-notes {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.75;
+  color: var(--text-muted);
+}
+
+.profinet-case-group {
+  margin: 12px 0;
+}
+
+.profinet-case-group-title {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.profinet-case-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.profinet-case-buttons .button {
+  min-height: 32px;
+  padding: 7px 10px;
+  font-size: 12px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.profinet-test-counts {
+  margin: 14px 0 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.profinet-wire {
+  margin: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.profinet-section-subtitle {
+  margin: 16px 0 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.profinet-report-box {
+  margin: 12px 0;
+  padding: 12px 14px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.profinet-report-box strong {
+  display: block;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.profinet-report-dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px 12px;
+  margin: 10px 0;
+}
+
+.profinet-report-dl dt {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.profinet-report-dl dd {
+  margin: 2px 0 0;
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 1050px) {
+  .profinet-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 650px) {
+  .profinet-panel-body,
+  .profinet-connection-body,
+  .profinet-runtime-body,
+  .profinet-tests-body {
+    padding: 15px 16px;
+  }
+
+  .profinet-ip-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .profinet-runtime-details dt {
+    flex-basis: 100%;
+  }
+
+  .profinet-workspace .field-row,
+  .profinet-workspace .test-wire-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
