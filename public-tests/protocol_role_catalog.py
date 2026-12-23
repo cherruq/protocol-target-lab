@@ -34,6 +34,7 @@ def check_catalog(binary: Path, root: Path) -> None:
         ("dns_server", "dns", "service", "DNS Server"),
         ("mqtt_broker", "mqtt", "service", "MQTT Broker"),
         ("iec104_server", "iec104", "service", "IEC 104 Server"),
+        ("iec101_slave", "iec101", "service", "IEC 101 Slave"),
     }
     with subprocess.Popen(
         [str(binary), "serve"], env=env, stdout=subprocess.PIPE, text=True,
@@ -72,10 +73,10 @@ def check_catalog(binary: Path, root: Path) -> None:
             assert set(inventory["roles"]) == {row[0] for row in expected}, inventory
             config = json.loads((root / "instances.json").read_text())
             assert {item["role_id"] for item in config["instances"]} == {
-                "http_server", "bfd_peer", "dlt645_meter", "rtp_receiver", "rtcp_receiver", "telnet_server", "mqtt_sn_gateway", "dns_server", "mqtt_broker", "iec104_server",
+                "http_server", "bfd_peer", "dlt645_meter", "rtp_receiver", "rtcp_receiver", "telnet_server", "mqtt_sn_gateway", "dns_server", "mqtt_broker", "iec104_server", "iec101_slave",
             }, config
             assert config["schema_version"] == 5
-            for legacy in ("-".join(("http", "server")), "-".join(("http", "client")), "-".join(("bfd", "peer")), "-".join(("dlt645", "meter")), "-".join(("rtp", "receiver")), "-".join(("rtcp", "receiver")), "-".join(("telnet", "server")), "-".join(("mqtt", "sn", "gateway")), "-".join(("dns", "server")), "-".join(("mqtt", "broker")), "-".join(("iec104", "server"))):
+            for legacy in ("-".join(("http", "server")), "-".join(("http", "client")), "-".join(("bfd", "peer")), "-".join(("dlt645", "meter")), "-".join(("rtp", "receiver")), "-".join(("rtcp", "receiver")), "-".join(("telnet", "server")), "-".join(("mqtt", "sn", "gateway")), "-".join(("dns", "server")), "-".join(("mqtt", "broker")), "-".join(("iec104", "server")), "-".join(("iec101", "slave"))):
                 invalid = subprocess.run(
                     [str(binary), "--url", base_url, "describe", legacy],
                     env=env, capture_output=True, text=True, timeout=5,

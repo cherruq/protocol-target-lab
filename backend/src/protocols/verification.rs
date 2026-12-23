@@ -3,6 +3,7 @@ use super::{
     dlt645::dlt645_meter::verification::Dlt645Verification,
     dns::dns_server::verification::DnsVerification,
     http::http_server::verification::HttpVerification,
+    iec101::iec101_slave::verification::Iec101Verification,
     iec104::iec104_server::verification::Iec104Verification,
     mqtt::mqtt_broker::verification::MqttVerification,
     mqtt_sn::mqtt_sn_gateway::verification::MqttSnVerification,
@@ -85,4 +86,5 @@ managed_verifications! {
     Dns => DnsVerification,
     Mqtt => MqttVerification,
     Iec104 => Iec104Verification,
+    Iec101 => Iec101Verification,
 }

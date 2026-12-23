@@ -1,0 +1,48 @@
+{
+  "role_id": "iec101_slave",
+  "docs": [
+    "docs/iec101.md",
+    "docs/iec101_acceptance.md"
+  ],
+  "tests": [
+    "tests/cases.py"
+  ],
+  "unit_tests": [
+    "worker/test_iec101.py",
+    "worker/test_iec101_serial.py"
+  ],
+  "worker": [
+    "worker/client.py",
+    "worker/common.py",
+    "worker/iec101_serial.py",
+    "worker/native_slave.c",
+    "worker/server.py"
+  ],
+  "image": {
+    "key": "PLAB_IEC101_IMAGE",
+    "reference": "protocol-target-lab/iec101:0.1.1",
+    "build_image": {
+      "reference": "protocol-target-lab/iec101-build:2.4.1",
+      "dockerfile": "image/build.Dockerfile"
+    },
+    "labels": {
+      "iec101-response-schema": "1",
+      "iec101-client-schema": "1",
+      "iec101-dual-schema": "1"
+    },
+    "context": [
+      "image/base-image.lock",
+      "image/build.Dockerfile",
+      "image/dependencies.lock.json",
+      "image/third-party/lib60870/COPYING",
+      "image/third-party/lib60870/README.md",
+      "image/third-party/lib60870/lib60870-7a388e3e133999e1ca77ba7521d55d074b7cd2bc.tar.gz",
+      "image/third-party/lib60870/source.json"
+    ],
+    "shared": [
+      "LICENSE"
+    ],
+    "image_id": "iec101_slave_runtime"
+  },
+  "matrix": "tests/cases.py"
+}
