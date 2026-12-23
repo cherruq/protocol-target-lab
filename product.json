@@ -35,6 +35,10 @@
     {
       "protocol": "dns",
       "role_id": "dns_server"
+    },
+    {
+      "protocol": "mqtt",
+      "role_id": "mqtt_broker"
     }
   ],
   "test_roles": [

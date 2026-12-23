@@ -220,7 +220,8 @@ mod tests {
                 "rtcp_receiver",
                 "telnet_server",
                 "mqtt_sn_gateway",
-                "dns_server"
+                "dns_server",
+                "mqtt_broker"
             ]
         );
         assert!(

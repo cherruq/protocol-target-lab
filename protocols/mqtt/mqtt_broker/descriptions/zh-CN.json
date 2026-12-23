@@ -1,0 +1,109 @@
+[
+  {
+    "id": "mqtt.overview.summary",
+    "section": "overview",
+    "topic": "协议能力与范围",
+    "text": "运行真实 Eclipse Mosquitto 2.0.18（含上游完整报文长度上限补丁 full-packet-size-v1），提供受控实验环境下的匿名明文 TCP MQTT 3.1.1 与 MQTT 5.0 代理服务，支持发布/订阅与 QoS 0、1、2；不提供 TLS、密码/SCRAM 认证、WebSocket、桥接或持久化。"
+  },
+  {
+    "id": "mqtt.configuration.limits",
+    "section": "configuration",
+    "topic": "监听地址与容量边界",
+    "text": "支持绑定单播 IPv4 地址或 0.0.0.0 与 TCP 端口 1～65535（默认 18883，不隐式监听 1883）。max_connections 范围 1～128，max_packet_size 范围 128～1048576 字节，按完整 MQTT 报文（含固定报头、可变长度编码与载荷）由真实 Mosquitto 强制执行并在 MQTT 5 CONNACK 中通告。"
+  },
+  {
+    "id": "mqtt.connection.access",
+    "section": "connection",
+    "topic": "客户端接入",
+    "text": "服务容器运行在主机网络并直接监听配置的 IPv4 与 TCP 端口。外部客户端可使用匿名 TCP 接入（如 mosquitto_sub / mosquitto_pub），每个并发会话须使用独立 Client ID；也可通过 plabctl invoke mqtt_broker --input request.json 查询状态或发起内置测试。"
+  },
+  {
+    "id": "mqtt.verification.scope",
+    "section": "verification",
+    "topic": "内置客户端测试",
+    "text": "内置同镜像客户端使用独立订阅者与发布者会话、随机载荷和 plab/test/<nonce> 主题验证 MQTT 3.1.1 与 MQTT 5.0 的 QoS 0/1/2 完整握手与真实交付，每项连测两轮（ALL 共 12 项）。因为需要同时建立订阅与发布连接，生效配置的 max_connections 须至少为 2。"
+  },
+  {
+    "id": "mqtt.runtime.isolation",
+    "section": "runtime",
+    "topic": "运行隔离与就绪探针",
+    "text": "非 root 容器（65532:65532）通过匿名 Linux memfd 向 Mosquitto 传递隔离配置并直接 exec 前台进程，不读取系统 broker 配置、不落盘持久状态，重启后不保留会话或保留消息。就绪探针先校验容器存活与身份，再执行真实 CONNECT/CONNACK、PING/PINGRESP 与 DISCONNECT 探测并等待连接释放。"
+  },
+  {
+    "id": "mqtt.verification.case.mqtt311_qos0",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "MQTT 3.1.1 · QoS 0",
+    "choice": {
+      "group": "case_labels",
+      "value": "MQTT311_QOS0"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mqtt.verification.case.mqtt311_qos1",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "MQTT 3.1.1 · QoS 1",
+    "choice": {
+      "group": "case_labels",
+      "value": "MQTT311_QOS1"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mqtt.verification.case.mqtt311_qos2",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "MQTT 3.1.1 · QoS 2",
+    "choice": {
+      "group": "case_labels",
+      "value": "MQTT311_QOS2"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mqtt.verification.case.mqtt5_qos0",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "MQTT 5.0 · QoS 0",
+    "choice": {
+      "group": "case_labels",
+      "value": "MQTT5_QOS0"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mqtt.verification.case.mqtt5_qos1",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "MQTT 5.0 · QoS 1",
+    "choice": {
+      "group": "case_labels",
+      "value": "MQTT5_QOS1"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mqtt.verification.case.mqtt5_qos2",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "MQTT 5.0 · QoS 2",
+    "choice": {
+      "group": "case_labels",
+      "value": "MQTT5_QOS2"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "mqtt.verification.case.all",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "全部测试（12 项）",
+    "choice": {
+      "group": "case_labels",
+      "value": "ALL"
+    },
+    "ui_only": true
+  }
+]

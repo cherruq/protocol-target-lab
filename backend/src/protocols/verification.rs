@@ -3,6 +3,7 @@ use super::{
     dlt645::dlt645_meter::verification::Dlt645Verification,
     dns::dns_server::verification::DnsVerification,
     http::http_server::verification::HttpVerification,
+    mqtt::mqtt_broker::verification::MqttVerification,
     mqtt_sn::mqtt_sn_gateway::verification::MqttSnVerification,
     rtcp::rtcp_receiver::verification::RtcpVerification,
     rtp::rtp_receiver::verification::RtpVerification,
@@ -81,4 +82,5 @@ managed_verifications! {
     Telnet => TelnetVerification,
     MqttSn => MqttSnVerification,
     Dns => DnsVerification,
+    Mqtt => MqttVerification,
 }
