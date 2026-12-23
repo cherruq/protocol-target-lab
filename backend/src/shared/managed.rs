@@ -16,6 +16,7 @@ use std::time::Duration;
 #[derive(Clone, Debug)]
 pub struct StartPlan {
     pub network: String,
+    pub extra_docker_args: Vec<String>,
     pub extra_worker_args: Vec<String>,
 }
 
@@ -23,6 +24,7 @@ impl Default for StartPlan {
     fn default() -> Self {
         Self {
             network: "host".into(),
+            extra_docker_args: vec![],
             extra_worker_args: vec![],
         }
     }

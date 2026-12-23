@@ -16,6 +16,7 @@ import VxlanArpResponder from "./protocols/vxlan/vxlan_arp_responder/VxlanPage";
 import ArpClient from "./protocols/arp/arp_client/ArpPage";
 import IgmpMember from "./protocols/igmp/igmp_member/IgmpPage";
 import MplsIcmpEchoResponder from "./protocols/mpls/mpls_icmp_echo_responder/MplsPage";
+import ProfinetTarget from "./protocols/profinet/profinet_target/ProfinetPage";
 
 export const pages: Record<string, ComponentType<PageProps>> = {
   "http_server": Server,
@@ -34,6 +35,7 @@ export const pages: Record<string, ComponentType<PageProps>> = {
   "arp_client": ArpClient,
   "igmp_member": IgmpMember,
   "mpls_icmp_echo_responder": MplsIcmpEchoResponder,
+  "profinet_target": ProfinetTarget,
 };
 if (import.meta.env.MODE === "test-role") {
   const { default: Counter } = await import("./protocols/counter/test_counter/CounterPage");

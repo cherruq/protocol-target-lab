@@ -1,0 +1,269 @@
+[
+  {
+    "id": "profinet.overview.summary",
+    "section": "overview",
+    "topic": "协议能力与范围",
+    "text": "单个受管容器内同时运行三个真实二层以太网节点（wire_profile 为 pnet-dcp-ptcp-lab-v1）：原生 p-net 0.2.0 DCP 节点与两个独立软件 PTCP 节点（PTCP-N 固定 Delay 无 FollowUp FF43，PTCP-F 固定 Delay 带 FollowUp FF41+FF42）。两个 PTCP 节点均接纳单步 Sync、Sync+FollowUp 与 Announce，始终并发运行且不可单独禁用。本角色是有限软件实验目标，不提供循环 PLC I/O、IRT、硬件时钟同步精度、物理 LED/GPIO 或 PI 认证声明。"
+  },
+  {
+    "id": "profinet.configuration.schema",
+    "section": "configuration",
+    "topic": "必填参数、MAC 角色与存储初始化边界",
+    "text": "六个顶层字段（wire_profile、link、test_peer_mac、dcp、ptcp_n、ptcp_f）全部必填，拒绝未知字段、null 与布尔伪整数。四个 MAC 地址（test_peer_mac、dcp.mac、ptcp_n.mac、ptcp_f.mac）须为互异非零单播 MAC（规范为小写）。dcp.initial_station_name 与 dcp.initial_ip_suite 仅在初始化全新原生持久卷时生效，已有原生存储值在重启、升级与配置保存后保持优先；修改初值不会发送 DCP Set 或清空原生存储。站名初值须符合小写 DNS 标签规范（1～240 字节，禁止四段纯数字及保留 port-NNN / port-NNN-NNNNN 首标签）；IP 套件须全零（未配置）或原生合法连续掩码单播主机与同子网/零网关。"
+  },
+  {
+    "id": "profinet.configuration.ptcp_faults",
+    "section": "configuration",
+    "topic": "PTCP 故障场景与截断长度",
+    "text": "PTCP-N 支持 5 种 Delay 场景（good、wrong-seq、bad-tlv、wrong-port、old-seq-first）；PTCP-F 支持全部 11 种场景（含 missing-follow-up、truncated-follow-up 及 4 种 follow-up 结构故障）。ptcp_f.truncated_follow_up_size（16～45 字节）即使在非截断场景下也始终必填、受校验并参与配置指纹。调整任一节点故障不会关闭另一节点，也不影响 Sync/Announce 的接纳校验。"
+  },
+  {
+    "id": "profinet.connection.access",
+    "section": "connection",
+    "topic": "私有双网段接入、观察器与外部工具",
+    "text": "链路模式固定为受管私有二层（owned-data-l2）：管理端创建一对隔离的内部 Docker Bridge 网络（management 与开启 group_fwd_mask=0x4000 链路本地组播转发的 data 网络）和一个持久化原生卷，并在数据目录中保存受信恢复回执。目标容器使用只读根文件系统、2 MiB 私有 tmpfs（/run/protocol-target-lab）及最小能力 NET_RAW+NET_ADMIN（CapDrop=ALL、Privileged=false、IpcMode=private）。私有只读观察器仅在 management 网络 IPv4 的 TCP 18087 监听（不发布宿主机端口，不充当协议 ACK）。外部协议工具可接入 data 网络并使用自己的真实单播 MAC；若停止时 data 网络仍挂载外部容器，将保留该网络并提示延迟清理，不会强杀外部容器。可通过 plabctl describe profinet_target 与 plabctl invoke profinet_target --input request.json 调用 runtime、connection、logs 与 verification.start。"
+  },
+  {
+    "id": "profinet.verification.scope",
+    "section": "verification",
+    "topic": "内置一次性对端验证、预算与恢复约束",
+    "text": "内置同镜像一次性对端针对当前生效配置快照执行验证（客户端总预算 90 秒，管理端执行上限 100 秒 + 清理预留，单阶段 3 秒 / DCP_SIGNAL 5 秒）。ALL 为纯只读 24 项检查、26 帧请求（7 项原生 DCP 读 ×2 + N/F Delay 各 ×2 + Sync/Sync+FollowUp/Announce 各 ×2），不自动执行写入或 Signal；good 场景期望 26 帧实收回复（20 帧选中匹配 + 6 帧另一 Delay 节点合法回复），应用故障后按实际预期回复数严格核对。Sync/Announce 无协议线 ACK，以请求哈希与双节点新鲜 accepted 事件核验。可选临时写（DCP_WRITE_STATION_TEMP、DCP_WRITE_IP_TEMP，各预留 30 秒恢复预算）要求稳定、无活动 AR、原生当前/NV/文件保存/OS 一致的基线，且完成后必须核验 restoration_complete=true；DCP_SIGNAL 验证软件 LED 回调三次 1 Hz 闪烁，不代表物理 LED。"
+  },
+  {
+    "id": "profinet.runtime.bounds",
+    "section": "runtime",
+    "topic": "只读运行态分层与内核身份交叉核验",
+    "text": "运行态快照在 3 秒绝对截止时间内通过容器 PID 1 与原生子进程 pn_native 的 /proc 套接字 inode、ELF SHA-256、私有 UDP 34964、四个真实网卡（management、pn0 及两个 macvlan 子接口 pnptcpn/pnptcpf）、宿主机 data veth 归属、原生存储标记与独占 writer flock 双重核验，并要求主循环与原生心跳均不超过 2000 毫秒。页面分别展示原生 current 内存值、nonvolatile 内存值、文件系统 ABI 校验结果与实际数据接口 OS 应用状态：原生 DCP ACK 不等于 OS 配置成功，不从回执或文件伪造实时状态。事件环有界保留最近 256 条，单次观察响应上限 64 KiB，最多 8 个并发只读连接。"
+  },
+  {
+    "id": "profinet.configuration.scenario.good",
+    "section": "configuration",
+    "topic": "PTCP 场景标签",
+    "text": "good · 正常响应",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "good"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "profinet.configuration.scenario.wrong_seq",
+    "section": "configuration",
+    "topic": "PTCP 场景标签",
+    "text": "wrong-seq · 响应序号加 1 错配",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "wrong-seq"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "profinet.configuration.scenario.missing_follow_up",
+    "section": "configuration",
+    "topic": "PTCP 场景标签",
+    "text": "missing-follow-up · 仅发 FF41 省略 FF42 FollowUp（仅 F 节点）",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "missing-follow-up"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "profinet.configuration.scenario.bad_tlv",
+    "section": "configuration",
+    "topic": "PTCP 场景标签",
+    "text": "bad-tlv · 破坏延迟响应 TLV 长度",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "bad-tlv"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "profinet.configuration.scenario.wrong_port",
+    "section": "configuration",
+    "topic": "PTCP 场景标签",
+    "text": "wrong-port · 请求端口 MAC 末字节异或 1",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "wrong-port"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "profinet.configuration.scenario.old_seq_first",
+    "section": "configuration",
+    "topic": "PTCP 场景标签",
+    "text": "old-seq-first · 先发旧序号帧再发当前序号帧",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "old-seq-first"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "profinet.configuration.scenario.truncated_follow_up",
+    "section": "configuration",
+    "topic": "PTCP 场景标签",
+    "text": "truncated-follow-up · 按配置长度截断 FF42 FollowUp（仅 F 节点）",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "truncated-follow-up"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "profinet.configuration.scenario.follow_up_reserved",
+    "section": "configuration",
+    "topic": "PTCP 场景标签",
+    "text": "follow-up-reserved · FF42 FollowUp 保留字节非零（仅 F 节点）",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "follow-up-reserved"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "profinet.configuration.scenario.follow_up_padding",
+    "section": "configuration",
+    "topic": "PTCP 场景标签",
+    "text": "follow-up-padding · FF42 FollowUp 填充字节非零（仅 F 节点）",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "follow-up-padding"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "profinet.configuration.scenario.follow_up_duplicate_port",
+    "section": "configuration",
+    "topic": "PTCP 场景标签",
+    "text": "follow-up-duplicate-port · FF42 FollowUp 重复端口 TLV（仅 F 节点）",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "follow-up-duplicate-port"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "profinet.configuration.scenario.follow_up_bad_end",
+    "section": "configuration",
+    "topic": "PTCP 场景标签",
+    "text": "follow-up-bad-end · FF42 FollowUp 非零 End 块（仅 F 节点）",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "follow-up-bad-end"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "profinet.verification.case.all",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "三节点只读全套（ALL · 24 项 / 26 请求）",
+    "choice": {
+      "group": "case_labels",
+      "value": "ALL"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "profinet.verification.case.dcp_read",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "原生 DCP 只读识别与获取（DCP_READ · 14 项）",
+    "choice": {
+      "group": "case_labels",
+      "value": "DCP_READ"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "profinet.verification.case.ptcp_n_delay",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "PTCP-N 无 FollowUp 延迟（PTCP_N_DELAY · 2 轮）",
+    "choice": {
+      "group": "case_labels",
+      "value": "PTCP_N_DELAY"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "profinet.verification.case.ptcp_f_delay",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "PTCP-F 带 FollowUp 延迟（PTCP_F_DELAY · 2 轮）",
+    "choice": {
+      "group": "case_labels",
+      "value": "PTCP_F_DELAY"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "profinet.verification.case.ptcp_sync",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "PTCP 单步 Sync 双节点接纳（PTCP_SYNC · 2 轮）",
+    "choice": {
+      "group": "case_labels",
+      "value": "PTCP_SYNC"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "profinet.verification.case.ptcp_sync_follow_up",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "PTCP Sync+FollowUp 双节点配对（PTCP_SYNC_FOLLOW_UP · 2 轮）",
+    "choice": {
+      "group": "case_labels",
+      "value": "PTCP_SYNC_FOLLOW_UP"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "profinet.verification.case.ptcp_announce",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "PTCP Announce 双节点接纳（PTCP_ANNOUNCE · 2 轮）",
+    "choice": {
+      "group": "case_labels",
+      "value": "PTCP_ANNOUNCE"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "profinet.verification.case.dcp_write_station_temp",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "可选：临时站名写入并恢复（DCP_WRITE_STATION_TEMP · 1 项）",
+    "choice": {
+      "group": "case_labels",
+      "value": "DCP_WRITE_STATION_TEMP"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "profinet.verification.case.dcp_write_ip_temp",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "可选：临时 IP 套件写入并恢复（DCP_WRITE_IP_TEMP · 1 项）",
+    "choice": {
+      "group": "case_labels",
+      "value": "DCP_WRITE_IP_TEMP"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "profinet.verification.case.dcp_signal",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "可选：软件 LED 3×1Hz 信号验证（DCP_SIGNAL · 2 轮）",
+    "choice": {
+      "group": "case_labels",
+      "value": "DCP_SIGNAL"
+    },
+    "ui_only": true
+  }
+]

@@ -226,7 +226,8 @@ mod tests {
                 "iec101_slave",
                 "vxlan_arp_responder",
                 "igmp_member",
-                "mpls_icmp_echo_responder"
+                "mpls_icmp_echo_responder",
+                "profinet_target"
             ]
         );
         assert!(

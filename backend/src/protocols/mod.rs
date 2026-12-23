@@ -12,6 +12,7 @@ pub mod igmp;
 pub mod mpls;
 pub mod mqtt;
 pub mod mqtt_sn;
+pub mod profinet;
 pub mod rtcp;
 pub mod rtp;
 pub mod telnet;
@@ -38,6 +39,7 @@ pub const MODULES: &[ProtocolRoleModule] = &[
     arp::arp_client::MODULE,
     igmp::igmp_member::MODULE,
     mpls::mpls_icmp_echo_responder::MODULE,
+    profinet::profinet_target::MODULE,
     #[cfg(feature = "test-role")]
     counter::test_counter::MODULE,
     #[cfg(feature = "test-pair")]

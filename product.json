@@ -63,6 +63,10 @@
     {
       "protocol": "mpls",
       "role_id": "mpls_icmp_echo_responder"
+    },
+    {
+      "protocol": "profinet",
+      "role_id": "profinet_target"
     }
   ],
   "test_roles": [

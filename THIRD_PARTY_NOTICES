@@ -1,8 +1,9 @@
 Protocol Target Lab third-party source notes — protocol workers
 
-The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, DNS, MQTT, IEC 104, VXLAN, ARP Client, IGMP Member, and MPLS ICMP Echo Responder workers,
+The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, DNS, MQTT, IEC 104, VXLAN, ARP Client, IGMP Member, MPLS ICMP Echo Responder, and PROFINET DCP/PTCP Target Python workers,
 and integration scripts are distributed under the accompanying MIT LICENSE.
 The IEC 101 native C wrapper (`protocols/iec101/iec101_slave/worker/native_slave.c`) is GPL-3.0-or-later as identified in its source; its Python supervisor, verification client, and optional local serial helper use MIT.
+The PROFINET native C thin application (`protocols/profinet/profinet_target/image/native/main.c`) is GPL-3.0-only as identified in its source; its Python supervisor, software PTCP implementation, verification client, and kernel identity probe use MIT.
 Third-party components retain their original licenses. Full license and copyright
 texts for the locked Linux Rust dependency closure and bundled Web components
 are in THIRD_PARTY_LICENSES.txt. The version/source/file index is
@@ -246,3 +247,26 @@ MPLS runtime image:
   runtime image. Host iproute2 is supplied by its system package, invoked
   read-only by the manager for Ethernet interface and native MPLS route
   inspection, and not copied into the repository or runtime image.
+
+PROFINET runtime image:
+  Native DCP responses come from official p-net 0.2.0, fixed upstream commit
+  3e650720850e1f31f8a419c8aa135a2e81b44ddb, distributed here under its GPLv3
+  option. The separate thin native application (`protocols/profinet/profinet_target/image/native/main.c`)
+  is GPL-3.0-only. OSAL commit 88784fcfff7a1b74e20bdeb71a55c2cdd22b4a59 and
+  cmake-tools commit 45c751c60d75bbad5eb327624c259cc02b6564b2 retain their
+  BSD-3-Clause licenses. Complete pinned native archives, full license texts
+  (`GPL-3.0.txt`, `PNET-LICENSE.md`, `OSAL-LICENSE.txt`, `CMAKE-TOOLS-LICENSE.txt`),
+  thin native source, offline build recipes, and source lock live under
+  `protocols/profinet/profinet_target/image/` and are included inside the
+  runtime image under `/usr/share/doc/protocol-target-lab-profinet/`;
+  `make role-assets ROLE=profinet_target` exports them beside the saved runtime
+  image. Retain these corresponding sources and notices when redistributing the
+  native binary or image; the MIT project license does not relicense the native
+  GPL component. The separate Python supervisor, autonomous software PTCP
+  implementation, disposable verification client, private read-only observer
+  (TCP 18087), and kernel identity probe (`profinet_identity.py`) use the MIT
+  project license and the Python standard library. PTCP is not implemented by
+  the p-net native stub and no native PTCP, cyclic PLC IO, IRT, physical clock
+  precision, or PI certification is claimed. Base CPython and Debian OS
+  components retain their own notices. The manager's Rust/Web dependency index
+  is separate from this native worker's dependency closure.
