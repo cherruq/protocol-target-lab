@@ -1,0 +1,179 @@
+.iec104-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 16px;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+
+.iec104-workspace > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+
+.iec104-panel-body,
+.iec104-connection,
+.iec104-tests-body {
+  padding: 18px 20px 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.iec104-endpoint {
+  margin-bottom: 10px;
+}
+
+.iec104-endpoint > code {
+  display: block;
+  font-size: 15px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.iec104-endpoint > span {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.iec104-points {
+  display: grid;
+  gap: 14px;
+  margin: 14px 0 16px;
+  min-width: 0;
+}
+
+.iec104-point {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 14px;
+  margin: 0;
+  min-width: 0;
+  background: var(--surface-subtle);
+}
+
+.iec104-point legend {
+  padding: 0 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.iec104-point-boolean {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.iec104-point-boolean input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--primary);
+}
+
+.iec104-note-box {
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 11px 12px;
+  margin-bottom: 16px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.iec104-note-box strong {
+  display: block;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.iec104-note-box p {
+  margin: 0;
+}
+
+.iec104-connection-points {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.iec104-commands {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.iec104-commands li {
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 8px 10px;
+}
+
+.iec104-commands code {
+  font-size: 12px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.iec104-notes {
+  margin: 12px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--text-muted);
+}
+
+.iec104-case-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 10px;
+}
+
+.iec104-case-buttons .button {
+  min-height: 32px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+.iec104-test-counts {
+  margin: 14px 0 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.iec104-wire {
+  margin: 0;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+@media (max-width: 1050px) {
+  .iec104-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 650px) {
+  .iec104-panel-body,
+  .iec104-connection,
+  .iec104-tests-body {
+    padding: 15px 16px;
+  }
+
+  .iec104-workspace .field-row,
+  .iec104-workspace .test-wire-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

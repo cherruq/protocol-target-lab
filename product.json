@@ -39,6 +39,10 @@
     {
       "protocol": "mqtt",
       "role_id": "mqtt_broker"
+    },
+    {
+      "protocol": "iec104",
+      "role_id": "iec104_server"
     }
   ],
   "test_roles": [

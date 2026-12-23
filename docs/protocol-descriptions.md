@@ -1,7 +1,7 @@
 # Shared protocol guidance
 
 Use `plabctl protocols` to list public role IDs. The production catalog contains
-`http_server`, `http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway`, `dns_server` and `mqtt_broker`. Read any role with
+`http_server`, `http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway`, `dns_server`, `mqtt_broker` and `iec104_server`. Read any role with
 `plabctl describe ROLE_ID`. The CLI and browser use the manager's
 `/api/protocols/{role_id}/description` and `/api/descriptions` resources.
 

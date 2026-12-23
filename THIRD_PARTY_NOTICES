@@ -1,6 +1,6 @@
 Protocol Target Lab third-party source notes — protocol workers
 
-The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, DNS, and MQTT workers,
+The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, DNS, MQTT, and IEC 104 workers,
 and integration scripts are distributed under the accompanying MIT LICENSE.
 Third-party components retain their original licenses. Full license and copyright
 texts for the locked Linux Rust dependency closure and bundled Web components
@@ -144,3 +144,24 @@ MQTT runtime image:
   exports them beside the saved runtime image. Mosquitto runs in the separately
   imported image, not in the native manager binary; original Python
   wrappers/clients use MIT and base components retain their own licenses.
+
+IEC 104 runtime image:
+  c104 2.2.1 and its bundled native lib60870-C 2.3.3 implementation are GPLv3
+  software; the full public source distribution (`c104-2.2.1.tar.gz`) also
+  includes bundled mbedtls 3.6.3 (Apache-2.0 / GPL option) and pybind11
+  (BSD-3-Clause) with their original notices. A documented original project
+  compatibility patch (`cs104-incremental-length-read-v1`) preserves incremental
+  receiver state (`recvBufPos = 1`) when a TCP length byte has not yet arrived;
+  it is not represented as an upstream backport. Offline wheel builds also
+  bundle the hash-locked MIT build tools setuptools 75.8.0 and wheel 0.45.1
+  (sdists and wheels) in the build stage only. Complete pinned source archives,
+  the unchanged official wheel (for provenance/regression), patch and fail-closed
+  application script, bundled upstream licenses, and offline build recipes live
+  under protocols/iec104/iec104_server/image/ and inside the runtime image at
+  /usr/share/doc/protocol-target-lab-iec104/; `make role-assets ROLE=iec104_server`
+  exports them beside the saved runtime image. Preserve upstream licenses and
+  complete corresponding source/build materials when redistributing the image;
+  the MIT project license of the original Python wrapper/client does not
+  relicense the GPL native library. These components run in the separately
+  imported worker image, not in the native Rust/Web manager; the Rust/Web
+  license bundle index describes its own closure.
