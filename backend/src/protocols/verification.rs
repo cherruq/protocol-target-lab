@@ -10,6 +10,7 @@ use super::{
     rtcp::rtcp_receiver::verification::RtcpVerification,
     rtp::rtp_receiver::verification::RtpVerification,
     telnet::telnet_server::verification::TelnetVerification,
+    vxlan::vxlan_arp_responder::verification::VxlanVerification,
 };
 use crate::{shared::managed::ManagedVerification, testing::TestRun};
 use anyhow::Result;
@@ -87,4 +88,5 @@ managed_verifications! {
     Mqtt => MqttVerification,
     Iec104 => Iec104Verification,
     Iec101 => Iec101Verification,
+    Vxlan => VxlanVerification,
 }

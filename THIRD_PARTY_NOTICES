@@ -185,3 +185,17 @@ IEC 101 runtime image and local helper:
   optional local PTY helper (`iec101_serial.py`) use MIT and the Python
   standard library; base CPython and Debian OS packages retain their own
   licenses.
+
+VXLAN runtime image:
+  The autonomous finite IPv4 unicast VXLAN Ethernet/IPv4 ARP VTEP, eleven
+  target-side modes, private read-only loopback observer (127.0.0.1:18085),
+  and same-image causal verification client use original MIT-licensed project
+  code and the Python standard library. No third-party VXLAN runtime stack is
+  bundled. The digest-locked `python:3.12-slim-bookworm` base image retains its
+  CPython license and Debian package notices under /usr/share/doc. Original
+  worker sources, tests, NOTICE, and build/base provenance live under
+  protocols/vxlan/vxlan_arp_responder/ and inside the runtime image under
+  /usr/share/doc/protocol-target-lab-vxlan/; `make role-assets ROLE=vxlan_arp_responder`
+  exports them beside the saved runtime image. Original Linux kernel
+  VXLAN/iproute2/capture tools may be used separately as an independent oracle
+  in a task-owned namespace and are not copied into this runtime or manager.

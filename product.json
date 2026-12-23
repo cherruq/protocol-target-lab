@@ -47,6 +47,10 @@
     {
       "protocol": "iec101",
       "role_id": "iec101_slave"
+    },
+    {
+      "protocol": "vxlan",
+      "role_id": "vxlan_arp_responder"
     }
   ],
   "test_roles": [

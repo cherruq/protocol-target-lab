@@ -4,7 +4,7 @@ use super::{
     iec101::iec101_slave::config::Iec101Config, iec104::iec104_server::config::Iec104Config,
     mqtt::mqtt_broker::config::MqttConfig, mqtt_sn::mqtt_sn_gateway::config::MqttSnConfig,
     rtcp::rtcp_receiver::config::RtcpConfig, rtp::rtp_receiver::config::RtpConfig,
-    telnet::telnet_server::config::TelnetConfig,
+    telnet::telnet_server::config::TelnetConfig, vxlan::vxlan_arp_responder::config::VxlanConfig,
 };
 use crate::{framework::Failure, shared::managed::ManagedConfig};
 use anyhow::Result;
@@ -114,4 +114,5 @@ managed_configs! {
     Mqtt => MqttConfig,
     Iec104 => Iec104Config,
     Iec101 => Iec101Config,
+    Vxlan => VxlanConfig,
 }

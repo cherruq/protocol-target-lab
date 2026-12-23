@@ -8,7 +8,7 @@ The CLI uses the same management HTTP endpoint as the Web workbench. Set
 ## Protocol role module calls
 
 Use the exact `role_id` from the catalog. The release contains `http_server`,
-`http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway`, `dns_server`, `mqtt_broker`, `iec104_server` and `iec101_slave`. For example, `plabctl describe http_client`
+`http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway`, `dns_server`, `mqtt_broker`, `iec104_server`, `iec101_slave` and `vxlan_arp_responder`. For example, `plabctl describe http_client`
 reads the same information as `GET /api/protocols/http_client/description`.
 The role category `role`, protocol name `protocol` and instance `id` are
 separate fields. Use `POST /api/roles/{role_id}/invoke` for direct JSON calls.
@@ -69,5 +69,6 @@ See [HTTP Server](../protocols/http/http_server/docs/http.md),
 [MQTT-SN Gateway](../protocols/mqtt_sn/mqtt_sn_gateway/docs/mqtt_sn.md),
 [DNS Server](../protocols/dns/dns_server/docs/dns.md),
 [MQTT Broker](../protocols/mqtt/mqtt_broker/docs/mqtt.md),
-[IEC 104 Server](../protocols/iec104/iec104_server/docs/iec104.md) and
-[IEC 101 Slave](../protocols/iec101/iec101_slave/docs/iec101.md) for examples.
+[IEC 104 Server](../protocols/iec104/iec104_server/docs/iec104.md),
+[IEC 101 Slave](../protocols/iec101/iec101_slave/docs/iec101.md) and
+[VXLAN ARP Responder](../protocols/vxlan/vxlan_arp_responder/docs/vxlan.md) for examples.

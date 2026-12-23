@@ -1,0 +1,38 @@
+{
+  "role_id": "vxlan_arp_responder",
+  "docs": [
+    "docs/vxlan-acceptance.md",
+    "docs/vxlan.md"
+  ],
+  "tests": [
+    "tests/cases.py"
+  ],
+  "unit_tests": [
+    "worker/test_vxlan.py"
+  ],
+  "worker": [
+    "worker/client.py",
+    "worker/server.py",
+    "worker/vxlan_wire.py"
+  ],
+  "image": {
+    "key": "PLAB_VXLAN_IMAGE",
+    "reference": "protocol-target-lab/vxlan:0.1.0",
+    "labels": {
+      "vxlan-response-schema": "1",
+      "vxlan-client-schema": "1",
+      "vxlan-control-schema": "1",
+      "vxlan-observer-schema": "1"
+    },
+    "context": [
+      "image/dependencies.lock.json",
+      "image/base-image.lock",
+      "image/NOTICE"
+    ],
+    "shared": [
+      "LICENSE"
+    ],
+    "image_id": "vxlan_arp_responder_runtime"
+  },
+  "matrix": "tests/cases.py"
+}
