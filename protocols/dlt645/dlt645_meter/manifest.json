@@ -1,0 +1,36 @@
+{
+  "role_id": "dlt645_meter",
+  "docs": [
+    "docs/dlt645-acceptance.md",
+    "docs/dlt645.md"
+  ],
+  "tests": [
+    "tests/cases.py"
+  ],
+  "unit_tests": [
+    "worker/test_dlt645.py"
+  ],
+  "worker": [
+    "worker/client.py",
+    "worker/common.py",
+    "worker/meter.py",
+    "worker/server.py"
+  ],
+  "image": {
+    "key": "PLAB_DLT645_IMAGE",
+    "reference": "protocol-target-lab/dlt645:0.1.0",
+    "labels": {
+      "dlt645-response-schema": "1",
+      "dlt645-client-schema": "1"
+    },
+    "context": [
+      "image/dependencies.lock.json",
+      "image/base-image.lock"
+    ],
+    "shared": [
+      "LICENSE"
+    ],
+    "image_id": "dlt645_meter_runtime"
+  },
+  "matrix": "tests/cases.py"
+}

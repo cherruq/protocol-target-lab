@@ -2,6 +2,7 @@ pub mod bfd;
 pub mod config;
 #[cfg(feature = "test-role")]
 pub mod counter;
+pub mod dlt645;
 pub mod http;
 #[cfg(feature = "test-pair")]
 pub mod test_pair;
@@ -12,6 +13,7 @@ pub const MODULES: &[ProtocolRoleModule] = &[
     http::http_server::MODULE,
     bfd::bfd_peer::MODULE,
     http::http_client::MODULE,
+    dlt645::dlt645_meter::MODULE,
     #[cfg(feature = "test-role")]
     counter::test_counter::MODULE,
     #[cfg(feature = "test-pair")]

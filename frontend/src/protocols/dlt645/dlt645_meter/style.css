@@ -1,0 +1,205 @@
+.dlt645-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 16px;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+
+.dlt645-workspace > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+
+.dlt645-panel-body,
+.dlt645-connection,
+.dlt645-tests-body {
+  padding: 18px 20px 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dlt645-endpoint {
+  margin-bottom: 10px;
+}
+
+.dlt645-endpoint > code {
+  display: block;
+  font-size: 15px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.dlt645-endpoint > span {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.dlt645-binding-note,
+.dlt645-summary-note {
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 11px 12px;
+  margin-bottom: 16px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.dlt645-binding-note strong {
+  display: block;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.dlt645-binding-note code {
+  color: var(--text-secondary);
+}
+
+.dlt645-boolean {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  line-height: 1.6;
+}
+
+.dlt645-boolean input[type="checkbox"] {
+  width: 16px;
+  min-height: 16px;
+  height: 16px;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.dlt645-security-details {
+  margin: 16px 0;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface-subtle);
+}
+
+.dlt645-security-details > summary {
+  padding: 10px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.dlt645-security-body {
+  padding: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.dlt645-fixture-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+  margin-top: 14px;
+}
+
+.dlt645-fixture-grid label,
+.dlt645-static-field {
+  margin-bottom: 0;
+  min-width: 0;
+}
+
+.dlt645-fixture-full {
+  grid-column: 1 / -1;
+}
+
+.dlt645-static-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--text-secondary);
+}
+
+.dlt645-static-code {
+  margin-top: 8px;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.dlt645-commands {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dlt645-commands li {
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 8px 10px;
+}
+
+.dlt645-commands code {
+  font-size: 12px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.dlt645-notes {
+  margin: 12px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--text-muted);
+}
+
+.dlt645-case-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 10px;
+}
+
+.dlt645-case-buttons .button {
+  min-height: 32px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+.dlt645-test-counts {
+  margin: 14px 0 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.dlt645-wire {
+  margin: 0;
+}
+
+.dlt645-trace-block {
+  padding: 0 12px 12px;
+}
+
+@media (max-width: 1050px) {
+  .dlt645-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 650px) {
+  .dlt645-panel-body,
+  .dlt645-connection,
+  .dlt645-tests-body {
+    padding: 15px 16px;
+  }
+
+  .dlt645-workspace .field-row,
+  .dlt645-workspace .test-wire-grid,
+  .dlt645-fixture-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

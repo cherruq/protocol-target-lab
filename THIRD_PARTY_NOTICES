@@ -1,7 +1,7 @@
 Protocol Target Lab third-party source notes — protocol workers
 
-The project's original manager, Web workbench, HTTP and BFD workers, and
-integration scripts are distributed under the accompanying MIT LICENSE.
+The project's original manager, Web workbench, HTTP, BFD, and DL/T645 workers,
+and integration scripts are distributed under the accompanying MIT LICENSE.
 Third-party components retain their original licenses. Full license and copyright
 texts for the locked Linux Rust dependency closure and bundled Web components
 are in THIRD_PARTY_LICENSES.txt. The version/source/file index is
@@ -58,3 +58,12 @@ BFD runtime image:
 HTTP Client runtime image:
   The image runs plab-http-client-worker. The Rust notices above apply.
   The locked Ubuntu base retains its OS package notices in /usr/share/doc.
+
+DL/T645 runtime image:
+  The finite autonomous DL/T645-2007 software meter and same-image verification
+  client are original MIT-licensed project code using only the Python standard
+  library; no pip packages are installed. protocols/dlt645/dlt645_meter/image/base-image.lock
+  identifies the pinned CPython/Debian base digest, which preserves CPython and
+  OS notices in /usr/share/doc. Optional python-dlt645 0.1.4 (MIT) is documented
+  only as a non-bundled external codec subset test oracle and is not included in
+  the runtime image or manager/deb distribution.

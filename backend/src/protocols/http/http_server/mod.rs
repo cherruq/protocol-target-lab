@@ -226,7 +226,10 @@ mod persistence {
             load(&s).unwrap().schema_version,
             crate::model::DOCUMENT_VERSION
         );
-        assert_eq!(loaded.instances.len(), 2);
+        assert_eq!(
+            loaded.instances.len(),
+            crate::model::Document::new().instances.len()
+        );
         assert_eq!(saved.id, "custom-http");
         assert!(saved.enabled);
         assert_eq!(saved.status, "checking");

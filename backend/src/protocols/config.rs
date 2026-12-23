@@ -1,4 +1,7 @@
-use super::{bfd::bfd_peer::config::BfdConfig, http::http_server::config::HttpConfig};
+use super::{
+    bfd::bfd_peer::config::BfdConfig, dlt645::dlt645_meter::config::Dlt645Config,
+    http::http_server::config::HttpConfig,
+};
 use crate::{framework::Failure, shared::managed::ManagedConfig};
 use anyhow::Result;
 use serde::Serialize;
@@ -98,4 +101,5 @@ macro_rules! managed_configs {
 managed_configs! {
     Http => HttpConfig,
     Bfd => BfdConfig,
+    Dlt645 => Dlt645Config,
 }

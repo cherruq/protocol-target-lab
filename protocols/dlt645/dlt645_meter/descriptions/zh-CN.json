@@ -1,0 +1,127 @@
+[
+  {
+    "id": "dlt645.overview.summary",
+    "section": "overview",
+    "topic": "协议能力与范围",
+    "text": "有限自主 DL/T645-2007 软件电表，以 TCP 承载串口字节流，支持 11/13/14/15/16/08/17/18/19/1A/1C/1D 及扩展 03（拒绝或固定传输 fixture）共 13 类有限软件功能。不是 1997 模式，不代表物理 RS-485、波特率、继电器、ESAM 或密码学认证（crypto_verified=false）。"
+  },
+  {
+    "id": "dlt645.configuration.profile",
+    "section": "configuration",
+    "topic": "固定线格式",
+    "text": "固定使用 dlt645-2007-tcp；帧结构为 68 A[6] 68 C L DATA CS 16，DATA 字节执行模 256 的 ±33H 编解码并按长度字段 L 增量分帧。"
+  },
+  {
+    "id": "dlt645.configuration.endpoint",
+    "section": "configuration",
+    "topic": "监听地址与并发上限",
+    "text": "bind_ip 须为单播 IPv4 或 0.0.0.0，TCP 端口范围 1～65535（默认 20645）；max_connections 限制当前并发 TCP 连接数（1～128），不限制累计连接次数。"
+  },
+  {
+    "id": "dlt645.configuration.startup_values",
+    "section": "configuration",
+    "topic": "表地址与启动初值",
+    "text": "表地址须为恰好 12 位 ASCII 十进制数字（保留前导 0，禁止广播地址 999999999999）；能量初值 0～99999999（百分之一单位）、周期初值 1～99 分钟均为容器启动初值。"
+  },
+  {
+    "id": "dlt645.configuration.permissions",
+    "section": "configuration",
+    "topic": "编程键与安全模式",
+    "text": "programming_key_enabled 是有限软件写操作的模拟条件而非全局只读开关，测试密码初始为 3 个零字节。安全模式支持 reject（严格拒绝）与 fixture（仅校验 07000001/02/03 到 070000FF 的固定字节传输，不做加密或 MAC 校验）。"
+  },
+  {
+    "id": "dlt645.connection.tcp",
+    "section": "connection",
+    "topic": "TCP 接入与 CLI 调用",
+    "text": "外部客户端通过 tcp://<target-ip>:<port> 直连软件电表字节流；绑定 0.0.0.0 时请替换为宿主机实际可达 IP。可通过 plabctl invoke dlt645_meter --input request.json 查询状态、连接信息或触发内置验证。"
+  },
+  {
+    "id": "dlt645.verification.scope",
+    "section": "verification",
+    "topic": "内置客户端测试",
+    "text": "默认 ALL 仅执行四类核心只读验证（READ_ADDRESS、READ_DATA、STREAM、ERROR_RESPONSE）各两轮共 8 项，不修改运行态表值。启用编程键后可单独运行 WRITE_PERIOD（写回并恢复当前周期）；启用 fixture 后可单独运行 SECURITY_FIXTURE（结果 crypto_verified=false）。内置测试不能替代跨节点验收。"
+  },
+  {
+    "id": "dlt645.runtime.state",
+    "section": "runtime",
+    "topic": "运行态与日志边界",
+    "text": "合法线协议写命令可改变运行中的表地址、能量与周期，TCP 重连保留内存状态，重启容器才按生效配置重新初始化。服务日志已对认证凭据、原始帧字节与 fixture 载荷做脱敏与长度有界处理。"
+  },
+  {
+    "id": "dlt645.verification.case.read_address",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "读取通信地址",
+    "choice": {
+      "group": "case_labels",
+      "value": "READ_ADDRESS"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "dlt645.verification.case.read_data",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "核心只读数据",
+    "choice": {
+      "group": "case_labels",
+      "value": "READ_DATA"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "dlt645.verification.case.stream",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "串口字节流与帧恢复",
+    "choice": {
+      "group": "case_labels",
+      "value": "STREAM"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "dlt645.verification.case.error_response",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "异常响应与静默过滤",
+    "choice": {
+      "group": "case_labels",
+      "value": "ERROR_RESPONSE"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "dlt645.verification.case.write_period",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "写周期并恢复",
+    "choice": {
+      "group": "case_labels",
+      "value": "WRITE_PERIOD"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "dlt645.verification.case.security_fixture",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "扩展 03 固定传输 Fixture",
+    "choice": {
+      "group": "case_labels",
+      "value": "SECURITY_FIXTURE"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "dlt645.verification.case.all",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "核心只读全量（8 项）",
+    "choice": {
+      "group": "case_labels",
+      "value": "ALL"
+    },
+    "ui_only": true
+  }
+]
