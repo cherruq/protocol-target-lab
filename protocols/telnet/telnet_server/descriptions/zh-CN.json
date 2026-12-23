@@ -1,0 +1,93 @@
+[
+  {
+    "id": "telnet.overview.summary",
+    "section": "overview",
+    "topic": "协议能力与范围",
+    "text": "运行未修改的 telnetlib3 4.0.3 真实 Telnet 协议栈（配合 wcwidth 0.6.0），支持 IAC、TTYPE、NAWS、TSPEED、XDISPLOC 与 NEW_ENVIRON 原生协商回调；实验应用仅提供有限的 ECHO、INFO、CLOSE 命令，不提供系统登录、shell 执行或凭据认证，且关闭压缩、显式上报 AYT 未实现。"
+  },
+  {
+    "id": "telnet.configuration.endpoint",
+    "section": "configuration",
+    "topic": "监听地址与并发上限",
+    "text": "bind_ip 须为单播 IPv4 地址或 0.0.0.0（宿主机全部 IPv4 接口），TCP 端口范围 1～65535（默认 2323）；max_connections 限制当前并发已接受连接数（1～128），不限制累计连接次数。"
+  },
+  {
+    "id": "telnet.configuration.banner_and_line",
+    "section": "configuration",
+    "topic": "欢迎语与输入行上限",
+    "text": "banner 须为非空单行 UTF-8 文本，编码后不超过 256 字节，且不能包含任何 ASCII 控制字符（0～31 或 DEL）。max_line_bytes 范围 64～65536 字节，按解码后的应用行计数（含命令名、不含行尾 CRLF，转义的 IAC IAC 记 1 字节）。"
+  },
+  {
+    "id": "telnet.connection.session",
+    "section": "connection",
+    "topic": "Telnet 接入与实验命令",
+    "text": "客户端通过 telnet <target-ip> <port> 建立会话；绑定 0.0.0.0 时请替换为宿主机实际可达 IP。协商后返回 PLAB TELNET <banner>\\r\\n，支持以 CRLF 结尾的 ECHO <data>、INFO 与 CLOSE 命令；也可通过 plabctl invoke telnet_server --input request.json 查询或触发验证。"
+  },
+  {
+    "id": "telnet.verification.scope",
+    "section": "verification",
+    "topic": "内置客户端测试",
+    "text": "内置独立字节级客户端覆盖 CONNECT（欢迎语与 EOF 关闭）、ECHO（含 0xFF/NUL/TAB/ESC 分片与转义往返）、OPTIONS（TTYPE/NAWS/TSPEED/XDISPLOC/NEW_ENVIRON 原生回调与 INFO 核对）及 UNKNOWN_OPTION（未知 WILL/DO 拒绝），每项连测两轮（ALL 共 8 项）。内置测试仅面向当前运行容器的生效配置，不能替代跨节点验收。"
+  },
+  {
+    "id": "telnet.runtime.guards",
+    "section": "runtime",
+    "topic": "运行态防护与日志边界",
+    "text": "服务端对单帧未闭合子协商（SB 预算 65536 字节）、空子协商、环境变量元数据（最多 16 个键、单键值 256 字节、累计 8192 字节）与原生输出缓冲（65536 字节）施加连接级隔离，异常连接独立断开而不影响其他会话。"
+  },
+  {
+    "id": "telnet.verification.case.connect",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "连接与欢迎语",
+    "choice": {
+      "group": "case_labels",
+      "value": "CONNECT"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "telnet.verification.case.echo",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "ECHO 往返",
+    "choice": {
+      "group": "case_labels",
+      "value": "ECHO"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "telnet.verification.case.options",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "协议协商",
+    "choice": {
+      "group": "case_labels",
+      "value": "OPTIONS"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "telnet.verification.case.unknown_option",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "未知选项拒绝",
+    "choice": {
+      "group": "case_labels",
+      "value": "UNKNOWN_OPTION"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "telnet.verification.case.all",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "全部测试（8 项）",
+    "choice": {
+      "group": "case_labels",
+      "value": "ALL"
+    },
+    "ui_only": true
+  }
+]

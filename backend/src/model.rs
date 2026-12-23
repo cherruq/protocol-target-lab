@@ -217,7 +217,8 @@ mod tests {
                 "bfd_peer",
                 "dlt645_meter",
                 "rtp_receiver",
-                "rtcp_receiver"
+                "rtcp_receiver",
+                "telnet_server"
             ]
         );
         assert!(

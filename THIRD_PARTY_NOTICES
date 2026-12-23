@@ -1,6 +1,6 @@
 Protocol Target Lab third-party source notes — protocol workers
 
-The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, and RTCP workers,
+The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, and Telnet workers,
 and integration scripts are distributed under the accompanying MIT LICENSE.
 Third-party components retain their original licenses. Full license and copyright
 texts for the locked Linux Rust dependency closure and bundled Web components
@@ -87,3 +87,15 @@ RTCP runtime image:
   /usr/share/doc. GStreamer may be used separately as an independent external
   acceptance oracle and is not included in the runtime image or manager/deb
   distribution.
+
+Telnet runtime image:
+  telnetlib3 4.0.3 is ISC licensed; wcwidth 0.6.0 is MIT licensed. telnetlib3 also
+  bundles a lightly modified CPython 3.12 telnetlib backport. Complete original
+  CPython/Python license and provenance materials, upstream package sdists/wheels,
+  package licenses, and dependency hashes are preserved under
+  protocols/telnet/telnet_server/image/third-party/ and in the runtime image under
+  /usr/share/doc/protocol-target-lab-telnet/. protocols/telnet/telnet_server/image/
+  provides the offline multi-stage Dockerfile, base-image.lock, requirements.lock,
+  and dependencies.lock.json. These Python components run in the separate worker
+  image, not in the native manager binary; the Rust/Web license bundle index
+  describes its own closure.
