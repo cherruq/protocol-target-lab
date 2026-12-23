@@ -8,7 +8,7 @@ The CLI uses the same management HTTP endpoint as the Web workbench. Set
 ## Protocol role module calls
 
 Use the exact `role_id` from the catalog. The release contains `http_server`,
-`http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway`, `dns_server`, `mqtt_broker`, `iec104_server`, `iec101_slave`, `vxlan_arp_responder` and `arp_client`. For example, `plabctl describe http_client`
+`http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway`, `dns_server`, `mqtt_broker`, `iec104_server`, `iec101_slave`, `vxlan_arp_responder`, `arp_client` and `igmp_member`. For example, `plabctl describe http_client`
 reads the same information as `GET /api/protocols/http_client/description`.
 The role category `role`, protocol name `protocol` and instance `id` are
 separate fields. Use `POST /api/roles/{role_id}/invoke` for direct JSON calls.
@@ -71,5 +71,6 @@ See [HTTP Server](../protocols/http/http_server/docs/http.md),
 [MQTT Broker](../protocols/mqtt/mqtt_broker/docs/mqtt.md),
 [IEC 104 Server](../protocols/iec104/iec104_server/docs/iec104.md),
 [IEC 101 Slave](../protocols/iec101/iec101_slave/docs/iec101.md),
-[VXLAN ARP Responder](../protocols/vxlan/vxlan_arp_responder/docs/vxlan.md) and
-[ARP Client](../protocols/arp/arp_client/docs/arp_client.md) for examples.
+[VXLAN ARP Responder](../protocols/vxlan/vxlan_arp_responder/docs/vxlan.md),
+[ARP Client](../protocols/arp/arp_client/docs/arp_client.md) and
+[IGMP Member](../protocols/igmp/igmp_member/docs/igmp.md) for examples.

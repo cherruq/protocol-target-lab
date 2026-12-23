@@ -239,6 +239,17 @@ impl Manager {
             for resource in resources {
                 docker::remove(&resource, &deployment, id).await?;
             }
+            if let Some(applied) = instance.applied_config.as_ref() {
+                applied
+                    .cleanup_after_stop(&self.settings, &deployment, id)
+                    .await?;
+            }
+            if instance.applied_config.as_ref() != Some(&instance.config) {
+                instance
+                    .config
+                    .cleanup_after_stop(&self.settings, &deployment, id)
+                    .await?;
+            }
             return Ok(None);
         }
         let config = restore.unwrap_or(instance.config.clone());
@@ -280,7 +291,10 @@ impl Manager {
             .filter(|resource| docker::running(resource))
             .and(instance.applied_config.as_ref());
         config
-            .preflight_port(
+            .preflight_start(
+                &self.settings,
+                &deployment,
+                id,
                 own_endpoint,
                 resources
                     .first()
@@ -290,7 +304,27 @@ impl Manager {
         for resource in &resources {
             docker::remove(resource, &deployment, id).await?;
         }
-        let container = docker::start(&deployment, id, &config, &prepared_image).await?;
+        let plan = config
+            .prepare_start(
+                &self.settings,
+                &deployment,
+                id,
+                instance.applied_config.as_ref(),
+            )
+            .await?;
+        let container =
+            match docker::start_with_plan(&deployment, id, &config, &prepared_image, &plan).await {
+                Ok(container) => container,
+                Err(error) => {
+                    if let Err(cleanup_error) = config
+                        .on_start_failure(&self.settings, &deployment, id)
+                        .await
+                    {
+                        bail!("{error:#}; startup rollback cleanup failed: {cleanup_error:#}");
+                    }
+                    return Err(error);
+                }
+            };
         let mut ready_error = "Protocol worker did not become ready".to_owned();
         for _ in 0..40 {
             match docker::probe_owned(&self.settings, &deployment, id, &container, &config).await {
@@ -300,6 +334,13 @@ impl Manager {
                         && docker::running(&owned[0])
                         && docker::container_id(&owned[0])? == container
                     {
+                        if let Err(error) = config
+                            .after_start_ready(&self.settings, &deployment, id)
+                            .await
+                        {
+                            ready_error = format!("post-start hook failed: {error:#}");
+                            break;
+                        }
                         self.record_container(id, container.clone()).await;
                         return Ok(Some(config));
                     }
@@ -313,6 +354,14 @@ impl Manager {
             if docker::container_id(&resource)? == container {
                 docker::remove(&resource, &deployment, id).await?;
             }
+        }
+        if let Err(cleanup_error) = config
+            .on_start_failure(&self.settings, &deployment, id)
+            .await
+        {
+            bail!(
+                "Protocol readiness failed: {ready_error}; startup rollback cleanup failed: {cleanup_error:#}"
+            );
         }
         bail!("Protocol readiness failed: {ready_error}")
     }
@@ -465,6 +514,48 @@ impl Manager {
             return Ok(());
         };
         let resources = docker::active_service_resources(deployment, id, &role).await?;
+        let running_check = {
+            let data = self.data.lock().await;
+            data.doc
+                .instances
+                .iter()
+                .find(|instance| {
+                    instance.id == id && instance.current_operation.is_none() && instance.enabled
+                })
+                .and_then(|instance| instance.applied_config.clone())
+                .zip(
+                    resources
+                        .first()
+                        .filter(|resource| docker::running(resource))
+                        .and_then(|resource| {
+                            docker::container_id(resource)
+                                .ok()
+                                .map(|cid| (resource, cid))
+                        }),
+                )
+                .and_then(|(applied, (resource, cid))| {
+                    docker::matches(resource, &applied).then_some((applied, cid))
+                })
+        };
+        if let Some((applied, cid)) = running_check
+            && let Err(error) = applied
+                .reconcile_running(&self.settings, deployment, id, &cid)
+                .await
+        {
+            let mut data = self.data.lock().await;
+            if let Some(instance) = data
+                .doc
+                .instances
+                .iter_mut()
+                .find(|instance| instance.id == id && instance.current_operation.is_none())
+            {
+                instance.container_id = Some(cid);
+                instance.status = "error".into();
+                instance.runtime_error = Some(format!("runtime verification failed: {error:#}"));
+            }
+            drop(control);
+            return Ok(());
+        }
         let mut recover = None;
         {
             let mut data = self.data.lock().await;

@@ -173,6 +173,24 @@ def shared_sources(protocol):
     return [f"protocols/{protocol}/{name}" for name in PROTOCOLS[protocol].get("assets", [])]
 
 
+def helpers():
+    seen = {}
+    for role_id in RELEASE:
+        manifest = ROLES[role_id]
+        declared = manifest.get("helpers", [])
+        require(isinstance(declared, list), f"Invalid helpers declaration for {role_id}")
+        root = role_root(role_id)
+        for path in files(root, declared):
+            rel = str(path.relative_to(root))
+            require(rel in manifest["worker"], f"Helper must be declared in worker for {role_id}: {rel}")
+            require(os.access(path, os.X_OK), f"Helper must be executable for {role_id}: {path}")
+            name = path.name
+            require(re.fullmatch(r"[a-z][a-z0-9_.-]*", name) and name not in seen,
+                    f"Invalid or duplicate helper basename: {name}")
+            seen[name] = path.relative_to(ROOT).as_posix()
+    return [seen[name] for name in sorted(seen)]
+
+
 def render_defaults():
     base = (ROOT / "packaging/debian/default").read_text()
     require(not re.search(r"^\s*PLAB_\w+_IMAGE\s*=", base, re.M), "Image defaults belong in role manifests")
@@ -325,6 +343,7 @@ def check():
         allowed = set(PRODUCT["shared_assets"] + shared_sources(SCOPE[key][0]))
         require(set(image.get("shared", [])) <= allowed, f"Undeclared shared inputs for {key}")
     check_delivery()
+    helpers()
     render_defaults()
     render_postrm()
     check_guidance()
@@ -410,7 +429,7 @@ def build(key):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["check", "product", "roles", "render-defaults", "render-postrm", "defaults", "docs", "bases", "builders", "build-builders", "build", "test", "smoke", "binary"])
+    parser.add_argument("action", choices=["check", "product", "roles", "helpers", "render-defaults", "render-postrm", "defaults", "docs", "bases", "builders", "build-builders", "build", "test", "smoke", "binary"])
     parser.add_argument("target", nargs="?")
     args = parser.parse_args()
     check()
@@ -418,6 +437,10 @@ def main():
         print(json.dumps(delivered_product(), indent=2))
     elif args.action == "roles":
         print(", ".join(RELEASE))
+    elif args.action == "helpers":
+        items = helpers()
+        if items:
+            print(*items, sep="\n")
     elif args.action == "render-defaults":
         print(render_defaults(), end="")
     elif args.action == "render-postrm":

@@ -49,6 +49,19 @@ pub fn normalized_mac(value: &str) -> Result<String> {
     Ok(value.to_ascii_lowercase())
 }
 
+pub fn canonical_unicast_ipv4(value: &str, field: &str) -> Result<Ipv4Addr> {
+    let ip: Ipv4Addr = value
+        .parse()
+        .map_err(|_| Failure::invalid_input(format!("{field}: expected literal IPv4")))?;
+    if ip.to_string() != value || ip.octets()[0] == 0 || ip.octets()[0] >= 224 || ip.is_broadcast()
+    {
+        return Err(Failure::invalid_input(format!(
+            "{field}: canonical nonzero unicast IPv4 required"
+        )));
+    }
+    Ok(ip)
+}
+
 pub fn role_ipv4(value: &str) -> Result<Ipv4Addr> {
     let ip: Ipv4Addr = value
         .parse()
@@ -169,7 +182,7 @@ pub async fn check_observer_port_available(
         })?);
     }
     // Docker may hold a NAT publication without a host listening FD.
-    let ids = docker::cmd(&["ps", "-q"]).await?;
+    let ids = docker::cmd(&["ps", "-q", "--no-trunc"]).await?;
     if !ids.trim().is_empty() {
         let mut args = vec!["inspect".into()];
         args.extend(ids.split_whitespace().map(str::to_owned));

@@ -1,6 +1,6 @@
 Protocol Target Lab third-party source notes — protocol workers
 
-The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, DNS, MQTT, IEC 104, VXLAN, and ARP Client workers,
+The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, DNS, MQTT, IEC 104, VXLAN, ARP Client, and IGMP Member workers,
 and integration scripts are distributed under the accompanying MIT LICENSE.
 The IEC 101 native C wrapper (`protocols/iec101/iec101_slave/worker/native_slave.c`) is GPL-3.0-or-later as identified in its source; its Python supervisor, verification client, and optional local serial helper use MIT.
 Third-party components retain their original licenses. Full license and copyright
@@ -213,3 +213,19 @@ ARP Client runtime image:
   image. Host iproute2 is supplied by its system package, invoked read-only by
   the manager for Ethernet interface discovery, and not copied into the
   repository or runtime image.
+
+IGMP runtime image and local helper:
+  The persistent native Linux IPv4 multicast membership holder, private
+  read-only observer (TCP 18088), same-image IGMPv2 query verification client,
+  and typed local kernel VXLAN helper (`igmp_link.py`) use original MIT-licensed
+  project code and the Python standard library. The worker never synthesizes raw
+  IGMP Reports; reports are emitted by the shared host Linux kernel rather than
+  a bundled user-space protocol stack or guest kernel. The digest-locked
+  `python:3.12-slim-bookworm` base image retains its CPython license and Debian
+  package notices under /usr/share/doc. Original worker sources, unit tests,
+  NOTICE, helper tool, and build/base provenance live under
+  protocols/igmp/igmp_member/ and inside the runtime image under
+  /usr/share/doc/protocol-target-lab-igmp/; `make role-assets ROLE=igmp_member`
+  exports them beside the saved runtime image. Host iproute2 is supplied by its
+  system package for the narrow local helper and interface inspection, not
+  copied into the repository or runtime image.

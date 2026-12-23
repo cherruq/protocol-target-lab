@@ -38,7 +38,7 @@ try {
     ).data;
   }
   const roles = cli("protocols");
-  assert.equal(roles.length, 15);
+  assert.equal(roles.length, 16);
   const invoke = counter.prepare(cli, join(root, "input.json"));
   browser = await chromium.launch({
     executablePath: process.env.CHROME || "/usr/bin/google-chrome",

@@ -58,6 +58,18 @@ python3 -B scripts/roles.py product > "$stage/root/usr/share/doc/protocol-target
 while IFS= read -r file; do
     install -Dm 0644 "$file" "$stage/root/usr/share/doc/protocol-target-lab/$file"
 done <<< "$documents"
+helpers=$(python3 -B scripts/roles.py helpers)
+extra_depends=""
+if [[ -n $helpers ]]; then
+    mkdir -p "$stage/root/usr/libexec/protocol-target-lab"
+    while IFS= read -r helper; do
+        [[ -n $helper ]] || continue
+        install -m 0755 "$helper" "$stage/root/usr/libexec/protocol-target-lab/$(basename -- "$helper")"
+        if [[ $helper == *.py && $extra_depends != *", python3"* ]]; then
+            extra_depends+=", python3"
+        fi
+    done <<< "$helpers"
+fi
 for script in postinst prerm; do install -m 0755 "packaging/debian/$script" "$stage/root/DEBIAN/$script"; done
 python3 -B scripts/roles.py render-postrm > "$stage/root/DEBIAN/postrm"
 chmod 0755 "$stage/root/DEBIAN/postrm"
@@ -74,7 +86,7 @@ Section: net
 Priority: optional
 Architecture: $architecture
 Maintainer: Protocol Target Lab contributors <maintainers@example.invalid>
-Depends: $shlibs, ca-certificates, docker.io, systemd, init-system-helpers, iproute2
+Depends: $shlibs, ca-certificates, docker.io, systemd, init-system-helpers, iproute2${extra_depends}
 Description: Native protocol test target management service
  Rust management service with an embedded Web UI for published protocol roles
  ($published_roles). Provides configuration, lifecycle, live logs and disposable

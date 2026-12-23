@@ -13,11 +13,34 @@ use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use std::time::Duration;
 
+#[derive(Clone, Debug)]
+pub struct StartPlan {
+    pub network: String,
+    pub extra_worker_args: Vec<String>,
+}
+
+impl Default for StartPlan {
+    fn default() -> Self {
+        Self {
+            network: "host".into(),
+            extra_worker_args: vec![],
+        }
+    }
+}
+
 pub trait ManagedConfig: Sized + Clone + Serialize + DeserializeOwned {
     const ROLE_ID: &'static str;
     fn validate(&self) -> Result<()>;
     fn patch(&self, value: Value) -> Result<Self>;
     fn connection(&self) -> Value;
+    fn connection_with_context(
+        &self,
+        _settings: &crate::storage::Settings,
+        _deployment: &str,
+        _instance: &str,
+    ) -> Result<Value> {
+        Ok(self.connection())
+    }
     fn verification(&self) -> Value;
     fn matches_resource(&self, value: &Value) -> bool;
     fn service_args(&self, image: String, args: &mut Vec<String>) -> Result<()>;
@@ -27,16 +50,80 @@ pub trait ManagedConfig: Sized + Clone + Serialize + DeserializeOwned {
         instance: &'a str,
         source_id: &'a str,
     ) -> BoxFuture<'a, Result<()>>;
+    fn probe_with_settings<'a>(
+        &'a self,
+        _settings: &'a crate::storage::Settings,
+        deployment: &'a str,
+        instance: &'a str,
+        source_id: &'a str,
+    ) -> BoxFuture<'a, Result<()>> {
+        self.probe(deployment, instance, source_id)
+    }
     fn check_candidate<'a>(
         &'a self,
         own: Option<&'a Self>,
         own_id: Option<&'a str>,
     ) -> BoxFuture<'a, Result<()>>;
+    fn preflight_start<'a>(
+        &'a self,
+        _settings: &'a crate::storage::Settings,
+        _deployment: &'a str,
+        _instance: &'a str,
+        own: Option<&'a Self>,
+        own_id: Option<&'a str>,
+    ) -> BoxFuture<'a, Result<()>> {
+        self.check_candidate(own, own_id)
+    }
+    fn prepare_start<'a>(
+        &'a self,
+        _settings: &'a crate::storage::Settings,
+        _deployment: &'a str,
+        _instance: &'a str,
+        _previous: Option<&'a Self>,
+    ) -> BoxFuture<'a, Result<StartPlan>> {
+        Box::pin(async { Ok(StartPlan::default()) })
+    }
+    fn after_start_ready<'a>(
+        &'a self,
+        _settings: &'a crate::storage::Settings,
+        _deployment: &'a str,
+        _instance: &'a str,
+    ) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async { Ok(()) })
+    }
+    fn on_start_failure<'a>(
+        &'a self,
+        _settings: &'a crate::storage::Settings,
+        _deployment: &'a str,
+        _instance: &'a str,
+    ) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async { Ok(()) })
+    }
+    fn cleanup_after_stop<'a>(
+        &'a self,
+        _settings: &'a crate::storage::Settings,
+        _deployment: &'a str,
+        _instance: &'a str,
+    ) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async { Ok(()) })
+    }
+    fn reconcile_running<'a>(
+        &'a self,
+        _settings: &'a crate::storage::Settings,
+        _deployment: &'a str,
+        _instance: &'a str,
+        _source_id: &'a str,
+    ) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async { Ok(()) })
+    }
 }
 
 pub trait ManagedVerification: Sized {
     type Config: ManagedConfig;
     const LIMITS: (u64, u64);
+    const STDERR_LIMIT: usize = 8192;
+    const STRICT_STDERR: bool = false;
+    const CLEANUP_TIMEOUT_SECS: u64 = 20;
 
     fn validate(config: &Self::Config, request: &Value) -> Result<()>;
     fn preflight<'a>(
@@ -47,6 +134,18 @@ pub trait ManagedVerification: Sized {
         image: &'a str,
         deployment: &'a str,
     ) -> BoxFuture<'a, Result<()>>;
+    #[allow(clippy::too_many_arguments)]
+    fn preflight_with_settings<'a>(
+        config: &'a Self::Config,
+        _settings: &'a crate::storage::Settings,
+        request: &'a Value,
+        metadata: &'a Value,
+        resource: &'a Value,
+        image: &'a str,
+        deployment: &'a str,
+    ) -> BoxFuture<'a, Result<()>> {
+        Self::preflight(config, request, metadata, resource, image, deployment)
+    }
     fn prepare<'a>(
         config: &'a Self::Config,
         run: &'a crate::testing::TestRun,
@@ -54,6 +153,25 @@ pub trait ManagedVerification: Sized {
         image: &'a str,
         args: &'a mut Vec<String>,
     ) -> BoxFuture<'a, Result<Self>>;
+    fn prepare_with_settings<'a>(
+        config: &'a Self::Config,
+        _settings: &'a crate::storage::Settings,
+        run: &'a crate::testing::TestRun,
+        deployment: &'a str,
+        image: &'a str,
+        args: &'a mut Vec<String>,
+    ) -> BoxFuture<'a, Result<Self>> {
+        Self::prepare(config, run, deployment, image, args)
+    }
+    fn parse_progress_line(
+        &self,
+        _config: &Self::Config,
+        _run: &crate::testing::TestRun,
+        _line: &[u8],
+        _previous: Option<&Value>,
+    ) -> Result<Option<Value>> {
+        Ok(None)
+    }
     fn confirm<'a>(
         self,
         config: &'a Self::Config,
@@ -62,6 +180,17 @@ pub trait ManagedVerification: Sized {
         target: &'a [Value],
         report: &'a mut Value,
     ) -> BoxFuture<'a, ()>;
+    fn confirm_with_settings<'a>(
+        self,
+        config: &'a Self::Config,
+        _settings: &'a crate::storage::Settings,
+        run: &'a crate::testing::TestRun,
+        deployment: &'a str,
+        target: &'a [Value],
+        report: &'a mut Value,
+    ) -> BoxFuture<'a, ()> {
+        self.confirm(config, run, deployment, target, report)
+    }
 }
 
 pub fn details(data: &Data, entry: crate::protocols::Entry, image_error: Option<&str>) -> Value {
@@ -307,5 +436,9 @@ async fn connection_info(
         .iter()
         .find(|i| i.id == id)
         .ok_or_else(|| ApiError(StatusCode::NOT_FOUND, "instance not found".into()))?;
-    Ok(Json(instance.target_config().connection()))
+    Ok(Json(instance.target_config().connection_with_context(
+        &manager.settings,
+        &data.doc.deployment_id,
+        &instance.id,
+    )?))
 }

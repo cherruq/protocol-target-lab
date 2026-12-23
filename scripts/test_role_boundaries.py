@@ -170,3 +170,28 @@ class Boundaries(unittest.TestCase):
                 key,
                 {**spec, "context": [p for p in spec["context"] if p != spec["build_image"]["dockerfile"]]},
             )
+
+    def test_helpers_require_declared_executable_worker_files_with_unique_basenames(self):
+        declared = roles.helpers()
+        self.assertTrue(declared)
+        for rel in declared:
+            self.assertTrue((roles.ROOT / rel).is_file())
+        owner = next(r for r in roles.RELEASE if roles.ROLES[r].get("helpers"))
+        other = next(r for r in roles.RELEASE if r != owner and roles.ROLES[r]["worker"])
+        with patch.dict(roles.ROLES[owner], helpers=["docs/missing.py"]):
+            with self.assertRaises(ValueError):
+                roles.helpers()
+        with patch.dict(roles.ROLES[owner], helpers=["../outside.py"]):
+            with self.assertRaises(ValueError):
+                roles.helpers()
+        non_worker = roles.ROLES[owner]["unit_tests"][0]
+        with patch.dict(roles.ROLES[owner], helpers=[non_worker]):
+            with self.assertRaisesRegex(ValueError, "worker"):
+                roles.helpers()
+        dup_worker = roles.ROLES[other]["worker"][0]
+        with patch.dict(roles.ROLES[other], helpers=[dup_worker]), \
+             patch.dict(roles.ROLES[owner], helpers=[roles.ROLES[owner]["worker"][0]]), \
+             patch("roles.os.access", return_value=True):
+            # Both roles have worker/client.py -> duplicate basename rejected.
+            with self.assertRaisesRegex(ValueError, "duplicate helper basename"):
+                roles.helpers()
