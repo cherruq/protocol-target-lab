@@ -43,6 +43,10 @@
     {
       "protocol": "iec104",
       "role_id": "iec104_server"
+    },
+    {
+      "protocol": "iec101",
+      "role_id": "iec101_slave"
     }
   ],
   "test_roles": [

@@ -2,6 +2,7 @@ Protocol Target Lab third-party source notes — protocol workers
 
 The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, DNS, MQTT, and IEC 104 workers,
 and integration scripts are distributed under the accompanying MIT LICENSE.
+The IEC 101 native C wrapper (`protocols/iec101/iec101_slave/worker/native_slave.c`) is GPL-3.0-or-later as identified in its source; its Python supervisor, verification client, and optional local serial helper use MIT.
 Third-party components retain their original licenses. Full license and copyright
 texts for the locked Linux Rust dependency closure and bundled Web components
 are in THIRD_PARTY_LICENSES.txt. The version/source/file index is
@@ -165,3 +166,22 @@ IEC 104 runtime image:
   relicense the GPL native library. These components run in the separately
   imported worker image, not in the native Rust/Web manager; the Rust/Web
   license bundle index describes its own closure.
+
+IEC 101 runtime image and local helper:
+  Official lib60870-C 2.4.1, fixed public commit
+  7a388e3e133999e1ca77ba7521d55d074b7cd2bc, copyright Michael Zillgith and
+  upstream contributors, is distributed under GPL-3.0-or-later. The project
+  native C wrapper (`protocols/iec101/iec101_slave/worker/native_slave.c`) is
+  also GPL-3.0-or-later. No native library patches are applied. The complete
+  corresponding original source archive, full COPYING, wrapper, source SHA-256,
+  and offline build recipes live under protocols/iec101/iec101_slave/image/ and
+  protocols/iec101/iec101_slave/worker/; the runtime image includes them under
+  /usr/share/doc/protocol-target-lab-iec101/ and `make role-assets ROLE=iec101_slave`
+  exports them beside the saved runtime image. Retain these corresponding
+  sources and notices when redistributing the image/native binary; the MIT
+  project license does not relicense this native component. The separate
+  Rust/Web license index does not describe the worker's native dependency
+  closure. The original Python bridge, independent verification master, and
+  optional local PTY helper (`iec101_serial.py`) use MIT and the Python
+  standard library; base CPython and Debian OS packages retain their own
+  licenses.

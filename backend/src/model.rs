@@ -222,7 +222,8 @@ mod tests {
                 "mqtt_sn_gateway",
                 "dns_server",
                 "mqtt_broker",
-                "iec104_server"
+                "iec104_server",
+                "iec101_slave"
             ]
         );
         assert!(

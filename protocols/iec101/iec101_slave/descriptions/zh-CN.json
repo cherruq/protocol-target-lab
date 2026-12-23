@@ -1,0 +1,87 @@
+[
+  {
+    "id": "iec101.overview.summary",
+    "section": "overview",
+    "topic": "协议能力与范围",
+    "text": "运行官方 lib60870-C 2.4.1 原生非平衡双通道从站（无补丁），在单个受控容器内同时提供单字节宽度（single · link/COT/CA/IOA = 1/1/1/1）与双字节宽度（double · 2/2/2/3）两个独立软件 PTY/TCP 通道，支持链路复位与状态查询、二级数据与重复 FCB 缓存重放、总召唤（QOI=20）及可选单字符 E5 应答；每通道仅允许一个活动主站连接，不提供物理 RS-232/485 电气线速验收、命令下发、平衡链路或 TLS。"
+  },
+  {
+    "id": "iec101.configuration.channels",
+    "section": "configuration",
+    "topic": "固定双通道与软件串口参数",
+    "text": "固定配置 profile 为 iec101-unbalanced-dual，软件 PTY termios 参数固定为 9600/8/N/1；两个通道同时存在且共享同一单播 IPv4 或 0.0.0.0 绑定地址，端口范围 1～65535 且两个端口必须不同（默认 24741 与 24742）。single 通道链路地址与公共地址 CA 为 1～254、IOA 为 1～255、OA 固定为 0（一字节 COT 不在线编码）；double 通道链路地址与 CA 为 1～65534、IOA 为 1～16777215、OA 为 0～255。模拟单点值与 E5 单字符应答均为布尔开关。"
+  },
+  {
+    "id": "iec101.connection.access",
+    "section": "connection",
+    "topic": "TCP 通道接入与本地串口桥",
+    "text": "服务容器运行在主机网络并直接监听配置的 IPv4 与两个 TCP 端口。外部 IEC 101 主站可直接通过 TCP 发送 FT1.2 帧；需要本地串口设备路径的测试程序可在测试主机本地以 root 运行配套 iec101_serial.py helper，暴露稳定路径 /run/protocol-target-lab/serial/iec101-a 与 iec101-b。串口桥占用通道期间请先停止桥接，再运行内置客户端测试；管理器不会驱逐已有会话。"
+  },
+  {
+    "id": "iec101.verification.scope",
+    "section": "verification",
+    "topic": "内置客户端测试",
+    "text": "内置同镜像独立 FT1.2 主站按两轮执行 RESET_STATUS（复位与状态 FC11）、CLASS2（启动 COT3 单点遥信、重复 FCB 缓存重放与队空校验）、GI（总召唤 ACT_CON COT7、惰性二级数据 COT20 与 ACT_TERM COT10，不把单纯链路 ACK/E5 视为总召唤成功）和 STREAM（分片固定/可变帧与粘包状态查询）；路径支持 dual（双通道并发，ALL 共 16 项）、single 或 double。"
+  },
+  {
+    "id": "iec101.runtime.isolation",
+    "section": "runtime",
+    "topic": "运行隔离与就绪探针",
+    "text": "非 root 容器（65532:65532）以私有 PID 命名空间、非特权且无挂载/无设备映射方式运行，透明转发 PTY/TCP 字节流且每会话独立拉起/回收 native_slave 子进程（每向队列上限 64KiB、排空超时 3 秒）。就绪探针先校验容器存活、身份、无特权/无设备边界与双通道能力标签，再在 3 秒绝对时限内并发对 single 与 double 通道执行真实 Reset/Status/Class2 握手并在结束后再次确认容器未发生替换。"
+  },
+  {
+    "id": "iec101.verification.case.reset_status",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "链路复位与状态（RESET_STATUS）",
+    "choice": {
+      "group": "case_labels",
+      "value": "RESET_STATUS"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "iec101.verification.case.class2",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "二级数据与遥信（CLASS2）",
+    "choice": {
+      "group": "case_labels",
+      "value": "CLASS2"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "iec101.verification.case.gi",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "总召唤确认、数据与结束（GI）",
+    "choice": {
+      "group": "case_labels",
+      "value": "GI"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "iec101.verification.case.stream",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "分片、粘包与总召唤（STREAM）",
+    "choice": {
+      "group": "case_labels",
+      "value": "STREAM"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "iec101.verification.case.all",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "全部测试（ALL）",
+    "choice": {
+      "group": "case_labels",
+      "value": "ALL"
+    },
+    "ui_only": true
+  }
+]

@@ -1,6 +1,6 @@
 # Protocol Target Lab
 
-A local protocol workbench for **HTTP Server**, **HTTP Client**, **BFD Peer**, **DL/T645 Meter**, **RTP Receiver**, **RTCP Receiver**, **Telnet Server**, **MQTT-SN Gateway**, **DNS Server**, **MQTT Broker**, and **IEC 104 Server**.
+A local protocol workbench for **HTTP Server**, **HTTP Client**, **BFD Peer**, **DL/T645 Meter**, **RTP Receiver**, **RTCP Receiver**, **Telnet Server**, **MQTT-SN Gateway**, **DNS Server**, **MQTT Broker**, **IEC 104 Server**, and **IEC 101 Slave**.
 The Rust manager serves a Web UI and the same JSON operations through `plabctl`.
 Each published protocol role is compiled in; a deployment cannot load plugins.
 Run the management endpoint on a controlled test network.
@@ -18,8 +18,9 @@ Run the management endpoint on a controlled test network.
 | [DNS Server](protocols/dns/dns_server/docs/dns.md) | Run unmodified `dnsmasq 2.90` over UDP/TCP/DoT or 57 byte-exact legacy DNS fixtures, inspect logs, and run independent validation. |
 | [MQTT Broker](protocols/mqtt/mqtt_broker/docs/mqtt.md) | Run Eclipse Mosquitto 2.0.18 with full-packet-size backports over anonymous plain TCP (MQTT 3.1.1 / 5.0, QoS 0/1/2) and run independent publisher/subscriber validation. |
 | [IEC 104 Server](protocols/iec104/iec104_server/docs/iec104.md) | Run `c104 2.2.1` (bundled `lib60870-C` with incremental TCP framing fix) over plain TCP with three finite point roles and independent APCI/ASDU validation. |
+| [IEC 101 Slave](protocols/iec101/iec101_slave/docs/iec101.md) | Run unmodified `lib60870-C 2.4.1` dual-channel unbalanced slave (`1/1/1/1` & `2/2/2/3`) via software PTY/TCP with independent FT1.2 validation and an optional test-host PTY helper. |
 
-The published IDs are `http_server`, `http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway`, `dns_server`, `mqtt_broker` and `iec104_server`.
+The published IDs are `http_server`, `http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway`, `dns_server`, `mqtt_broker`, `iec104_server` and `iec101_slave`.
 The Web link `/?role_id=bfd_peer` selects the same role as
 `plabctl describe bfd_peer`. See the [release inventory](product.json)
 and [role development guide](docs/role-development.md). The three source

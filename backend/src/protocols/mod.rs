@@ -5,6 +5,7 @@ pub mod counter;
 pub mod dlt645;
 pub mod dns;
 pub mod http;
+pub mod iec101;
 pub mod iec104;
 pub mod mqtt;
 pub mod mqtt_sn;
@@ -28,6 +29,7 @@ pub const MODULES: &[ProtocolRoleModule] = &[
     dns::dns_server::MODULE,
     mqtt::mqtt_broker::MODULE,
     iec104::iec104_server::MODULE,
+    iec101::iec101_slave::MODULE,
     #[cfg(feature = "test-role")]
     counter::test_counter::MODULE,
     #[cfg(feature = "test-pair")]
