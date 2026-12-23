@@ -212,7 +212,7 @@ mod tests {
                 .iter()
                 .map(|instance| instance.role_id.as_str())
                 .collect::<Vec<_>>(),
-            ["http_server", "bfd_peer", "dlt645_meter"]
+            ["http_server", "bfd_peer", "dlt645_meter", "rtp_receiver"]
         );
         assert!(
             document

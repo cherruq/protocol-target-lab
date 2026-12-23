@@ -1,0 +1,36 @@
+{
+  "role_id": "rtp_receiver",
+  "docs": [
+    "docs/rtp-acceptance.md",
+    "docs/rtp.md"
+  ],
+  "tests": [
+    "tests/cases.py"
+  ],
+  "unit_tests": [
+    "worker/test_rtp.py"
+  ],
+  "worker": [
+    "worker/client.py",
+    "worker/rtp_wire.py",
+    "worker/server.py"
+  ],
+  "image": {
+    "key": "PLAB_RTP_IMAGE",
+    "reference": "protocol-target-lab/rtp:0.1.0",
+    "labels": {
+      "rtp-response-schema": "1",
+      "rtp-client-schema": "1",
+      "rtp-observer-schema": "1"
+    },
+    "context": [
+      "image/dependencies.lock.json",
+      "image/base-image.lock"
+    ],
+    "shared": [
+      "LICENSE"
+    ],
+    "image_id": "rtp_receiver_runtime"
+  },
+  "matrix": "tests/cases.py"
+}

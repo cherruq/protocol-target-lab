@@ -10,7 +10,8 @@
       "role_ids": [
         "http_server",
         "bfd_peer",
-        "dlt645_meter"
+        "dlt645_meter",
+        "rtp_receiver"
       ]
     },
     {
@@ -21,7 +22,8 @@
       "role_ids": [
         "http_server",
         "bfd_peer",
-        "dlt645_meter"
+        "dlt645_meter",
+        "rtp_receiver"
       ]
     },
     {
@@ -32,7 +34,8 @@
       "role_ids": [
         "http_server",
         "bfd_peer",
-        "dlt645_meter"
+        "dlt645_meter",
+        "rtp_receiver"
       ]
     },
     {
@@ -43,7 +46,8 @@
       "role_ids": [
         "http_server",
         "bfd_peer",
-        "dlt645_meter"
+        "dlt645_meter",
+        "rtp_receiver"
       ]
     }
   ]

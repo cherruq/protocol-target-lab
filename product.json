@@ -15,6 +15,10 @@
     {
       "protocol": "dlt645",
       "role_id": "dlt645_meter"
+    },
+    {
+      "protocol": "rtp",
+      "role_id": "rtp_receiver"
     }
   ],
   "test_roles": [

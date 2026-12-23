@@ -1,0 +1,93 @@
+[
+  {
+    "id": "rtp.overview.summary",
+    "section": "overview",
+    "topic": "协议能力与范围",
+    "text": "RFC3550 RTPv2 单向 UDP 结构接收端，按字节校验版本、12 字节固定头、0～15 个 CSRC、扩展头与填充字节，载荷视为不透明字节并记录长度与 SHA-256。不发送 RTP ACK，不解码或播放音视频，不实现 RTCP 反馈、会话协商、丢包率或抖动统计。"
+  },
+  {
+    "id": "rtp.configuration.endpoint",
+    "section": "configuration",
+    "topic": "监听地址与端口",
+    "text": "bind_ip 须为单播 IPv4 地址或 0.0.0.0（禁止组播与广播地址），UDP 端口范围为 1～65535（默认 5004）。服务容器以宿主机网络直接绑定配置的 IPv4 与 UDP 端口，不开启 RTCP 5005 端口。"
+  },
+  {
+    "id": "rtp.configuration.max_packet_size",
+    "section": "configuration",
+    "topic": "最大 UDP 报文容量",
+    "text": "max_packet_size 范围为 64～65507 字节（默认 2048），限制完整 UDP 载荷上限（含 RTP 固定头、CSRC、扩展与填充），并非最小报文下限；合法的 12 字节空载荷 RTP 报文仍会被接受，超限报文按 packet_too_large 拒绝。"
+  },
+  {
+    "id": "rtp.connection.udp",
+    "section": "connection",
+    "topic": "UDP 接入与 CLI 调用",
+    "text": "外部客户端直接向 rtp://<target-ip>:<port> 发送标准 UDP RTPv2 报文；绑定 0.0.0.0 时请替换为宿主机可达 IP。私有只读观察器仅监听本机回环 127.0.0.1:18081，不对外暴露。可通过 plabctl invoke rtp_receiver --input request.json 查询状态、接入信息或发起内置验证。"
+  },
+  {
+    "id": "rtp.verification.scope",
+    "section": "verification",
+    "topic": "内置客户端测试与真实接收证据",
+    "text": "由于 RTP 为单向接收且无应用层应答，UDP 发送成功本身不代表目标已接收。内置测试（BASIC、CSRC_EXTENSION、PADDING、SEQUENCE 各两轮，ALL 共 8 项）先通过私有回环观察器采样 boot_id 与计数器，再发送含随机载荷的真实 RTP 报文，核对严格递增的新接收事件中完整原始报文与载荷 SHA-256 及解析字段一致后才判定通过。同机测试不能替代跨节点验证。"
+  },
+  {
+    "id": "rtp.runtime.bounds",
+    "section": "runtime",
+    "topic": "有界运行态与容错边界",
+    "text": "接收端保留最近 256 条观测事件、最多 128 个源端点/SSRC 计数与 256 条 stdout 日志队列，原始字节、载荷与扩展预览均截断至 128 字节，淘汰计数与丢日志计数单独统计。格式错误或超限报文按明确错误码拒绝，不影响后续正常报文接收。"
+  },
+  {
+    "id": "rtp.verification.case.basic",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "基础头部与载荷",
+    "choice": {
+      "group": "case_labels",
+      "value": "BASIC"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "rtp.verification.case.csrc_extension",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "CSRC 与扩展头",
+    "choice": {
+      "group": "case_labels",
+      "value": "CSRC_EXTENSION"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "rtp.verification.case.padding",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "填充与去填充载荷",
+    "choice": {
+      "group": "case_labels",
+      "value": "PADDING"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "rtp.verification.case.sequence",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "序列号回绕与重复",
+    "choice": {
+      "group": "case_labels",
+      "value": "SEQUENCE"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "rtp.verification.case.all",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "全量验证（8 项）",
+    "choice": {
+      "group": "case_labels",
+      "value": "ALL"
+    },
+    "ui_only": true
+  }
+]

@@ -2,6 +2,7 @@ use super::{
     bfd::bfd_peer::verification::BfdVerification, config::ProtocolConfig,
     dlt645::dlt645_meter::verification::Dlt645Verification,
     http::http_server::verification::HttpVerification,
+    rtp::rtp_receiver::verification::RtpVerification,
 };
 use crate::{shared::managed::ManagedVerification, testing::TestRun};
 use anyhow::Result;
@@ -71,4 +72,5 @@ managed_verifications! {
     Http => HttpVerification,
     Bfd => BfdVerification,
     Dlt645 => Dlt645Verification,
+    Rtp => RtpVerification,
 }
