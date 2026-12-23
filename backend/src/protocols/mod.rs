@@ -15,6 +15,7 @@ pub mod telnet;
 #[cfg(feature = "test-pair")]
 pub mod test_pair;
 pub mod verification;
+pub mod vxlan;
 pub use crate::framework::registry::{Entry, ProtocolRoleModule};
 
 pub const MODULES: &[ProtocolRoleModule] = &[
@@ -30,6 +31,7 @@ pub const MODULES: &[ProtocolRoleModule] = &[
     mqtt::mqtt_broker::MODULE,
     iec104::iec104_server::MODULE,
     iec101::iec101_slave::MODULE,
+    vxlan::vxlan_arp_responder::MODULE,
     #[cfg(feature = "test-role")]
     counter::test_counter::MODULE,
     #[cfg(feature = "test-pair")]

@@ -223,7 +223,8 @@ mod tests {
                 "dns_server",
                 "mqtt_broker",
                 "iec104_server",
-                "iec101_slave"
+                "iec101_slave",
+                "vxlan_arp_responder"
             ]
         );
         assert!(

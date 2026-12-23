@@ -1,0 +1,214 @@
+[
+  {
+    "id": "vxlan.overview.summary",
+    "section": "overview",
+    "topic": "协议能力与范围",
+    "text": "有限 IPv4 单播 VXLAN 软件 VTEP（固定 profile 为 vxlan-ipv4-arp），仅对完整校验通过的 Ethernet/IPv4 ARP Request 按当前生效目标模式生成 ARP Reply 或抑制发送。按基础 profile 忽略请求中的 VXLAN 保留位与 ARP THA，不提供学习桥、VLAN/QinQ、组播 VXLAN、EVPN、GBP/GPE、IPv4/ICMP 应答或虚构隧道 Up 状态。"
+  },
+  {
+    "id": "vxlan.configuration.endpoints",
+    "section": "configuration",
+    "topic": "外层绑定与固定回程端点",
+    "text": "全部 13 项字段均为必填且拒绝未知字段。外层 bind_ip 与 peer_ip 须为明确单播 IPv4（拒绝 0/8、组播与广播地址）；目标接收端口 port 与固定对端接收端口 peer_port 为 1～65535，目标发送源端口 source_port 为 49152～65535 且须与 port 不同。外层 IP 相同时，port、source_port 与 peer_port 三者必须互不相同。Reply 始终从 bind_ip:source_port 发往固定 peer_ip:peer_port，不反射 Request 的源端口。"
+  },
+  {
+    "id": "vxlan.configuration.inner_and_scenario",
+    "section": "configuration",
+    "topic": "VNI、内层 ARP 角色与目标模式",
+    "text": "VNI 范围为 0～16777215（支持 VNI 0）。内层目标 inner_ip 须为非零单播 IPv4，请求者 requester_ip 可为 0.0.0.0（ARP probe），两者不可相同；inner_mac 与 requester_mac 须为两个不同的非零单播 6 字节 MAC（保存与哈希时规范为小写）。reply_padding 仅允许 0 或 18 字节（对应内层 42 或 60 字节、UDP 50 或 68 字节，不含 FCS）。scenario 为精确的 {\"mode\":\"...\"} 对象，共 11 种目标端模式，修改会整体替换并在启动或重启后持久生效。"
+  },
+  {
+    "id": "vxlan.connection.udp",
+    "section": "connection",
+    "topic": "UDP 接入、私有观察器与 CLI",
+    "text": "目标以宿主机网络、uid 0:0 及最小权限 NET_BIND_SERVICE 运行，独占接收与发送两个 UDP 套接字，不修改宿主机网络或路由。对端须向 bind_ip:port 发送合法 VXLAN ARP Request，并在固定 peer_ip:peer_port 接收 Reply。私有只读观察器仅监听本机回环 127.0.0.1:18085，用于读取状态与因果事件。可通过 plabctl invoke vxlan_arp_responder --input request.json 查询运行态（operation 为 runtime）、接入参数或发起内置验证。"
+  },
+  {
+    "id": "vxlan.verification.scope",
+    "section": "verification",
+    "topic": "内置客户端验证与因果证据",
+    "text": "内置测试包含 ARP、RESERVED_BITS、REQUEST_THA、INVALID_REQUEST 四个案例（各 2 轮），ALL 共 8 项，仅验证当前已生效的单个目标模式，不会自动切换 11 种模式。每轮使用随机 16 字节合法填充并通过完整原始报文 SHA-256 与私有观察器因果事件（rx_accepted/rx_rejected 及 tx_actual/tx_suppressed）关联核验；Reply 不回显 nonce，静默与拒绝场景均叠加 0.5 秒静默窗口确认无额外发包。同机内置验证要求 peer_ip 已属于宿主机且 peer_port 空闲，不能替代跨节点验证。"
+  },
+  {
+    "id": "vxlan.runtime.bounds",
+    "section": "runtime",
+    "topic": "只读运行态与有界缓存",
+    "text": "本地就绪仅证明目标两个 UDP 套接字、回环观察器、运行时 nonce 与主循环心跳健康，不代表外部对端可达或隧道已连接；观察器请求线程不能刷新主循环心跳。目标保留最近 256 条因果事件、256 条 stdout 日志队列、128 字节报文预览、最多 8 个并发观察连接与 64 KiB 响应上限，淘汰与丢日志均单独计数。"
+  },
+  {
+    "id": "vxlan.configuration.mode.normal",
+    "section": "configuration",
+    "topic": "目标模式标签",
+    "text": "正常 Reply（normal）",
+    "choice": {
+      "group": "mode_labels",
+      "value": "normal"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "vxlan.configuration.mode.silent",
+    "section": "configuration",
+    "topic": "目标模式标签",
+    "text": "静默抑制（silent）",
+    "choice": {
+      "group": "mode_labels",
+      "value": "silent"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "vxlan.configuration.mode.wrong_vni",
+    "section": "configuration",
+    "topic": "目标模式标签",
+    "text": "错误 VNI（wrong-vni）",
+    "choice": {
+      "group": "mode_labels",
+      "value": "wrong-vni"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "vxlan.configuration.mode.clear_i",
+    "section": "configuration",
+    "topic": "目标模式标签",
+    "text": "清除 I 标志位（clear-i）",
+    "choice": {
+      "group": "mode_labels",
+      "value": "clear-i"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "vxlan.configuration.mode.wrong_eth_dst",
+    "section": "configuration",
+    "topic": "目标模式标签",
+    "text": "错误内层目的 MAC（wrong-eth-dst）",
+    "choice": {
+      "group": "mode_labels",
+      "value": "wrong-eth-dst"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "vxlan.configuration.mode.wrong_sha",
+    "section": "configuration",
+    "topic": "目标模式标签",
+    "text": "错误 ARP SHA（wrong-sha）",
+    "choice": {
+      "group": "mode_labels",
+      "value": "wrong-sha"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "vxlan.configuration.mode.wrong_spa",
+    "section": "configuration",
+    "topic": "目标模式标签",
+    "text": "错误 ARP SPA（wrong-spa）",
+    "choice": {
+      "group": "mode_labels",
+      "value": "wrong-spa"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "vxlan.configuration.mode.wrong_tha",
+    "section": "configuration",
+    "topic": "目标模式标签",
+    "text": "错误 ARP THA（wrong-tha）",
+    "choice": {
+      "group": "mode_labels",
+      "value": "wrong-tha"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "vxlan.configuration.mode.wrong_tpa",
+    "section": "configuration",
+    "topic": "目标模式标签",
+    "text": "错误 ARP TPA（wrong-tpa）",
+    "choice": {
+      "group": "mode_labels",
+      "value": "wrong-tpa"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "vxlan.configuration.mode.short_header",
+    "section": "configuration",
+    "topic": "目标模式标签",
+    "text": "截断 VXLAN 头 7 字节（short-header）",
+    "choice": {
+      "group": "mode_labels",
+      "value": "short-header"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "vxlan.configuration.mode.short_arp",
+    "section": "configuration",
+    "topic": "目标模式标签",
+    "text": "截断 ARP 报文 49 字节（short-arp）",
+    "choice": {
+      "group": "mode_labels",
+      "value": "short-arp"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "vxlan.verification.case.arp",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "标准广播与单播 ARP（ARP）",
+    "choice": {
+      "group": "case_labels",
+      "value": "ARP"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "vxlan.verification.case.reserved_bits",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "忽略 VXLAN 保留位（RESERVED_BITS）",
+    "choice": {
+      "group": "case_labels",
+      "value": "RESERVED_BITS"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "vxlan.verification.case.request_tha",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "忽略请求 THA（REQUEST_THA）",
+    "choice": {
+      "group": "case_labels",
+      "value": "REQUEST_THA"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "vxlan.verification.case.invalid_request",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "非法请求拒绝（INVALID_REQUEST）",
+    "choice": {
+      "group": "case_labels",
+      "value": "INVALID_REQUEST"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "vxlan.verification.case.all",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "当前模式全量验证（ALL · 8 项）",
+    "choice": {
+      "group": "case_labels",
+      "value": "ALL"
+    },
+    "ui_only": true
+  }
+]
