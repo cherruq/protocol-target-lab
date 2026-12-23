@@ -1,0 +1,127 @@
+.rtcp-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 16px;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+
+.rtcp-workspace > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+
+.rtcp-panel-body,
+.rtcp-connection,
+.rtcp-tests-body {
+  padding: 18px 20px 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rtcp-endpoint {
+  margin-bottom: 10px;
+}
+
+.rtcp-endpoint > code {
+  display: block;
+  font-size: 15px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.rtcp-endpoint > span {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.rtcp-binding-note,
+.rtcp-summary-note {
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 11px 12px;
+  margin-bottom: 16px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.rtcp-binding-note strong {
+  display: block;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.rtcp-commands {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rtcp-commands li {
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 8px 10px;
+}
+
+.rtcp-commands code {
+  font-size: 12px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.rtcp-notes {
+  margin: 12px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--text-muted);
+}
+
+.rtcp-case-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 10px;
+}
+
+.rtcp-case-buttons .button {
+  min-height: 32px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+.rtcp-test-counts {
+  margin: 14px 0 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.rtcp-wire {
+  margin: 0;
+}
+
+@media (max-width: 1050px) {
+  .rtcp-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 650px) {
+  .rtcp-panel-body,
+  .rtcp-connection,
+  .rtcp-tests-body {
+    padding: 15px 16px;
+  }
+
+  .rtcp-workspace .field-row,
+  .rtcp-workspace .test-wire-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

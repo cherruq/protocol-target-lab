@@ -1,0 +1,93 @@
+[
+  {
+    "id": "rtcp.overview.summary",
+    "section": "overview",
+    "topic": "协议能力与范围",
+    "text": "RFC3550 RTCPv2 独立 SR+SDES（sr-sdes）compound 单向 UDP 结构接收端，要求首子包为 SR（PT200）、仅接收 SR 与 SDES（PT202）并包含匹配主 SR SSRC 的非空 UTF-8 CNAME，整个 compound 校验通过后才记录接收。RR、BYE、APP、feedback 与 reduced-size RTCP 不在本实验 profile 内；不发送 RR 或 ACK，不依赖 RTP 工作台，不解码或播放媒体。"
+  },
+  {
+    "id": "rtcp.configuration.endpoint",
+    "section": "configuration",
+    "topic": "监听地址、端口与固定 profile",
+    "text": "bind_ip 须为单播 IPv4 地址或 0.0.0.0（禁止组播与广播地址），UDP 端口范围为 1～65535（默认 5005），packet_profile 必须显式为 sr-sdes。服务容器以宿主机网络直接绑定配置的 IPv4 与 UDP 端口，不开启 RTP 5004 端口，也不依赖其他协议运行。"
+  },
+  {
+    "id": "rtcp.configuration.max_packet_size",
+    "section": "configuration",
+    "topic": "最大 UDP 数据报容量",
+    "text": "max_packet_size 范围为 64～65507 字节（默认 2048），按完整 UDP 数据报字节计算。RTCP compound 须四字节对齐，因此容量设为 65507 时最大合法报文为 65504 字节，但 65507 仍是合法容量输入；超限报文按 packet_too_large 拒绝。"
+  },
+  {
+    "id": "rtcp.connection.udp",
+    "section": "connection",
+    "topic": "UDP 接入与 CLI 调用",
+    "text": "外部客户端直接向 rtcp://<target-ip>:<port> 发送标准 UDP RTCPv2 SR+SDES compound 报文；绑定 0.0.0.0 时请替换为宿主机可达 IP。私有只读观察器仅监听本机回环 127.0.0.1:18082，不对外暴露，也不是 RTCP 协议回复。可通过 plabctl invoke rtcp_receiver --input request.json 查询状态、接入信息或发起内置验证。"
+  },
+  {
+    "id": "rtcp.verification.scope",
+    "section": "verification",
+    "topic": "内置客户端测试与真实接收证据",
+    "text": "由于 RTCP 接收端不发送 RR 或 ACK，UDP 发送成功本身不代表目标已接收。内置测试（SR_SDES、REPORT_BLOCKS、SDES_ITEMS、PADDING 各两轮，ALL 共 8 项，单包均不超过 64 字节）先通过私有回环观察器核对 runtime_id、boot_id 与计数器，再发送含随机字段的真实 SR+SDES 报文，核对严格递增的新接收事件中完整原始报文 SHA-256、主 SR 字段与匹配 CNAME 一致后才判定通过。同机测试不能替代跨节点验证。"
+  },
+  {
+    "id": "rtcp.runtime.bounds",
+    "section": "runtime",
+    "topic": "有界运行态与精确数值边界",
+    "text": "接收端保留最近 256 条观测事件、最多 128 个源端点/主 SSRC 摘要与 256 条 stdout 日志队列，字节预览截断至 128 字节，淘汰与丢日志单独计数。SR 中发送者声明的 packet/octet count 与接收端实际收包统计分别记录，不据此推算网络丢包率、抖动或时钟同步质量；NTP 时间以两个 32 位无符号整数和精确 ntp64_hex 呈现。"
+  },
+  {
+    "id": "rtcp.verification.case.sr_sdes",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "SR 与匹配 CNAME",
+    "choice": {
+      "group": "case_labels",
+      "value": "SR_SDES"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "rtcp.verification.case.report_blocks",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "SR 报告块",
+    "choice": {
+      "group": "case_labels",
+      "value": "REPORT_BLOCKS"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "rtcp.verification.case.sdes_items",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "SDES 项与未知项",
+    "choice": {
+      "group": "case_labels",
+      "value": "SDES_ITEMS"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "rtcp.verification.case.padding",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "末子包填充",
+    "choice": {
+      "group": "case_labels",
+      "value": "PADDING"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "rtcp.verification.case.all",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "全量验证（8 项）",
+    "choice": {
+      "group": "case_labels",
+      "value": "ALL"
+    },
+    "ui_only": true
+  }
+]

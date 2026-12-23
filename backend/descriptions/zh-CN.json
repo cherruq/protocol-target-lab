@@ -11,7 +11,8 @@
         "http_server",
         "bfd_peer",
         "dlt645_meter",
-        "rtp_receiver"
+        "rtp_receiver",
+        "rtcp_receiver"
       ]
     },
     {
@@ -23,7 +24,8 @@
         "http_server",
         "bfd_peer",
         "dlt645_meter",
-        "rtp_receiver"
+        "rtp_receiver",
+        "rtcp_receiver"
       ]
     },
     {
@@ -35,7 +37,8 @@
         "http_server",
         "bfd_peer",
         "dlt645_meter",
-        "rtp_receiver"
+        "rtp_receiver",
+        "rtcp_receiver"
       ]
     },
     {
@@ -47,7 +50,8 @@
         "http_server",
         "bfd_peer",
         "dlt645_meter",
-        "rtp_receiver"
+        "rtp_receiver",
+        "rtcp_receiver"
       ]
     }
   ]

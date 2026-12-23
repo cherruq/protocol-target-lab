@@ -8,7 +8,7 @@ The CLI uses the same management HTTP endpoint as the Web workbench. Set
 ## Protocol role module calls
 
 Use the exact `role_id` from the catalog. The release contains `http_server`,
-`http_client`, `bfd_peer`, `dlt645_meter` and `rtp_receiver`. For example, `plabctl describe http_client`
+`http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver` and `rtcp_receiver`. For example, `plabctl describe http_client`
 reads the same information as `GET /api/protocols/http_client/description`.
 The role category `role`, protocol name `protocol` and instance `id` are
 separate fields. Use `POST /api/roles/{role_id}/invoke` for direct JSON calls.
@@ -62,5 +62,6 @@ Local administration commands include `start`, `stop-all`, `status`,
 See [HTTP Server](../protocols/http/http_server/docs/http.md),
 [HTTP Client](../protocols/http/http_client/docs/http_client.md),
 [BFD Peer](../protocols/bfd/bfd_peer/docs/bfd.md),
-[DL/T645 Meter](../protocols/dlt645/dlt645_meter/docs/dlt645.md) and
-[RTP Receiver](../protocols/rtp/rtp_receiver/docs/rtp.md) for examples.
+[DL/T645 Meter](../protocols/dlt645/dlt645_meter/docs/dlt645.md),
+[RTP Receiver](../protocols/rtp/rtp_receiver/docs/rtp.md) and
+[RTCP Receiver](../protocols/rtcp/rtcp_receiver/docs/rtcp.md) for examples.

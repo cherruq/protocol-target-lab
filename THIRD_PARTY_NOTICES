@@ -1,6 +1,6 @@
 Protocol Target Lab third-party source notes — protocol workers
 
-The project's original manager, Web workbench, HTTP, BFD, DL/T645, and RTP workers,
+The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, and RTCP workers,
 and integration scripts are distributed under the accompanying MIT LICENSE.
 Third-party components retain their original licenses. Full license and copyright
 texts for the locked Linux Rust dependency closure and bundled Web components
@@ -73,6 +73,16 @@ RTP runtime image:
   and same-image verification client are original MIT-licensed project code
   using only the Python standard library; no pip packages are installed.
   protocols/rtp/rtp_receiver/image/base-image.lock identifies the pinned
+  CPython/Debian base digest, which preserves CPython and OS notices in
+  /usr/share/doc. GStreamer may be used separately as an independent external
+  acceptance oracle and is not included in the runtime image or manager/deb
+  distribution.
+
+RTCP runtime image:
+  The RFC3550 RTCPv2 SR+SDES compound UDP receiver, loopback-only read-only
+  observer, and same-image verification client are original MIT-licensed project
+  code using only the Python standard library; no pip packages are installed.
+  protocols/rtcp/rtcp_receiver/image/base-image.lock identifies the pinned
   CPython/Debian base digest, which preserves CPython and OS notices in
   /usr/share/doc. GStreamer may be used separately as an independent external
   acceptance oracle and is not included in the runtime image or manager/deb
