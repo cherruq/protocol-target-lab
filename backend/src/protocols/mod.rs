@@ -1,3 +1,4 @@
+pub mod arp;
 pub mod bfd;
 pub mod config;
 #[cfg(feature = "test-role")]
@@ -32,6 +33,7 @@ pub const MODULES: &[ProtocolRoleModule] = &[
     iec104::iec104_server::MODULE,
     iec101::iec101_slave::MODULE,
     vxlan::vxlan_arp_responder::MODULE,
+    arp::arp_client::MODULE,
     #[cfg(feature = "test-role")]
     counter::test_counter::MODULE,
     #[cfg(feature = "test-pair")]

@@ -1,0 +1,46 @@
+{
+  "role_id": "arp_client",
+  "docs": [
+    "docs/arp_client.md",
+    "docs/arp_client_acceptance.md"
+  ],
+  "tests": [
+    "tests/arp_client_wire.py",
+    "tests/arp_client_workspace.py",
+    "tests/browser.mjs",
+    "tests/cases.py"
+  ],
+  "unit_tests": [
+    "worker/test_arp_client.py"
+  ],
+  "worker": [
+    "worker/arp_wire.py",
+    "worker/client.py",
+    "worker/server.py"
+  ],
+  "image": {
+    "key": "PLAB_ARP_CLIENT_IMAGE",
+    "reference": "protocol-target-lab/arp-client:0.3.0",
+    "labels": {
+      "arp-client-request-schema": "1",
+      "arp-client-response-schema": "1",
+      "arp-client-client-schema": "1",
+      "arp-client-control-schema": "1",
+      "arp-client-finite-schema": "1",
+      "arp-client-whois-discovery-schema": "1",
+      "arp-client-observer-schema": "1"
+    },
+    "context": [
+      "image/dependencies.lock.json",
+      "image/base-image.lock",
+      "image/NOTICE"
+    ],
+    "shared": [
+      "LICENSE"
+    ],
+    "image_id": "arp_client_runtime"
+  },
+  "state_files": {
+    "last_form": "arp-client-last-request.json"
+  }
+}

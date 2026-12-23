@@ -51,6 +51,10 @@
     {
       "protocol": "vxlan",
       "role_id": "vxlan_arp_responder"
+    },
+    {
+      "protocol": "arp",
+      "role_id": "arp_client"
     }
   ],
   "test_roles": [

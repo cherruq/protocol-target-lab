@@ -1,0 +1,222 @@
+[
+  {
+    "id": "arp_client.overview.summary",
+    "section": "overview",
+    "topic": "协议能力与范围",
+    "text": "有限 Ethernet/IPv4 主动二层请求客户端（固定 profile 为 ethernet-ipv4-active-arp），按指定次数在受管隔离 Docker Bridge 或宿主机已有以太网接口上发送 ARP（WHOIS / 应答测试）、RARP 或 InARP 请求并展示逐轮结果。应用角色 IP 不配置到网卡，RARP 映射结果仅用于观察，不修改宿主机地址、路由或邻居表。"
+  },
+  {
+    "id": "arp_client.configuration.modes",
+    "section": "configuration",
+    "topic": "请求模式、场景与地址约束",
+    "text": "支持 4 种请求模式（whois、response-fuzz、rarp、inarp）与 7 种请求场景，共 15 种合法组合；不兼容组合会被原子拒绝。正常 ARP WHOIS（whois + normal）可省略对端 MAC 以发现目标 IP 的首个匹配应答，其余模式与异常场景需提供不同于源 MAC 的对端 MAC。MAC 须为非零单播并规范为小写；角色 IPv4 排除 0/8、组播与全一广播，源 IP 与目标 IP 不可相同。超时范围为 10～60000 ms，次数为 1～100，间隔为 0～60000 ms。最近一次受理的参数保存在 arp-client-last-request.json。"
+  },
+  {
+    "id": "arp_client.connection.link",
+    "section": "connection",
+    "topic": "二层链路、最小权限与 CLI",
+    "text": "默认链路为管理端创建的内部 Docker Bridge（internal bridge），容器仅保留 NET_RAW 权限（Privileged=false、IpcMode=private）并挂载 5 指令内核 BPF 过滤器（仅放行 0x0806/0x8035），不会永久生成假对端也不直达物理 LAN。宿主机链路（host-interface）需选择已启用且实际 MAC 与源 MAC 一致的以太网接口。私有只读观察端口固定为 TCP 18086（宿主机链路仅监听 127.0.0.1:18086）。可通过 plabctl invoke arp_client --input request.json 调用 status、interfaces、send、stop 以及 verification.start / verification.status / verification.stop。"
+  },
+  {
+    "id": "arp_client.verification.inverse_peer",
+    "section": "verification",
+    "topic": "反向对端验证与结果判定",
+    "text": "支持通过 CLI/API 发起独立反向应答端验证（OBSERVE_REQUEST、MAPPING、REJECT_REPLY、TIMEOUT、ALL），每项执行 2 轮，ALL 共 8 项，仅验证当前配置组合（要求显式对端 MAC、timeout_ms >= 250 ms、单阶段 <= 4000 ms、总预算 <= 30000 ms）。ARP 无报文事务 ID 与应答确认，结果归于当前等待窗口，同样的迟到应答仍存在歧义。宿主机链路内置验证要求本机存在另一块 MAC 等于 server_mac 的以太网接口。"
+  },
+  {
+    "id": "arp_client.runtime.bounds",
+    "section": "runtime",
+    "topic": "临时执行容器与资源清理",
+    "text": "每次发送或验证使用独立临时容器并绑定 32 位十六进制 PLAB_RUNTIME_ID 随机数，发送结束或停止后自动清理任务容器与空的受管 Bridge 网络；若受管网络存在外部端点则拒绝删除并报错。管理端重启或执行 plabctl stop-all 可清理遗留的 ARP 任务容器与空受管网络。"
+  },
+  {
+    "id": "arp_client.configuration.mode.whois",
+    "section": "configuration",
+    "topic": "请求模式标签",
+    "text": "ARP WHOIS 查询（0x0806 op1→op2）",
+    "choice": {
+      "group": "mode_labels",
+      "value": "whois"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "arp_client.configuration.mode.response_fuzz",
+    "section": "configuration",
+    "topic": "请求模式标签",
+    "text": "ARP 应答测试（0x0806 op1→op2）",
+    "choice": {
+      "group": "mode_labels",
+      "value": "response-fuzz"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "arp_client.configuration.mode.rarp",
+    "section": "configuration",
+    "topic": "请求模式标签",
+    "text": "RARP 反向查询（0x8035 op3→op4）",
+    "choice": {
+      "group": "mode_labels",
+      "value": "rarp"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "arp_client.configuration.mode.inarp",
+    "section": "configuration",
+    "topic": "请求模式标签",
+    "text": "InARP 反向地址查询（0x0806 op8→op9）",
+    "choice": {
+      "group": "mode_labels",
+      "value": "inarp"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "arp_client.configuration.scenario.normal",
+    "section": "configuration",
+    "topic": "请求场景标签",
+    "text": "正常请求（normal）",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "normal"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "arp_client.configuration.scenario.wrong_target_ip",
+    "section": "configuration",
+    "topic": "请求场景标签",
+    "text": "错误目标 IP（wrong-target-ip）",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "wrong-target-ip"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "arp_client.configuration.scenario.wrong_target_mac",
+    "section": "configuration",
+    "topic": "请求场景标签",
+    "text": "错误目标 MAC（wrong-target-mac）",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "wrong-target-mac"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "arp_client.configuration.scenario.unknown_tha",
+    "section": "configuration",
+    "topic": "请求场景标签",
+    "text": "未知目标硬件地址（unknown-tha）",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "unknown-tha"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "arp_client.configuration.scenario.short_arp",
+    "section": "configuration",
+    "topic": "请求场景标签",
+    "text": "截断 37 字节 ARP（short-arp）",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "short-arp"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "arp_client.configuration.scenario.nonzero_rarp_proto",
+    "section": "configuration",
+    "topic": "请求场景标签",
+    "text": "非零 RARP 协议地址（nonzero-rarp-proto）",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "nonzero-rarp-proto"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "arp_client.configuration.scenario.nonzero_whois_tha",
+    "section": "configuration",
+    "topic": "请求场景标签",
+    "text": "非零 WHOIS THA（nonzero-whois-tha）",
+    "choice": {
+      "group": "scenario_labels",
+      "value": "nonzero-whois-tha"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "arp_client.configuration.structure.short_arp",
+    "section": "configuration",
+    "topic": "短帧结构说明",
+    "text": "short-arp 场景向套接字提交 37 字节截断帧（不含 FCS）；部分网卡驱动或虚拟桥可能补零至 60 字节，结果判定同时记录提交长度与对端实际观测长度。",
+    "ui_only": true
+  },
+  {
+    "id": "arp_client.configuration.structure.frame",
+    "section": "configuration",
+    "topic": "帧结构说明",
+    "text": "以太网 II + Ethernet/IPv4 ARP（htype=1, ptype=0x0800, hlen=6, plen=4），正常请求提交 60 字节（不含 FCS）。WHOIS 与应答测试使用 0x0806 op1→op2，RARP 使用 0x8035 op3→op4，InARP 使用 0x0806 op8→op9。",
+    "ui_only": true
+  },
+  {
+    "id": "arp_client.verification.case.observe_request",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "观测实际发帧（OBSERVE_REQUEST）",
+    "choice": {
+      "group": "case_labels",
+      "value": "OBSERVE_REQUEST"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "arp_client.verification.case.mapping",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "正向映射与负向拒绝（MAPPING）",
+    "choice": {
+      "group": "case_labels",
+      "value": "MAPPING"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "arp_client.verification.case.reject_reply",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "错误应答拒绝（REJECT_REPLY）",
+    "choice": {
+      "group": "case_labels",
+      "value": "REJECT_REPLY"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "arp_client.verification.case.timeout",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "真实超时静默（TIMEOUT）",
+    "choice": {
+      "group": "case_labels",
+      "value": "TIMEOUT"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "arp_client.verification.case.all",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "当前组合全量验证（ALL · 8 项）",
+    "choice": {
+      "group": "case_labels",
+      "value": "ALL"
+    },
+    "ui_only": true
+  }
+]
