@@ -1,0 +1,276 @@
+.dns-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 16px;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+
+.dns-workspace > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+
+.dns-panel-body,
+.dns-connection,
+.dns-tests-body {
+  padding: 18px 20px 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dns-endpoint {
+  margin-bottom: 10px;
+}
+
+.dns-endpoint > code {
+  display: block;
+  font-size: 15px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.dns-endpoint > span {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.dns-config-fields {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.dns-transports {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  min-width: 0;
+}
+
+.dns-transports legend {
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 0 4px;
+}
+
+.dns-transports label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.dns-transports input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.dns-fixture-box {
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dns-record-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dns-record-heading h3 {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.dns-record-heading span {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.dns-records {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.dns-record {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 12px;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  background: var(--surface-subtle);
+}
+
+.dns-record legend {
+  padding: 0 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.dns-record .dns-remove {
+  justify-self: end;
+  color: var(--error-text);
+}
+
+.dns-record-actions {
+  margin-bottom: 4px;
+}
+
+.dns-commands {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dns-commands li {
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 8px 10px;
+}
+
+.dns-commands code {
+  font-size: 12px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.dns-applied-section {
+  margin-top: 14px;
+}
+
+.dns-applied-section h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.dns-applied-records {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.dns-applied-records li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 7px 10px;
+  overflow-wrap: anywhere;
+}
+
+.dns-applied-records span {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.dns-test-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 14px 0 10px;
+}
+
+.dns-test-controls label {
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.dns-case-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dns-case-buttons .button {
+  min-height: 32px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+.dns-test-counts {
+  margin: 14px 0 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.dns-answers {
+  margin-top: 12px;
+}
+
+.dns-answers ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.dns-answers li {
+  display: grid;
+  gap: 4px;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.dns-answers li span {
+  color: var(--text-muted);
+}
+
+.dns-wire {
+  padding: 10px;
+  border-radius: 6px;
+  background: var(--surface-subtle);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+@media (max-width: 1050px) {
+  .dns-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 650px) {
+  .dns-panel-body,
+  .dns-connection,
+  .dns-tests-body {
+    padding: 15px 16px;
+  }
+
+  .dns-workspace .field-row,
+  .dns-workspace .test-wire-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

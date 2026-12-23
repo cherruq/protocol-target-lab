@@ -1,6 +1,6 @@
 Protocol Target Lab third-party source notes — protocol workers
 
-The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, and MQTT-SN workers,
+The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, and DNS workers,
 and integration scripts are distributed under the accompanying MIT LICENSE.
 Third-party components retain their original licenses. Full license and copyright
 texts for the locked Linux Rust dependency closure and bundled Web components
@@ -115,5 +115,19 @@ MQTT-SN runtime image:
   protocols/mqtt_sn/mqtt_sn_gateway/image/ and inside the runtime image at
   /usr/share/doc/protocol-target-lab-mqtt-sn/ and accompany exported role
   assets. These native components run in the separate worker image, not in the
+  native manager binary; the Rust/Web license bundle index describes its own
+  closure.
+
+DNS runtime image:
+  dnsmasq 2.90, copyright Simon Kelley and upstream contributors, is offered
+  under GNU GPL version 2 or (at your option) version 3. Complete corresponding
+  unmodified source (`dnsmasq-2.90.tar.xz`), both license texts (`COPYING`,
+  `COPYING-v3`), exact build recipes/flags, and source SHA-256 are preserved in
+  protocols/dns/dns_server/image/ and inside the runtime image at
+  /usr/share/doc/protocol-target-lab-dns/; `make role-assets ROLE=dns_server`
+  exports them beside the saved runtime image. Keep them with redistributed DNS
+  images. The MIT license of the original Python wrapper/client does not
+  relicense dnsmasq. Python/Debian base components retain their own licenses as
+  described above. dnsmasq runs in the separately imported image, not in the
   native manager binary; the Rust/Web license bundle index describes its own
   closure.

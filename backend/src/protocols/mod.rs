@@ -3,6 +3,7 @@ pub mod config;
 #[cfg(feature = "test-role")]
 pub mod counter;
 pub mod dlt645;
+pub mod dns;
 pub mod http;
 pub mod mqtt_sn;
 pub mod rtcp;
@@ -22,6 +23,7 @@ pub const MODULES: &[ProtocolRoleModule] = &[
     rtcp::rtcp_receiver::MODULE,
     telnet::telnet_server::MODULE,
     mqtt_sn::mqtt_sn_gateway::MODULE,
+    dns::dns_server::MODULE,
     #[cfg(feature = "test-role")]
     counter::test_counter::MODULE,
     #[cfg(feature = "test-pair")]

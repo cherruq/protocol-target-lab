@@ -23,7 +23,7 @@ PATHS = GENERATED_PATHS + SCENARIO_PATHS
 
 def tls_file(name: str) -> Path:
     beside = Path(__file__).resolve().parent / "tls" / name
-    return beside if beside.exists() else Path(__file__).resolve().parents[2] / "common" / "tls" / name
+    return beside if beside.exists() else Path(__file__).resolve().parents[4] / "shared" / "tls" / name
 
 
 def authorized(target: str, headers: dict[str, str]) -> bool:

@@ -30,7 +30,7 @@ def check_executor(command: list[str], host: str, tls: bool) -> None:
     with HTTPServer((host, 0), Target) as server:
         if tls:
             context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-            context.load_cert_chain("protocols/http/common/tls/lab.crt", "protocols/http/common/tls/lab.key")
+            context.load_cert_chain("shared/tls/lab.crt", "shared/tls/lab.key")
             server.socket = context.wrap_socket(server.socket, server_side=True)
         target = Thread(target=server.serve_forever, daemon=True)
         target.start()

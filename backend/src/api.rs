@@ -60,7 +60,8 @@ pub fn router(manager: Shared) -> Router {
         .route("/api/roles/{role_id}/logs", get(role_logs))
         .route("/api/protocols/{role_id}/schema", get(schema))
         .route("/api/environment", get(environment))
-        .route("/api/assets", get(assets));
+        .route("/api/assets", get(assets))
+        .merge(crate::shared::tls::routes());
     let mut mounted = std::collections::HashSet::new();
     for module in crate::protocols::MODULES {
         if mounted.insert(module.entry.protocol)

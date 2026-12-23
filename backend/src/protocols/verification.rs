@@ -1,6 +1,7 @@
 use super::{
     bfd::bfd_peer::verification::BfdVerification, config::ProtocolConfig,
     dlt645::dlt645_meter::verification::Dlt645Verification,
+    dns::dns_server::verification::DnsVerification,
     http::http_server::verification::HttpVerification,
     mqtt_sn::mqtt_sn_gateway::verification::MqttSnVerification,
     rtcp::rtcp_receiver::verification::RtcpVerification,
@@ -79,4 +80,5 @@ managed_verifications! {
     Rtcp => RtcpVerification,
     Telnet => TelnetVerification,
     MqttSn => MqttSnVerification,
+    Dns => DnsVerification,
 }

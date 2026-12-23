@@ -467,14 +467,8 @@ server.serve_forever()
             .args([
                 "-c",
                 fixture,
-                concat!(
-                    env!("CARGO_MANIFEST_DIR"),
-                    "/protocols/http/common/tls/lab.crt"
-                ),
-                concat!(
-                    env!("CARGO_MANIFEST_DIR"),
-                    "/protocols/http/common/tls/lab.key"
-                ),
+                concat!(env!("CARGO_MANIFEST_DIR"), "/shared/tls/lab.crt"),
+                concat!(env!("CARGO_MANIFEST_DIR"), "/shared/tls/lab.key"),
             ])
             .stdout(Stdio::piped())
             .stderr(Stdio::null())

@@ -31,6 +31,10 @@
     {
       "protocol": "mqtt_sn",
       "role_id": "mqtt_sn_gateway"
+    },
+    {
+      "protocol": "dns",
+      "role_id": "dns_server"
     }
   ],
   "test_roles": [
@@ -63,6 +67,9 @@
     "LICENSE",
     "backend/src/limits.rs",
     "Cargo.toml",
-    "Cargo.lock"
+    "Cargo.lock",
+    "shared/tls/lab.crt",
+    "shared/tls/lab.key",
+    "shared/tls/README.md"
   ]
 }
