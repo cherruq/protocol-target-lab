@@ -32,14 +32,29 @@ pub struct TestRun {
     pub source_container_id: String,
     pub applied_config: ProtocolConfig,
     pub report: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub progress: Option<Value>,
     pub error: Option<String>,
     pub cleanup_complete: bool,
+}
+
+pub fn replace_network_arg(args: &mut [String], network: String) -> Result<()> {
+    let position = args
+        .iter()
+        .position(|arg| arg == "--network")
+        .context("missing --network argument")?;
+    let target = args
+        .get_mut(position + 1)
+        .context("missing --network value")?;
+    *target = network;
+    Ok(())
 }
 
 async fn test_containers(deployment: &str) -> Result<Vec<Value>> {
     let ids = docker::cmd(&[
         "ps",
         "-aq",
+        "--no-trunc",
         "--filter",
         &format!("label={}={deployment}", docker::OWNER),
         "--filter",
@@ -230,6 +245,7 @@ pub async fn begin(manager: &Shared, instance_id: &str, request: Value) -> Resul
     };
     crate::protocols::verification::preflight_request(
         &config,
+        &manager.settings,
         &request,
         metadata,
         &resources[0],
@@ -264,6 +280,7 @@ impl TestRun {
             source_container_id: source_id,
             applied_config: config,
             report: None,
+            progress: None,
             error: None,
             cleanup_complete: false,
         }
@@ -295,14 +312,24 @@ async fn spawn_test(
     let manager = manager.clone();
     tokio::spawn(async move {
         let _control = control;
+        let cleanup_secs =
+            crate::protocols::verification::cleanup_timeout_secs(&run.applied_config);
         let outcome = run_client(&manager, &deployment, &image_id, &run).await;
-        let cleanup = cleanup_run(
-            &deployment,
-            &run.instance_id,
-            &run.id,
-            run.applied_config.role_id(),
+        let cleanup = tokio::time::timeout(
+            Duration::from_secs(cleanup_secs),
+            cleanup_run(
+                &deployment,
+                &run.instance_id,
+                &run.id,
+                run.applied_config.role_id(),
+            ),
         )
-        .await;
+        .await
+        .unwrap_or_else(|_| {
+            Err(anyhow::anyhow!(
+                "temporary container cleanup exceeded {cleanup_secs}-second reserve"
+            ))
+        });
         let mut data = manager.data.lock().await;
         if let Some(current) = data
             .tests
@@ -400,10 +427,17 @@ async fn run_client(
         "--label".into(),
         format!("{SESSION}={}", manager.session_id),
     ];
-    let verification =
-        crate::protocols::verification::Verification::prepare(run, deployment, image, &mut args)
-            .await?;
+    let verification = crate::protocols::verification::Verification::prepare(
+        run,
+        &manager.settings,
+        deployment,
+        image,
+        &mut args,
+    )
+    .await?;
     let (report_limit, limit) = verification.limits();
+    let stderr_limit = verification.stderr_limit();
+    let strict_stderr = verification.strict_stderr();
     let mut child = Command::new("docker")
         .arg("--host")
         .arg(format!(
@@ -420,26 +454,71 @@ async fn run_client(
         .take()
         .context("client stdout unavailable")?
         .take(report_limit + 1);
-    let mut stderr = child
-        .stderr
-        .take()
-        .context("client stderr unavailable")?
-        .take(8193);
+    let stderr = child.stderr.take().context("client stderr unavailable")?;
     let mut out = vec![];
-    let mut err = vec![];
-    let result = tokio::time::timeout(Duration::from_secs(limit), async {
-        let (status, stdout_result, stderr_result) = tokio::join!(
-            child.wait(),
-            stdout.read_to_end(&mut out),
-            stderr.read_to_end(&mut err)
+    let run_result = tokio::time::timeout(Duration::from_secs(limit), async {
+        let mut previous: Option<Value> = None;
+        let wait_fut = child.wait();
+        let out_fut = stdout.read_to_end(&mut out);
+        let err_fut = read_stderr_stream(
+            stderr,
+            stderr_limit,
+            strict_stderr,
+            |line| {
+                let parsed = verification.parse_progress_line(run, line, previous.as_ref())?;
+                if let Some(progress) = &parsed {
+                    previous = Some(progress.clone());
+                }
+                Ok(parsed)
+            },
+            |progress| {
+                let manager = manager.clone();
+                let instance_id = run.instance_id.clone();
+                let run_id = run.id.clone();
+                async move {
+                    let mut data = manager.data.lock().await;
+                    if let Some(current) = data
+                        .tests
+                        .get_mut(&instance_id)
+                        .filter(|test| test.id == run_id && test.status == "running")
+                    {
+                        current.progress = Some(progress);
+                    }
+                }
+            },
         );
-        stdout_result?;
-        stderr_result?;
-        Result::<_>::Ok(status?)
+        tokio::pin!(wait_fut);
+        tokio::pin!(out_fut);
+        tokio::pin!(err_fut);
+        let mut status_res = None;
+        let mut out_done = false;
+        let mut err_res = None;
+        while status_res.is_none() || !out_done || err_res.is_none() {
+            tokio::select! {
+                res = &mut wait_fut, if status_res.is_none() => {
+                    status_res = Some(res?);
+                }
+                res = &mut out_fut, if !out_done => {
+                    res?;
+                    out_done = true;
+                }
+                res = &mut err_fut, if err_res.is_none() => {
+                    err_res = Some(res?);
+                }
+            }
+        }
+        Result::<_>::Ok((
+            status_res.context("client exit status missing")?,
+            err_res.context("client stderr missing")?,
+        ))
     })
     .await;
-    let status = match result {
-        Ok(status) => status?,
+    let (status, err) = match run_result {
+        Ok(Ok(pair)) => pair,
+        Ok(Err(error)) => {
+            let _ = child.kill().await;
+            return Err(error);
+        }
         Err(_) => {
             let _ = child.kill().await;
             bail!("client execution exceeded the {limit}-second limit");
@@ -476,9 +555,82 @@ async fn run_client(
         report["error"] = "target container changed or stopped during testing".into();
     }
     verification
-        .confirm(run, deployment, &target, &mut report)
+        .confirm(run, &manager.settings, deployment, &target, &mut report)
         .await;
     Ok(report)
+}
+
+async fn read_stderr_stream<R, P, O, Fut>(
+    mut stderr: R,
+    stderr_limit: usize,
+    strict_stderr: bool,
+    mut parse_line: P,
+    mut on_progress: O,
+) -> Result<Vec<u8>>
+where
+    R: tokio::io::AsyncRead + Unpin,
+    P: FnMut(&[u8]) -> Result<Option<Value>>,
+    O: FnMut(Value) -> Fut,
+    Fut: std::future::Future<Output = ()>,
+{
+    let mut total = 0usize;
+    let mut pending = Vec::new();
+    let mut diagnostics = Vec::new();
+    let mut discarding = false;
+    let mut chunk = [0u8; 2048];
+    loop {
+        let n = stderr.read(&mut chunk).await?;
+        if n == 0 {
+            break;
+        }
+        total = total.saturating_add(n);
+        if discarding {
+            continue;
+        }
+        if total > stderr_limit {
+            if strict_stderr {
+                bail!("client stderr exceeded {stderr_limit}-byte limit");
+            }
+            let room = 2000usize.saturating_sub(diagnostics.len());
+            diagnostics.extend_from_slice(&chunk[..n.min(room)]);
+            pending.clear();
+            discarding = true;
+            continue;
+        }
+        for &byte in &chunk[..n] {
+            if byte == b'\n' {
+                if let Some(progress) = parse_line(&pending)? {
+                    on_progress(progress).await;
+                } else if diagnostics.len() < 2000 {
+                    let take = pending.len().min(2000 - diagnostics.len());
+                    diagnostics.extend_from_slice(&pending[..take]);
+                    if diagnostics.len() < 2000 {
+                        diagnostics.push(b'\n');
+                    }
+                }
+                pending.clear();
+            } else {
+                pending.push(byte);
+                if pending.len() > 4096 {
+                    if strict_stderr {
+                        bail!("client stderr line exceeded 4096 bytes");
+                    }
+                    let room = 2000usize.saturating_sub(diagnostics.len());
+                    diagnostics.extend_from_slice(&pending[..pending.len().min(room)]);
+                    pending.clear();
+                }
+            }
+        }
+    }
+    if !discarding && !pending.is_empty() {
+        if let Some(progress) = parse_line(&pending)? {
+            on_progress(progress).await;
+        } else if diagnostics.len() < 2000 {
+            let take = pending.len().min(2000 - diagnostics.len());
+            diagnostics.extend_from_slice(&pending[..take]);
+        }
+    }
+    Ok(diagnostics)
 }
 
 fn verification_target_matches(
@@ -513,5 +665,49 @@ mod tests {
         );
         target["Id"] = "replacement".into();
         assert!(!verification_target_matches(&[target], "expected", &source).unwrap());
+    }
+
+    #[tokio::test]
+    async fn non_strict_stderr_drains_large_streams_without_blocking() {
+        let payload = vec![b'x'; 128 * 1024];
+        let diagnostics =
+            read_stderr_stream(payload.as_slice(), 8192, false, |_| Ok(None), |_| async {})
+                .await
+                .unwrap();
+        assert_eq!(diagnostics.len(), 2000);
+    }
+
+    #[tokio::test]
+    async fn strict_stderr_fails_fast_on_line_limit_total_limit_or_invalid_progress() {
+        let overlong = vec![b'a'; 5000];
+        assert!(
+            read_stderr_stream(
+                overlong.as_slice(),
+                262_144,
+                true,
+                |_| Ok(None),
+                |_| async {}
+            )
+            .await
+            .is_err()
+        );
+        let overflow = b"short line\n".repeat(100);
+        assert!(
+            read_stderr_stream(overflow.as_slice(), 256, true, |_| Ok(None), |_| async {})
+                .await
+                .is_err()
+        );
+        let bad = b"bad progress\n";
+        assert!(
+            read_stderr_stream(
+                bad.as_slice(),
+                262_144,
+                true,
+                |_| bail!("bad progress"),
+                |_| async {}
+            )
+            .await
+            .is_err()
+        );
     }
 }

@@ -1,0 +1,104 @@
+[
+  {
+    "id": "igmp.overview.summary",
+    "section": "overview",
+    "topic": "协议能力与范围",
+    "text": "持续运行的真实 Linux 内核 IPv4 组播成员（wire_profile 为 linux-kernel-igmp-v2）。工作容器通过 UDP 套接字持有 IP_ADD_MEMBERSHIP 引用并以 AF_PACKET 抓包只读观测，所有 IGMP Report 均由运行中的 Linux 内核真实产生，从不手写原始 Report 或伪造 ACK。容器共享宿主机 Linux 内核，不提供独立 guest 内核或通用组播路由器。"
+  },
+  {
+    "id": "igmp.configuration.schema",
+    "section": "configuration",
+    "topic": "必填配置、组播组与固定查询画像",
+    "text": "wire_profile、link、groups 与 query_profile 全部必填且拒绝未知字段与 null。groups 为 1～16 个互不相同的规范 239/8 IPv4 组播地址并保留配置顺序，Group-specific Query 仅验证列表第一组。query_profile 固定为 IGMPv2（version=2）与 Max Response Code 100（10 秒）；IGMP 为 IPv4 协议号 2，不存在应用层 TCP/UDP 端口或 bind_ip。"
+  },
+  {
+    "id": "igmp.configuration.links",
+    "section": "configuration",
+    "topic": "三种二层链路模式",
+    "text": "默认模式 docker-bridge 创建管理端自有的内部 Docker Bridge，为新建专属容器接口设置 force_igmp_version=2，不修改宿主机全局参数。host-interface 使用宿主机既有已启用（UP）且仅有唯一主 IPv4 的以太网接口，只读不修改宿主机 IP/MAC/路由或 sysctl；peer_interface 留空（null）表示仅支持外部客户端。owned-vxlan 通过带持久化所有权回执的本地 root helper（igmp_link.py）仅管理本项目新建的专属内核 VXLAN 设备，VNI 1～16777215、承载 UDP 1024～65535、MTU 576～9000（且不超过底层实际 MTU-50），内层为 /16～/30 同网段互异主机地址与单播 MAC。"
+  },
+  {
+    "id": "igmp.connection.access",
+    "section": "connection",
+    "topic": "接入方式、私有观察器与 CLI",
+    "text": "成员容器以 uid 0:0 及最小权限 NET_RAW（CapDrop=ALL、Privileged=false、IpcMode=private）运行。私有只读观察器固定监听 TCP 18088（bridge 模式在内部桥未发布端口，host/owned-vxlan 模式仅绑定 127.0.0.1:18088），用于核验运行态与因果事件而非 IGMP 业务端口。可通过 plabctl describe igmp_member 与 plabctl invoke igmp_member --input request.json 调用 runtime、interfaces、connection、logs 及 verification.start；外部对端测试需人工在对应主机执行模板命令并按需建立只读回环转发，Web 不会自动 SSH。"
+  },
+  {
+    "id": "igmp.verification.scope",
+    "section": "verification",
+    "topic": "内置查询验证、预算与因果边界",
+    "text": "内置一次性同镜像查询端提供 GENERAL_QUERY（2 轮全组）、GROUP_QUERY（2 轮首组）与 ALL（4 项检查组、4 次实际 Query，期望 2N+2 条匹配 IGMPv2 Report）。每轮在 12 秒绝对窗口内联合核对目标入向 Query、内核出向 Report 与查询端实收 Report 的规范 IPv4 SHA-256（忽略以太网填充），并实时上报有界进度。客户端总预算 90 秒（管理端 105 秒，含 5 秒清理预留）；启动暖机按保守上界计算，若暖机上界超预算、观测到内核参数变更或其他组播引用，或 host-interface 下 peer_interface=null，则内置验证不可用，但成员服务本身仍可保持健康。"
+  },
+  {
+    "id": "igmp.runtime.bounds",
+    "section": "runtime",
+    "topic": "只读运行态与有界观察",
+    "text": "运行态快照通过容器 PID 1 的 /proc 套接字 inode、网络命名空间、接口 MAC/IPv4、/proc/net/igmp 实际内核引用以及 32 位运行时 nonce 双重交叉验证，并要求主循环心跳不超过 2000 毫秒。目标保留最近 256 条有界事件与 256 条日志队列，单次观察响应上限 64 KiB、最多 8 个并发连接。owned-vxlan 模式下仅展示已通过完整字段校验的专属设备回执。"
+  },
+  {
+    "id": "igmp.configuration.link_mode.docker_bridge",
+    "section": "configuration",
+    "topic": "链路模式标签",
+    "text": "受管内部桥（docker-bridge）",
+    "choice": {
+      "group": "link_mode_labels",
+      "value": "docker-bridge"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "igmp.configuration.link_mode.host_interface",
+    "section": "configuration",
+    "topic": "链路模式标签",
+    "text": "宿主机既有以太网接口（host-interface）",
+    "choice": {
+      "group": "link_mode_labels",
+      "value": "host-interface"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "igmp.configuration.link_mode.owned_vxlan",
+    "section": "configuration",
+    "topic": "链路模式标签",
+    "text": "专属内核 VXLAN 设备（owned-vxlan）",
+    "choice": {
+      "group": "link_mode_labels",
+      "value": "owned-vxlan"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "igmp.verification.case.general_query",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "通用查询全组验证（GENERAL_QUERY · 2 轮）",
+    "choice": {
+      "group": "case_labels",
+      "value": "GENERAL_QUERY"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "igmp.verification.case.group_query",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "特定组首组验证（GROUP_QUERY · 2 轮）",
+    "choice": {
+      "group": "case_labels",
+      "value": "GROUP_QUERY"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "igmp.verification.case.all",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "全量查询验证（ALL · 4 项）",
+    "choice": {
+      "group": "case_labels",
+      "value": "ALL"
+    },
+    "ui_only": true
+  }
+]

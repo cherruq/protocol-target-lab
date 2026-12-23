@@ -55,6 +55,10 @@
     {
       "protocol": "arp",
       "role_id": "arp_client"
+    },
+    {
+      "protocol": "igmp",
+      "role_id": "igmp_member"
     }
   ],
   "test_roles": [

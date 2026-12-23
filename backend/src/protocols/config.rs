@@ -2,11 +2,16 @@ use super::{
     bfd::bfd_peer::config::BfdConfig, dlt645::dlt645_meter::config::Dlt645Config,
     dns::dns_server::config::DnsConfig, http::http_server::config::HttpConfig,
     iec101::iec101_slave::config::Iec101Config, iec104::iec104_server::config::Iec104Config,
-    mqtt::mqtt_broker::config::MqttConfig, mqtt_sn::mqtt_sn_gateway::config::MqttSnConfig,
-    rtcp::rtcp_receiver::config::RtcpConfig, rtp::rtp_receiver::config::RtpConfig,
-    telnet::telnet_server::config::TelnetConfig, vxlan::vxlan_arp_responder::config::VxlanConfig,
+    igmp::igmp_member::config::IgmpConfig, mqtt::mqtt_broker::config::MqttConfig,
+    mqtt_sn::mqtt_sn_gateway::config::MqttSnConfig, rtcp::rtcp_receiver::config::RtcpConfig,
+    rtp::rtp_receiver::config::RtpConfig, telnet::telnet_server::config::TelnetConfig,
+    vxlan::vxlan_arp_responder::config::VxlanConfig,
 };
-use crate::{framework::Failure, shared::managed::ManagedConfig};
+use crate::{
+    framework::Failure,
+    shared::managed::{ManagedConfig, StartPlan},
+    storage::Settings,
+};
 use anyhow::Result;
 use serde::Serialize;
 use serde_json::Value;
@@ -58,9 +63,20 @@ macro_rules! managed_configs {
                     $(Self::$variant(config) => Ok(Self::$variant(<$ty as ManagedConfig>::patch(config, value)?)),)+
                 }
             }
+            #[cfg(test)]
             pub fn connection(&self) -> Value {
                 match self {
                     $(Self::$variant(config) => config.connection(),)+
+                }
+            }
+            pub fn connection_with_context(
+                &self,
+                settings: &Settings,
+                deployment: &str,
+                instance: &str,
+            ) -> Result<Value> {
+                match self {
+                    $(Self::$variant(config) => config.connection_with_context(settings, deployment, instance),)+
                 }
             }
             pub fn verification(&self) -> Value {
@@ -78,13 +94,22 @@ macro_rules! managed_configs {
                     $(Self::$variant(config) => config.service_args(image, args),)+
                 }
             }
-            pub async fn probe(&self, deployment: &str, instance: &str, source_id: &str) -> Result<()> {
+            pub async fn probe_with_settings(
+                &self,
+                settings: &Settings,
+                deployment: &str,
+                instance: &str,
+                source_id: &str,
+            ) -> Result<()> {
                 match self {
-                    $(Self::$variant(config) => config.probe(deployment, instance, source_id).await,)+
+                    $(Self::$variant(config) => config.probe_with_settings(settings, deployment, instance, source_id).await,)+
                 }
             }
-            pub async fn preflight_port(
+            pub async fn preflight_start(
                 &self,
+                settings: &Settings,
+                deployment: &str,
+                instance: &str,
                 own: Option<&Self>,
                 own_id: Option<&str>,
             ) -> Result<()> {
@@ -94,8 +119,66 @@ macro_rules! managed_configs {
                             Some(Self::$variant(value)) => Some(value),
                             _ => None,
                         };
-                        config.check_candidate(previous, own_id).await
+                        config.preflight_start(settings, deployment, instance, previous, own_id).await
                     })+
+                }
+            }
+            pub async fn prepare_start(
+                &self,
+                settings: &Settings,
+                deployment: &str,
+                instance: &str,
+                previous: Option<&Self>,
+            ) -> Result<StartPlan> {
+                match self {
+                    $(Self::$variant(config) => {
+                        let old = match previous {
+                            Some(Self::$variant(value)) => Some(value),
+                            _ => None,
+                        };
+                        config.prepare_start(settings, deployment, instance, old).await
+                    })+
+                }
+            }
+            pub async fn after_start_ready(
+                &self,
+                settings: &Settings,
+                deployment: &str,
+                instance: &str,
+            ) -> Result<()> {
+                match self {
+                    $(Self::$variant(config) => config.after_start_ready(settings, deployment, instance).await,)+
+                }
+            }
+            pub async fn on_start_failure(
+                &self,
+                settings: &Settings,
+                deployment: &str,
+                instance: &str,
+            ) -> Result<()> {
+                match self {
+                    $(Self::$variant(config) => config.on_start_failure(settings, deployment, instance).await,)+
+                }
+            }
+            pub async fn cleanup_after_stop(
+                &self,
+                settings: &Settings,
+                deployment: &str,
+                instance: &str,
+            ) -> Result<()> {
+                match self {
+                    $(Self::$variant(config) => config.cleanup_after_stop(settings, deployment, instance).await,)+
+                }
+            }
+            pub async fn reconcile_running(
+                &self,
+                settings: &Settings,
+                deployment: &str,
+                instance: &str,
+                source_id: &str,
+            ) -> Result<()> {
+                match self {
+                    $(Self::$variant(config) => config.reconcile_running(settings, deployment, instance, source_id).await,)+
                 }
             }
         }
@@ -115,4 +198,5 @@ managed_configs! {
     Iec104 => Iec104Config,
     Iec101 => Iec101Config,
     Vxlan => VxlanConfig,
+    Igmp => IgmpConfig,
 }

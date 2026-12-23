@@ -1,0 +1,45 @@
+{
+  "role_id": "igmp_member",
+  "docs": [
+    "docs/igmp.md",
+    "docs/igmp_acceptance.md"
+  ],
+  "tests": [
+    "tests/cases.py"
+  ],
+  "unit_tests": [
+    "worker/test_igmp.py",
+    "worker/test_igmp_link.py"
+  ],
+  "worker": [
+    "worker/client.py",
+    "worker/igmp_link.py",
+    "worker/igmp_wire.py",
+    "worker/server.py"
+  ],
+  "helpers": [
+    "worker/igmp_link.py"
+  ],
+  "image": {
+    "key": "PLAB_IGMP_IMAGE",
+    "reference": "protocol-target-lab/igmp:0.1.0",
+    "labels": {
+      "igmp-membership-schema": "1",
+      "igmp-request-schema": "1",
+      "igmp-response-schema": "1",
+      "igmp-client-schema": "1",
+      "igmp-control-schema": "1",
+      "igmp-observer-schema": "1"
+    },
+    "context": [
+      "image/base-image.lock",
+      "image/dependencies.lock.json",
+      "image/NOTICE"
+    ],
+    "shared": [
+      "LICENSE"
+    ],
+    "image_id": "igmp_member_runtime"
+  },
+  "matrix": "tests/cases.py"
+}

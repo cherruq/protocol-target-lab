@@ -110,6 +110,7 @@ pub async fn owned(deployment: &str, instance: Option<&str>) -> Result<Vec<Value
     let mut args = vec![
         "ps".into(),
         "-aq".into(),
+        "--no-trunc".into(),
         "--filter".into(),
         format!("label={OWNER}={deployment}"),
         "--filter".into(),
@@ -234,11 +235,12 @@ pub async fn remove(value: &Value, deployment: &str, instance: &str) -> Result<(
     Ok(())
 }
 
-pub async fn start(
+pub async fn start_with_plan(
     deployment: &str,
     id: &str,
     config: &ProtocolConfig,
     image: &str,
+    plan: &crate::shared::managed::StartPlan,
 ) -> Result<String> {
     let immutable_image = image_id(image).await?;
     let name = format!("plab-{}-{id}", &deployment[..8]);
@@ -247,7 +249,7 @@ pub async fn start(
         "--name".into(),
         name,
         "--network".into(),
-        "host".into(),
+        plan.network.clone(),
         "--restart".into(),
         "no".into(),
         "--pull".into(),
@@ -272,6 +274,7 @@ pub async fn start(
         format!("{HASH}={}", config.fingerprint()),
     ];
     config.service_args(immutable_image, &mut args)?;
+    args.extend(plan.extra_worker_args.iter().cloned());
     let container = command(&args).await?.trim().to_owned();
     if let Err(error) = cmd(&["start", &container]).await {
         let _ = cmd(&["rm", &container]).await;
@@ -281,13 +284,15 @@ pub async fn start(
 }
 
 pub async fn probe_owned(
-    _settings: &crate::storage::Settings,
+    settings: &crate::storage::Settings,
     deployment: &str,
     instance: &str,
     source_id: &str,
     config: &ProtocolConfig,
 ) -> Result<()> {
-    config.probe(deployment, instance, source_id).await
+    config
+        .probe_with_settings(settings, deployment, instance, source_id)
+        .await
 }
 #[cfg(test)]
 mod tests {

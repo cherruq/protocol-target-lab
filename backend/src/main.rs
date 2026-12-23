@@ -72,6 +72,19 @@ async fn stop_all(settings: &Settings) -> Result<()> {
         }
         docker::remove(&v, &deployment, id).await?;
     }
+    for instance in &doc.instances {
+        if let Some(applied) = instance.applied_config.as_ref() {
+            applied
+                .cleanup_after_stop(settings, &deployment, &instance.id)
+                .await?;
+        }
+        if instance.applied_config.as_ref() != Some(&instance.config) {
+            instance
+                .config
+                .cleanup_after_stop(settings, &deployment, &instance.id)
+                .await?;
+        }
+    }
     println!("Stopped owned resources; configuration and enabled intent preserved.");
     Ok(())
 }

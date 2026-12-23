@@ -5,6 +5,7 @@ use super::{
     http::http_server::verification::HttpVerification,
     iec101::iec101_slave::verification::Iec101Verification,
     iec104::iec104_server::verification::Iec104Verification,
+    igmp::igmp_member::verification::IgmpVerification,
     mqtt::mqtt_broker::verification::MqttVerification,
     mqtt_sn::mqtt_sn_gateway::verification::MqttSnVerification,
     rtcp::rtcp_receiver::verification::RtcpVerification,
@@ -12,7 +13,7 @@ use super::{
     telnet::telnet_server::verification::TelnetVerification,
     vxlan::vxlan_arp_responder::verification::VxlanVerification,
 };
-use crate::{shared::managed::ManagedVerification, testing::TestRun};
+use crate::{shared::managed::ManagedVerification, storage::Settings, testing::TestRun};
 use anyhow::Result;
 use serde_json::Value;
 
@@ -23,8 +24,14 @@ macro_rules! managed_verifications {
                 $(ProtocolConfig::$variant(c) => <$verifier as ManagedVerification>::validate(c, request),)+
             }
         }
+        pub fn cleanup_timeout_secs(config: &ProtocolConfig) -> u64 {
+            match config {
+                $(ProtocolConfig::$variant(_) => <$verifier as ManagedVerification>::CLEANUP_TIMEOUT_SECS,)+
+            }
+        }
         pub async fn preflight_request(
             config: &ProtocolConfig,
+            settings: &Settings,
             request: &Value,
             metadata: &Value,
             resource: &Value,
@@ -33,7 +40,7 @@ macro_rules! managed_verifications {
         ) -> Result<()> {
             match config {
                 $(ProtocolConfig::$variant(c) => {
-                    <$verifier as ManagedVerification>::preflight(c, request, metadata, resource, image, deployment).await
+                    <$verifier as ManagedVerification>::preflight_with_settings(c, settings, request, metadata, resource, image, deployment).await
                 })+
             }
         }
@@ -43,13 +50,14 @@ macro_rules! managed_verifications {
         impl Verification {
             pub async fn prepare(
                 run: &TestRun,
+                settings: &Settings,
                 deployment: &str,
                 image: &str,
                 args: &mut Vec<String>,
             ) -> Result<Self> {
                 match &run.applied_config {
                     $(ProtocolConfig::$variant(c) => {
-                        Ok(Self::$variant(<$verifier as ManagedVerification>::prepare(c, run, deployment, image, args).await?))
+                        Ok(Self::$variant(<$verifier as ManagedVerification>::prepare_with_settings(c, settings, run, deployment, image, args).await?))
                     })+
                 }
             }
@@ -58,16 +66,40 @@ macro_rules! managed_verifications {
                     $(Self::$variant(_) => <$verifier as ManagedVerification>::LIMITS,)+
                 }
             }
+            pub fn stderr_limit(&self) -> usize {
+                match self {
+                    $(Self::$variant(_) => <$verifier as ManagedVerification>::STDERR_LIMIT,)+
+                }
+            }
+            pub fn strict_stderr(&self) -> bool {
+                match self {
+                    $(Self::$variant(_) => <$verifier as ManagedVerification>::STRICT_STDERR,)+
+                }
+            }
+            pub fn parse_progress_line(
+                &self,
+                run: &TestRun,
+                line: &[u8],
+                previous: Option<&Value>,
+            ) -> Result<Option<Value>> {
+                match (self, &run.applied_config) {
+                    $((Self::$variant(state), ProtocolConfig::$variant(c)) => {
+                        state.parse_progress_line(c, run, line, previous)
+                    })+
+                    _ => unreachable!(),
+                }
+            }
             pub async fn confirm(
                 self,
                 run: &TestRun,
+                settings: &Settings,
                 deployment: &str,
                 target: &[Value],
                 report: &mut Value,
             ) {
                 match (self, &run.applied_config) {
                     $((Self::$variant(state), ProtocolConfig::$variant(c)) => {
-                        state.confirm(c, run, deployment, target, report).await;
+                        state.confirm_with_settings(c, settings, run, deployment, target, report).await;
                     })+
                     _ => unreachable!(),
                 }
@@ -89,4 +121,5 @@ managed_verifications! {
     Iec104 => Iec104Verification,
     Iec101 => Iec101Verification,
     Vxlan => VxlanVerification,
+    Igmp => IgmpVerification,
 }

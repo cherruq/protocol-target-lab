@@ -224,7 +224,8 @@ mod tests {
                 "mqtt_broker",
                 "iec104_server",
                 "iec101_slave",
-                "vxlan_arp_responder"
+                "vxlan_arp_responder",
+                "igmp_member"
             ]
         );
         assert!(

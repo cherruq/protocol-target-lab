@@ -8,6 +8,7 @@ pub mod dns;
 pub mod http;
 pub mod iec101;
 pub mod iec104;
+pub mod igmp;
 pub mod mqtt;
 pub mod mqtt_sn;
 pub mod rtcp;
@@ -34,6 +35,7 @@ pub const MODULES: &[ProtocolRoleModule] = &[
     iec101::iec101_slave::MODULE,
     vxlan::vxlan_arp_responder::MODULE,
     arp::arp_client::MODULE,
+    igmp::igmp_member::MODULE,
     #[cfg(feature = "test-role")]
     counter::test_counter::MODULE,
     #[cfg(feature = "test-pair")]

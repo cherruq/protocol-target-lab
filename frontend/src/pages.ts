@@ -14,6 +14,7 @@ import Iec104Server from "./protocols/iec104/iec104_server/Iec104Page";
 import Iec101Slave from "./protocols/iec101/iec101_slave/Iec101Page";
 import VxlanArpResponder from "./protocols/vxlan/vxlan_arp_responder/VxlanPage";
 import ArpClient from "./protocols/arp/arp_client/ArpPage";
+import IgmpMember from "./protocols/igmp/igmp_member/IgmpPage";
 
 export const pages: Record<string, ComponentType<PageProps>> = {
   "http_server": Server,
@@ -30,6 +31,7 @@ export const pages: Record<string, ComponentType<PageProps>> = {
   "iec101_slave": Iec101Slave,
   "vxlan_arp_responder": VxlanArpResponder,
   "arp_client": ArpClient,
+  "igmp_member": IgmpMember,
 };
 if (import.meta.env.MODE === "test-role") {
   const { default: Counter } = await import("./protocols/counter/test_counter/CounterPage");
