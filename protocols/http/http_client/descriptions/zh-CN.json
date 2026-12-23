@@ -1,0 +1,32 @@
+[
+  {
+    "id": "http_client.overview.summary",
+    "section": "overview",
+    "topic": "用途",
+    "text": "HTTP Client 从管理机向指定的 HTTP 或 HTTPS 目标发起请求。"
+  },
+  {
+    "id": "http_client.configuration.summary",
+    "section": "configuration",
+    "topic": "请求参数",
+    "text": "填写方法、目标 URL、请求头、正文及超时。最近一次受理的可记忆参数由管理端保存。"
+  },
+  {
+    "id": "http_client.connection.summary",
+    "section": "connection",
+    "topic": "请求来源",
+    "text": "确认目标可从管理机访问。HTTPS 使用系统信任及实验室证书，并校验证书名称。"
+  },
+  {
+    "id": "http_client.verification.summary",
+    "section": "verification",
+    "topic": "发送与结果",
+    "text": "单次或定次发送。每次结束后按配置间隔继续。停止会取消后续发送，已在途请求按本次超时结束。"
+  },
+  {
+    "id": "http_client.runtime.summary",
+    "section": "runtime",
+    "topic": "运行状态",
+    "text": "Web 标签页通过管理端共享任务状态。重启管理端后可读回参数，再发起新任务。"
+  }
+]

@@ -1,4 +1,5 @@
 [package]
+default-run = "protocol-target-lab"
 name = "protocol-target-lab"
 version = "0.24.0"
 edition = "2024"
@@ -8,6 +9,14 @@ license = "MIT"
 [[bin]]
 name = "protocol-target-lab"
 path = "backend/src/main.rs"
+
+[[bin]]
+name = "plab-http-client-worker"
+path = "protocols/http/http_client/worker/main.rs"
+
+[features]
+test-role = []
+test-pair = []
 
 [dependencies]
 axum = "=0.8.9"

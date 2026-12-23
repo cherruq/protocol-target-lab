@@ -3,7 +3,7 @@
   "scope": "Rust Linux dependency closure (including build/proc macros); bundled React runtime and Vite notices",
   "lock_sha256": {
     "Cargo.lock": "8ee2e6c21c7961d78e83adf4592b83b190ed4b687213a5dbbedacad56b7b8e9b",
-    "frontend/package-lock.json": "596877df070c193402f6f9539c201f6ce87ac86b19afd08f26ae8b9a3db6a75b"
+    "frontend/package-lock.json": "d455e75aaa6ec359bd65fe9ece8ed247c006769148c8cd2a7b12bc5aa51a8de4"
   },
   "components": [
     {

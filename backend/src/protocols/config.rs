@@ -1,0 +1,101 @@
+use super::{bfd::bfd_peer::config::BfdConfig, http::http_server::config::HttpConfig};
+use crate::{framework::Failure, shared::managed::ManagedConfig};
+use anyhow::Result;
+use serde::Serialize;
+use serde_json::Value;
+
+macro_rules! managed_configs {
+    ($($variant:ident => $ty:ty),+ $(,)?) => {
+        #[derive(Clone, Debug, PartialEq)]
+        pub enum ProtocolConfig {
+            $($variant($ty),)+
+        }
+        $(
+            impl From<$ty> for ProtocolConfig {
+                fn from(config: $ty) -> Self {
+                    Self::$variant(config)
+                }
+            }
+        )+
+        impl Serialize for ProtocolConfig {
+            fn serialize<S: serde::Serializer>(
+                &self,
+                serializer: S,
+            ) -> std::result::Result<S::Ok, S::Error> {
+                match self {
+                    $(Self::$variant(config) => config.serialize(serializer),)+
+                }
+            }
+        }
+        impl ProtocolConfig {
+            pub fn deserialize_for(role_id: &str, value: Value) -> Result<Self> {
+                match role_id {
+                    $(id if id == <$ty as ManagedConfig>::ROLE_ID => {
+                        Ok(Self::$variant(serde_json::from_value(value).map_err(|error| Failure::invalid_input(error.to_string()))?))
+                    })+
+                    _ => Err(Failure::invalid_input(role_id)),
+                }
+            }
+            pub fn role_id(&self) -> &'static str {
+                match self {
+                    $(Self::$variant(_) => <$ty as ManagedConfig>::ROLE_ID,)+
+                }
+            }
+            pub fn validate(&self) -> Result<()> {
+                match self {
+                    $(Self::$variant(config) => <$ty as ManagedConfig>::validate(config),)+
+                }
+            }
+            pub fn patch(&self, value: Value) -> Result<Self> {
+                match self {
+                    $(Self::$variant(config) => Ok(Self::$variant(<$ty as ManagedConfig>::patch(config, value)?)),)+
+                }
+            }
+            pub fn connection(&self) -> Value {
+                match self {
+                    $(Self::$variant(config) => config.connection(),)+
+                }
+            }
+            pub fn verification(&self) -> Value {
+                match self {
+                    $(Self::$variant(config) => config.verification(),)+
+                }
+            }
+            pub fn matches_resource(&self, value: &Value) -> bool {
+                match self {
+                    $(Self::$variant(config) => config.matches_resource(value),)+
+                }
+            }
+            pub fn service_args(&self, image: String, args: &mut Vec<String>) -> Result<()> {
+                match self {
+                    $(Self::$variant(config) => config.service_args(image, args),)+
+                }
+            }
+            pub async fn probe(&self, deployment: &str, instance: &str, source_id: &str) -> Result<()> {
+                match self {
+                    $(Self::$variant(config) => config.probe(deployment, instance, source_id).await,)+
+                }
+            }
+            pub async fn preflight_port(
+                &self,
+                own: Option<&Self>,
+                own_id: Option<&str>,
+            ) -> Result<()> {
+                match self {
+                    $(Self::$variant(config) => {
+                        let previous = match own {
+                            Some(Self::$variant(value)) => Some(value),
+                            _ => None,
+                        };
+                        config.check_candidate(previous, own_id).await
+                    })+
+                }
+            }
+        }
+    };
+}
+
+managed_configs! {
+    Http => HttpConfig,
+    Bfd => BfdConfig,
+}

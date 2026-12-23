@@ -1,38 +1,15 @@
 mod api;
-mod arp_client;
-mod bfd;
 mod cli;
-mod custom_ethernet;
-mod custom_l2;
 mod descriptions;
-mod dlt645;
-mod dns;
 mod docker;
-mod http_client;
-mod iec101;
-mod iec104;
-mod igmp;
-mod igmp_link;
-mod igmp_testing;
-mod l2;
+mod framework;
+mod limits;
 mod manager;
 mod model;
-mod mpls;
-mod mpls_l2;
-mod mpls_testing;
-mod mqtt;
-mod mqtt_sn;
-mod profinet;
-mod profinet_link;
-mod profinet_testing;
-mod receiver;
-mod roles;
-mod rtcp;
-mod rtp;
+mod protocols;
+mod shared;
 mod storage;
-mod telnet;
 mod testing;
-mod vxlan;
 
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
@@ -62,100 +39,87 @@ fn read_document(settings: &Settings) -> Result<model::Document> {
     }
     Ok(d)
 }
-fn cleanup_deployment(settings: &Settings) -> Result<Option<String>> {
+fn cleanup_deployment(settings: &Settings) -> Result<Option<model::Document>> {
     // A first startup can fail at bind before any ownership state is written.
     // Uninstall must succeed in that case, without guessing container ownership.
     if !settings.config.try_exists()? && !settings.data.join("deployment-id").try_exists()? {
         return Ok(None);
     }
-    match read_document(settings) {
-        Ok(doc) => Ok(Some(doc.deployment_id)),
-        Err(e) => {
-            eprintln!(
-                "Configuration unavailable ({e:#}); using persistent deployment ownership marker for bounded cleanup"
-            );
-            let id = std::fs::read_to_string(settings.data.join("deployment-id"))?;
-            uuid::Uuid::parse_str(id.trim())?;
-            Ok(Some(id.trim().to_owned()))
-        }
-    }
+    Ok(Some(read_document(settings)?))
 }
 
 async fn stop_all(settings: &Settings) -> Result<()> {
     let _administration = settings.lock("administration.lock")?;
     systemctl("stop").await?;
     let _manager = settings.lock("manager.lock")?;
-    let _control = settings.lock("control.lock")?;
-    let Some(deployment) = cleanup_deployment(settings)? else {
-        // A host can be only a peer, with valid helper receipts but no manager document.
-        crate::igmp_link::cleanup_package(settings).await?;
-        println!("No initialized manager deployment; checked local owned IGMP helper resources.");
+    let Some(doc) = cleanup_deployment(settings)? else {
+        println!("No initialized manager deployment.");
         return Ok(());
     };
-    testing::cleanup_tests(&deployment, None).await?;
+    let deployment = doc.deployment_id;
+    protocols::stop_all(&deployment).await?;
+    testing::cleanup_tests(&deployment, None, &doc.instances).await?;
     for v in docker::owned(&deployment, None).await? {
         let id = v["Config"]["Labels"][docker::INSTANCE]
             .as_str()
             .context("owned container missing instance label")?;
-        if !model::valid_id(id) {
+        if !doc
+            .instances
+            .iter()
+            .any(|i| i.id == id && docker::is_service_resource(&v, &deployment, id, &i.role_id))
+        {
             bail!("invalid instance label; refusing cleanup");
         }
         docker::remove(&v, &deployment, id).await?;
     }
-    crate::l2::cleanup_deployment(&deployment).await?;
-    crate::custom_l2::cleanup_deployment(&deployment).await?;
-    crate::mpls_l2::cleanup_deployment(&deployment).await?;
-    crate::profinet_link::cleanup_deployment(settings, &deployment).await?;
-    crate::igmp_link::cleanup_deployment(settings, &deployment).await?;
-    crate::igmp_link::cleanup_package(settings).await?;
     println!("Stopped owned resources; configuration and enabled intent preserved.");
     Ok(())
-}
-fn igmp_helper_args(args: &[String], data: &Path) -> Vec<String> {
-    let mut result = args.to_vec();
-    if !args
-        .iter()
-        .any(|a| a == "--state-dir" || a.starts_with("--state-dir="))
-    {
-        result.extend([
-            "--state-dir".into(),
-            data.join("igmp-links").to_string_lossy().into_owned(),
-        ]);
-    }
-    result
 }
 async fn import_assets(directory: &Path) -> Result<()> {
     let directory = directory.canonicalize()?;
     let manifest: Value = serde_json::from_slice(&std::fs::read(directory.join("manifest.json"))?)?;
-    if manifest["schema_version"] != 1 {
-        bail!("unsupported asset manifest schema");
+    if manifest["schema_version"] != 3 {
+        bail!("unsupported asset manifest schema, expected v3");
     }
     let images = manifest["images"]
         .as_array()
         .context("manifest images must be an array")?;
+    if images.is_empty() {
+        bail!("empty asset manifest");
+    }
     let mut validated = vec![];
+    let mut seen = std::collections::HashSet::new();
+    let inventory = protocols::runtime_images();
     for image in images {
+        let id = image["image_id"]
+            .as_str()
+            .context("missing logical image ID")?;
+        let runtime = inventory.get(id).context("unknown asset image")?;
+        let reference = &runtime.definition.reference;
+        let mut consumers: Vec<String> = serde_json::from_value(image["role_ids"].clone())?;
+        consumers.sort();
+        let mut expected = runtime.roles.clone();
+        expected.sort();
+        if !seen.insert(id) || image["image"] != *reference || consumers != expected {
+            bail!("duplicate or unexpected image binding for {id}");
+        }
         let name = image["file"].as_str().context("missing image file")?;
-        if name.contains('/') || name.contains('\\') || !name.ends_with(".tar") {
-            bail!("image file must be a .tar basename");
+        if name != format!("{id}.tar") {
+            bail!("unexpected archive name for {id}");
         }
-        let path = directory.join(name).canonicalize()?;
-        if !path.starts_with(&directory) {
-            bail!("asset path escapes source directory");
+        let path = directory.join(name);
+        if !path.symlink_metadata()?.is_file() {
+            bail!("expected regular file for {id}");
         }
-        let digest = format!("{:x}", Sha256::digest(std::fs::read(&path)?));
+        let mut hash = Sha256::new();
+        std::io::copy(&mut std::fs::File::open(&path)?, &mut hash)?;
+        let digest = format!("{:x}", hash.finalize());
         if image["sha256"].as_str() != Some(&digest) {
             bail!("SHA256 mismatch: {name}");
         }
-        validated.push((
-            path,
-            image["image"]
-                .as_str()
-                .context("missing image reference")?
-                .to_owned(),
-        ));
+        validated.push((path, &runtime.roles, reference));
     }
-    for (path, image) in validated {
+    for (path, roles, image) in validated {
         println!("Importing {}", path.display());
         docker::cmd(&[
             "load",
@@ -163,7 +127,7 @@ async fn import_assets(directory: &Path) -> Result<()> {
             path.to_str().context("non-UTF8 asset path")?,
         ])
         .await?;
-        println!("{} {}", image, docker::image_id(&image).await?);
+        println!("{} {}", image, docker::prepare_runtime(image, roles).await?);
     }
     Ok(())
 }
@@ -178,50 +142,6 @@ async fn main() -> Result<()> {
     if invoked_as_ctl && args.is_empty() {
         println!("{}", cli::HELP);
         return Ok(());
-    }
-    // Local helper already emits JSON; accept the documented global --json flag.
-    let serial_args = if args.first().is_some_and(|s| s == "--json") {
-        &args[1..]
-    } else {
-        &args[..]
-    };
-    if serial_args.first().is_some_and(|s| s == "serial") {
-        let script = "/usr/libexec/protocol-target-lab/iec101_serial.py";
-        match tokio::process::Command::new("/usr/bin/python3")
-            .args(["-I", script])
-            .args(&serial_args[1..])
-            .status()
-            .await
-        {
-            Ok(status) => std::process::exit(status.code().unwrap_or(1)),
-            Err(e) => {
-                println!(
-                    "{}",
-                    json!({"schema_version":1,"ok":false,"command":"serial","error":{"code":"helper_unavailable","message":format!("Cannot execute installed serial helper: {e}")}})
-                );
-                std::process::exit(3);
-            }
-        }
-    }
-    if serial_args.len() >= 2 && serial_args[0] == "igmp" && serial_args[1] == "link" {
-        let settings = Settings::env()?;
-        let helper_args = igmp_helper_args(&serial_args[2..], &settings.data);
-        match tokio::process::Command::new("/usr/bin/python3")
-            .arg("-I")
-            .arg(&settings.igmp_link_helper)
-            .args(helper_args)
-            .status()
-            .await
-        {
-            Ok(status) => std::process::exit(status.code().unwrap_or(1)),
-            Err(e) => {
-                println!(
-                    "{}",
-                    json!({"schema_version":1,"ok":false,"command":"igmp.link","error":{"code":"helper_unavailable","message":format!("Cannot execute installed IGMP link helper: {e}")}})
-                );
-                std::process::exit(3);
-            }
-        }
     }
     if let Some(code) = cli::dispatch(&args).await {
         std::process::exit(code);
@@ -253,7 +173,7 @@ async fn main() -> Result<()> {
             println!(
                 "{}",
                 serde_json::to_string_pretty(
-                    &json!({"config_path":settings.config,"config_error":doc.as_ref().err().map(|e|format!("{e:#}")),"config":doc.ok(),"docker_version":docker_version.as_ref().ok(),"docker_error":docker_version.as_ref().err().map(|e|format!("{e:#}")),"resources":resources,"image":settings.image,"image_available":docker::image_id(&settings.image).await.is_ok(),"dns_image":settings.dns_image,"dns_image_available":docker::image_id(&settings.dns_image).await.is_ok(),"mqtt_image":settings.mqtt_image,"mqtt_image_available":docker::image_id(&settings.mqtt_image).await.is_ok(),"telnet_image":settings.telnet_image,"telnet_image_available":docker::image_id(&settings.telnet_image).await.is_ok(),"iec104_image":settings.iec104_image,"iec104_image_available":docker::image_id(&settings.iec104_image).await.is_ok(),"arp_client_image":settings.arp_client_image,"arp_client_image_available":docker::image_id(&settings.arp_client_image).await.is_ok(),"vxlan_image":settings.vxlan_image,"vxlan_image_available":docker::image_id(&settings.vxlan_image).await.is_ok(),"bfd_image":settings.bfd_image,"bfd_image_available":docker::image_id(&settings.bfd_image).await.is_ok(),"iec101_image":settings.iec101_image,"iec101_image_available":docker::image_id(&settings.iec101_image).await.is_ok(),"dlt645_image":settings.dlt645_image,"dlt645_image_available":docker::image_id(&settings.dlt645_image).await.is_ok(),"rtcp_image":settings.rtcp_image,"rtcp_image_available":docker::image_id(&settings.rtcp_image).await.is_ok(),"rtp_image":settings.rtp_image,"rtp_image_available":docker::image_id(&settings.rtp_image).await.is_ok(),"mqtt_sn_image":settings.mqtt_sn_image,"mqtt_sn_image_available":docker::image_id(&settings.mqtt_sn_image).await.is_ok()})
+                    &json!({"config_path":settings.config,"config_error":doc.as_ref().err().map(|e|format!("{e:#}")),"config":doc.ok(),"docker_version":docker_version.as_ref().ok(),"docker_error":docker_version.as_ref().err().map(|e|format!("{e:#}")),"resources":resources,"images":api::image_inventory(&settings).await})
                 )?
             );
             return Ok(());
@@ -306,24 +226,7 @@ mod cleanup_tests {
             config: root.join("instances.json"),
             data: root.clone(),
             listen: "127.0.0.1:0".into(),
-            image: "unused".into(),
-            dns_image: "unused".into(),
-            mqtt_image: "unused".into(),
-            telnet_image: "unused".into(),
-            iec104_image: "unused".into(),
-            mqtt_sn_image: "unused".into(),
-            rtp_image: "unused".into(),
-            rtcp_image: "unused".into(),
-            dlt645_image: "unused".into(),
-            iec101_image: "unused".into(),
-            bfd_image: "unused".into(),
-            vxlan_image: "unused".into(),
-            arp_client_image: "unused".into(),
-            custom_ethernet_image: "unused".into(),
-            igmp_image: "unused".into(),
-            mpls_image: "unused".into(),
-            profinet_image: "unused".into(),
-            igmp_link_helper: "unused".into(),
+            images: Default::default(),
         };
         struct Cleanup(std::path::PathBuf);
         impl Drop for Cleanup {
@@ -340,25 +243,6 @@ mod cleanup_tests {
         assert!(cleanup_deployment(&settings).is_err());
         let id = uuid::Uuid::new_v4().to_string();
         std::fs::write(root.join("deployment-id"), &id).unwrap();
-        assert_eq!(cleanup_deployment(&settings).unwrap(), Some(id));
-    }
-    #[test]
-    fn helper_default_tracks_configured_installation_and_explicit_state_wins() {
-        let data = std::path::Path::new("/var/lib/plab-test-installation");
-        let basic = vec!["status".into(), "--spec-json".into(), "{}".into()];
-        let actual = igmp_helper_args(&basic, data);
-        assert_eq!(&actual[..basic.len()], basic);
-        assert_eq!(
-            &actual[basic.len()..],
-            ["--state-dir", "/var/lib/plab-test-installation/igmp-links"]
-        );
-        for extra in [
-            vec!["--state-dir".into(), "/var/tmp/explicit-peer".into()],
-            vec!["--state-dir=/var/tmp/explicit-peer".into()],
-        ] {
-            let mut args = basic.clone();
-            args.extend(extra);
-            assert_eq!(igmp_helper_args(&args, data), args);
-        }
+        assert!(cleanup_deployment(&settings).is_err());
     }
 }

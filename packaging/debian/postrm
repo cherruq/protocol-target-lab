@@ -2,39 +2,16 @@
 set -e
 case "$1" in
     purge)
-        # The helper executable is already removed. Never discard a remaining
-        # receipt or unknown ownership journal, even after forced removal.
-        state=/var/lib/protocol-target-lab
-        igmp_state=$state/igmp-links
-        if [ -L "$state" ] || [ -L "$igmp_state" ] || { [ -e "$igmp_state" ] && [ ! -d "$igmp_state" ]; }; then
-            printf '%s\n' 'Refusing purge of changed IGMP ownership state path; recovery metadata retained.' >&2
+        state=/var/lib/protocol-target-lab-roles
+        config=/etc/protocol-target-lab-roles
+        if [ -L "$state" ] || [ -L "$config" ]; then
+            printf '%s\n' 'Refusing purge through a redirected state directory.' >&2
             exit 1
         fi
-        if [ -d "$igmp_state" ]; then
-            for entry in "$igmp_state"/* "$igmp_state"/.[!.]* "$igmp_state"/..?*; do
-                [ -e "$entry" ] || [ -L "$entry" ] || continue
-                if [ "${entry##*/}" != control.lock ] || [ -L "$entry" ] || [ ! -f "$entry" ] || [ -s "$entry" ]; then
-                    printf '%s\n' 'Refusing purge with remaining IGMP ownership metadata; reinstall the helper and stop its owned links first.' >&2
-                    exit 1
-                fi
-            done
-        fi
-        rm -rf -- /etc/protocol-target-lab
-        rm -f -- "$state/http-client-last-request.json" "$state/arp-client-last-request.json"
-        # Remove only the known manager marker. Preserve helper/custom recovery
-        # directories and lock inodes; a concurrent or unknown owner must never
-        # lose its metadata through recursive deletion.
-        # Native DCP NVRAM volumes and trusted ownership receipts survive purge.
-        # Keep the deployment identity whenever its retained native-store state exists.
-        if [ ! -e "$state/profinet" ] && [ ! -L "$state/profinet" ]; then
-            rm -f -- "$state/deployment-id"
-        fi
-        rmdir "$igmp_state" "$state" 2>/dev/null || true
-        # Never recursively erase serial ownership IPC after the helper has been
-        # removed. A stale/unknown daemon must retain its recovery metadata.
-        # Harmless lock files can remain in volatile /run until reboot.
-        rmdir /run/protocol-target-lab/serial /run/protocol-target-lab 2>/dev/null || true
-        rm -f -- /etc/default/protocol-target-lab
+        rm -f -- "$config/instances.json" "$state/deployment-id"
+        # ROLE_STATE_CLEANUP
+        rmdir "$config" "$state" 2>/dev/null || true
+        rm -f -- /etc/default/protocol-target-lab-roles
         ;;
 esac
 if [ -d /run/systemd/system ]; then

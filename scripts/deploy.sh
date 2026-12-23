@@ -11,7 +11,7 @@ usage() {
     cat <<'HELP'
 Usage: scripts/deploy.sh [--target USER@HOST] [--deb PATH] [--deb-only]
 
-Build a fresh Ubuntu 24.04 package from this checkout and deploy it over SSH.
+Build a fresh Ubuntu 24.04 package and replace the installed package over SSH.
 Use --deb to deploy an explicit package without rebuilding.
 Missing runtime images are transferred from local Docker before installation.
 Use --deb-only when runtime images are managed separately.
@@ -63,8 +63,11 @@ if [[ -z $package ]]; then
     make -C "$project_root" build-ubuntu24
     build_version="$base_version+git.snapshot.$(date +%Y%m%d%H%M%S).$revision"
     package="$project_root/dist/protocol-target-lab_${build_version}_amd64.deb"
-    make -C "$project_root" deb VERSION="$build_version" ARCH=amd64 \
-        PLAB_BINARY="$project_root/.local/build/ubuntu24/target/release/protocol-target-lab"
+    binary="$project_root/.local/build/ubuntu24/target/release/protocol-target-lab"
+    make -C "$project_root" deb VERSION="$build_version" ARCH=amd64 PLAB_BINARY="$binary"
+    if (( sync_images )); then
+        make -C "$project_root" images
+    fi
     exec {build_lock}>&-
 fi
 [[ -f $package && -r $package ]] || fail "Cannot read package: $package"
@@ -73,6 +76,8 @@ package=$(realpath -- "$package")
    $(dpkg-deb --field "$package" Architecture) == amd64 ]] ||
     fail "Expected an amd64 Protocol Target Lab package: $package"
 package_version=$(dpkg-deb --field "$package" Version)
+dpkg-deb --fsys-tarfile "$package" | tar -xOf - ./usr/bin/protocol-target-lab |
+    python3 -B "$project_root/scripts/roles.py" binary -
 
 ssh_options=(-nT)
 sudo_command='sudo -n'
@@ -122,24 +127,9 @@ trap 'exit 143' TERM
 
 declare -A images_by_key=() target_images=() import_ids=()
 
-read_image_defaults() {
-    local line key image
-    local assignment='^[[:space:]]*(PLAB_[A-Z0-9_]+_IMAGE)[[:space:]]*=[[:space:]]*(.*)$'
-    while IFS= read -r line || [[ -n $line ]]; do
-        [[ $line =~ $assignment ]] || continue
-        key=${BASH_REMATCH[1]}
-        image=${BASH_REMATCH[2]}
-        image=${image%"${image##*[![:space:]]}"}
-        case $image in
-            \"*\") image=${image:1:-1} ;;
-            \'*\') image=${image:1:-1} ;;
-        esac
-        [[ $image =~ ^[[:alnum:]][[:alnum:]_.:/@-]*$ ]] ||
-            fail "Invalid image reference in $key: $image"
-        images_by_key[$key]=$image
-    done
-}
-
+# The classic store reports a config ID and the containerd store can report
+# a manifest ID. Compare effective runtime settings and ordered layer digests.
+image_format='{{.Os}}/{{.Architecture}} {{json .Config}} {{json .RootFS.Layers}}'
 read_target_images() {
     local references='' inventory image image_id platform
     for image in "${images_by_key[@]}"; do
@@ -149,8 +139,9 @@ read_target_images() {
     remote_sudo "if command -v docker >/dev/null; then
         $sudo_command -- docker info --format '{{.ServerVersion}}' >/dev/null || exit 1
         for image in $references; do
-            if details=\$($sudo_command -- docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' \"\$image\" 2>/dev/null); then
-                printf '%s %s\n' \"\$image\" \"\$details\"
+            if details=\$($sudo_command -- docker image inspect --format '$image_format' \"\$image\" 2>/dev/null); then
+                digest=\$(printf '%s' \"\$details\" | sha256sum)
+                printf '%s sha256:%s %s\n' \"\$image\" \"\${digest%% *}\" \"\${details%% *}\"
             fi
         done
     fi > '$remote_inventory'"
@@ -165,32 +156,34 @@ read_target_images() {
 }
 
 sync_runtime_images() {
-    local package_defaults retained_defaults image details image_id platform
+    local package_defaults image details image_id platform
     local -a missing=()
 
-    package_defaults=$(dpkg-deb --fsys-tarfile "$package" | tar -xOf - ./etc/default/protocol-target-lab)
-    read_image_defaults <<< "$package_defaults"
-    (( ${#images_by_key[@]} )) || fail 'No runtime image settings found in the package.'
-    # APT keeps a modified conffile under --force-confold. Reuse its image overrides.
-    # shellcheck disable=SC2016
-    retained_defaults=$(remote_read '
-        defaults=/etc/default/protocol-target-lab
-        if test -f "$defaults"; then
-            installed=$(dpkg-query -W -f="\${Conffiles}" protocol-target-lab 2>/dev/null |
-                awk -v path="$defaults" '\''$1 == path {print $2}'\'')
-            current=$(md5sum -- "$defaults") || exit 1
-            if test "${current%% *}" != "$installed"; then cat -- "$defaults"; fi
-        fi')
-    read_image_defaults <<< "$retained_defaults"
+    package_defaults=$(dpkg-deb --fsys-tarfile "$package" | tar -xOf - ./etc/default/protocol-target-lab-roles)
+    local key inventory
+    inventory=$(python3 -B "$project_root/scripts/roles.py" defaults <<< "$package_defaults")
+    while IFS='=' read -r key image; do
+        images_by_key[$key]=$image
+    done <<< "$inventory"
 
     read_target_images
+    if (( ! sync_images )); then
+        for image in "${images_by_key[@]}"; do
+            [[ -n ${target_images[$image]:-} ]] || fail "Required image $image is missing on $target (--deb-only)."
+        done
+        return
+    fi
     for image in "${images_by_key[@]}"; do
-        [[ -z ${target_images[$image]:-} && -z ${import_ids[$image]:-} ]] || continue
-        details=$(docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$image") ||
-            fail "Required image $image is absent on $target and unavailable in local Docker."
-        read -r image_id platform <<< "$details"
+        [[ -z ${import_ids[$image]:-} ]] || continue
+        if ! details=$(docker image inspect --format "$image_format" "$image" 2>/dev/null); then
+            fail "Required image $image cannot be verified against a local build. Use --deb-only for preloaded images."
+        fi
+        platform=${details%% *}
+        digest=$(printf '%s' "$details" | sha256sum)
+        image_id=sha256:${digest%% *}
         [[ $image_id =~ ^sha256:[[:xdigit:]]{64}$ && $platform == linux/amd64 ]] ||
             fail "Expected a linux/amd64 runtime image: $image"
+        [[ ${target_images[$image]:-} != "$image_id" ]] || continue
         import_ids[$image]=$image_id
         missing+=("$image")
     done
@@ -215,14 +208,39 @@ sync_runtime_images() {
     done
 }
 
-if (( sync_images )); then
-    sync_runtime_images
-fi
+sync_runtime_images
+for key in "${!images_by_key[@]}"; do
+    image=${images_by_key[$key]}
+    remote_sudo "$sudo_command -- docker image inspect --format '{{json .Config.Labels}}' '$image' > '$remote_inventory'"
+    remote_read "cat -- '$remote_inventory'" |
+        python3 -B "$project_root/scripts/check-deployment.py" --image "$key" ||
+        fail "Cannot verify runtime capabilities of $image on $target."
+done
 scp -- "$package" "$target:$remote_package"
+package_digest=$(sha256sum < "$package" | cut -d' ' -f1)
+remote_read "echo '$package_digest  $remote_package' | sha256sum --check --quiet"
 remote_sudo "chmod 0711 '$remote_dir' && chmod 0644 '$remote_package' &&
-    $sudo_command -- apt-get -y -o Dpkg::Options::=--force-confold install --reinstall '$remote_package' &&
-    systemctl is-active protocol-target-lab.service"
+    $sudo_command -- apt-get -y --download-only install --reinstall '$remote_package'"
+if [[ $installed_status == installed ]]; then
+    remote_sudo "$sudo_command -- dpkg --remove protocol-target-lab &&
+        ! systemctl is-active --quiet protocol-target-lab.service"
+fi
+remote_sudo "$sudo_command -- apt-get -y -o Dpkg::Options::=--force-confnew install '$remote_package' &&
+    systemctl is-active --quiet protocol-target-lab.service"
 deployed_package=$(remote_read "$package_query")
 [[ $deployed_package == "installed $package_version" ]] ||
     fail "Expected package $package_version on $target, found $deployed_package."
+# Test the API through the installed CLI. Run the checker locally so the
+# deployment host does not need to install an additional JSON tool.
+ready=0
+for _ in {1..15}; do
+    if remote_read 'systemctl is-active --quiet protocol-target-lab.service &&
+        plabctl --version && plabctl --timeout 5 environment && plabctl --timeout 5 protocols' |
+        python3 -B "$project_root/scripts/check-deployment.py"; then
+        ready=1
+        break
+    fi
+    sleep 2
+done
+(( ready )) || fail "Installed $package_version on $target but the manager or its roles are unavailable."
 printf 'Deployed Protocol Target Lab %s to %s.\n' "$package_version" "$target"

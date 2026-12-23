@@ -1,0 +1,142 @@
+.applied-config {
+  border-top: 1px solid var(--line);
+  background: var(--surface-subtle);
+  padding: 16px 20px 18px;
+  border-radius: 0 0 7px 7px;
+}
+
+.applied-config h3 {
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-weight: 600;
+  margin-bottom: 11px;
+}
+
+.applied-config dl {
+  margin: 0;
+  font-size: 11px;
+}
+
+.applied-config dl > div {
+  display: flex;
+  gap: 14px;
+  margin: 8px 0;
+}
+
+.applied-config dt {
+  flex: 0 0 66px;
+  color: var(--text-muted);
+}
+
+.applied-config dd {
+  margin: 0;
+  color: var(--text-secondary);
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.applied-config > p {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+@media (max-width: 560px) {
+  .applied-config {
+    padding: 15px 16px;
+  }
+}
+
+.bfd-workspace,
+.bfd-peer-grid {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.bfd-peer-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+
+.bfd-peer-body,
+.bfd-verification-body,
+.bfd-runtime-empty {
+  padding: 16px 20px;
+  overflow-wrap: anywhere;
+}
+
+.bfd-peer-body dl {
+  margin: 12px 0;
+  font-size: 13px;
+}
+
+.bfd-peer-body dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 6px 0;
+}
+
+.bfd-peer-body dt,
+.bfd-endpoint span {
+  color: var(--text-muted);
+}
+
+.bfd-peer-body dd {
+  margin: 0;
+}
+
+.bfd-endpoint code {
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.bfd-peer-body .instance-actions {
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.bfd-external-setup {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.bfd-config-group {
+  min-width: 0;
+  border: 0;
+  padding: 8px 0 0;
+  margin: 0 0 14px;
+  border-top: 1px solid var(--line);
+}
+
+.bfd-config-group legend {
+  font-size: 13px;
+  font-weight: 650;
+  padding-right: 10px;
+}
+
+.bfd-runtime-details.applied-config {
+  border-top: 0;
+}
+
+.bfd-runtime-details dt {
+  flex-basis: 12em;
+}
+
+.bfd-verification-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 12px 0;
+}
+
+.bfd-verification-actions .button.primary:disabled {
+  color: var(--disabled-text);
+  background: var(--disabled-surface);
+  border-color: var(--disabled-line);
+}
+
+.bfd-verification-phases {
+  padding-left: 24px;
+}

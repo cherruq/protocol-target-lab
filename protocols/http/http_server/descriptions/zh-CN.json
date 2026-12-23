@@ -1,0 +1,218 @@
+[
+  {
+    "id": "http.overview.summary",
+    "section": "overview",
+    "topic": "协议能力与范围",
+    "text": "受控 HTTP/HTTPS 服务端目标，支持 GET、HEAD、POST、PUT、PATCH、DELETE、OPTIONS 方法；/ok、/chunked、/close 按配置生成正文（HEAD 无正文），其余固定实验路径按预设字节与时序响应。"
+  },
+  {
+    "id": "http.configuration.app.001",
+    "section": "configuration",
+    "topic": "绑定地址",
+    "text": "0.0.0.0 表示监听宿主机全部 IPv4 接口；也可指定具体单播 IPv4 地址。"
+  },
+  {
+    "id": "http.configuration.app.002",
+    "section": "configuration",
+    "topic": "HTTPS 选项",
+    "text": "启用后同一端口切换为 HTTPS，使用内置公开实验室证书 lab.crt；保存后需重启生效。"
+  },
+  {
+    "id": "http.configuration.app.004",
+    "section": "configuration",
+    "topic": "响应长度（字节）",
+    "text": "支持 0～1048576 字节（0 表示空正文）；固定内容模式循环填充 0123456789abcdef 并按长度截断，每次随机模式按次生成指定字节数的随机正文。"
+  },
+  {
+    "id": "http.configuration.app.009",
+    "section": "configuration",
+    "topic": "正文生成规则",
+    "text": "HEAD 仅返回响应头；其他支持的方法按响应配置生成正文，POST 不回显请求正文。上述设置作用于 /ok、/chunked 和 /close，其余实验路径使用各自固定响应。"
+  },
+  {
+    "id": "shared.connection.app.073",
+    "section": "connection",
+    "topic": "连接地址",
+    "text": "绑定 0.0.0.0 时，外部客户端请使用目标设备实际可达的 IP；启用 HTTPS 时可下载公开实验室证书 lab.crt 校验证书与主机名 protocol-target-lab.test。"
+  },
+  {
+    "id": "http.verification.clienttests.001",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "仅显示部分字节；正文原长度为",
+    "ui_only": true
+  },
+  {
+    "id": "http.verification.clienttests.002",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "未知",
+    "ui_only": true
+  },
+  {
+    "id": "http.verification.clienttests.003",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": " 字节。",
+    "ui_only": true
+  },
+  {
+    "id": "http.verification.clienttests.004",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "本项未提供此方向的收发摘要。",
+    "ui_only": true
+  },
+  {
+    "id": "http.verification.clienttests.005",
+    "section": "verification",
+    "topic": "内置客户端测试",
+    "text": "使用当前生效参数，在目标宿主机运行一次性客户端容器核对收发。此测试不能替代跨节点验收。"
+  },
+  {
+    "id": "http.verification.clienttests.006",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "存在未应用的配置；本次测试使用当前生效快照，不会自动保存或重启实例。",
+    "ui_only": true
+  },
+  {
+    "id": "http.verification.clienttests.007",
+    "section": "verification",
+    "topic": "固定场景判定",
+    "text": "固定场景按预设字节和时序核对；测试通过表示目标正确输出该场景，不表示畸形报文是合法业务响应。"
+  },
+  {
+    "id": "http.verification.clienttests.008",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": " 此场景使用 HEAD。",
+    "ui_only": true
+  },
+  {
+    "id": "http.verification.clienttests.009",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": " 此场景使用 GET。",
+    "ui_only": true
+  },
+  {
+    "id": "http.verification.clienttests.010",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "启动 HTTP 服务并确认运行就绪后，可发起客户端测试。",
+    "ui_only": true
+  },
+  {
+    "id": "http.verification.clienttests.011",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "协议操作进行中，完成后可发起客户端测试。",
+    "ui_only": true
+  },
+  {
+    "id": "http.verification.clienttests.012",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "此结果来自先前的被测容器，不代表当前 HTTP 服务的新状态。",
+    "ui_only": true
+  },
+  {
+    "id": "http.verification.clienttests.013",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "预期行为：",
+    "ui_only": true
+  },
+  {
+    "id": "http.verification.clienttests.014",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "有限静默观察窗口：",
+    "ui_only": true
+  },
+  {
+    "id": "http.verification.clienttests.015",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": " 秒，不代表窗口以外无报文。",
+    "ui_only": true
+  },
+  {
+    "id": "http.verification.clienttests.016",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "正在发送请求并收集实际响应，结果将自动刷新。",
+    "ui_only": true
+  },
+  {
+    "id": "http.verification.clienttests.017",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "没有可展示的逐项结果，请查看本次测试状态与错误原因。",
+    "ui_only": true
+  },
+  {
+    "id": "http.verification.clienttests.018",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "尚无客户端测试结果。仅保留当前或最后一次测试，不保存历史记录。",
+    "ui_only": true
+  },
+  {
+    "id": "http.verification.client-tests.001",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "未提供",
+    "ui_only": true
+  },
+  {
+    "id": "http.verification.client-tests.002",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "已收到原始报文，未解析 HTTP 状态",
+    "ui_only": true
+  },
+  {
+    "id": "http.verification.client-tests.003",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "未收到响应",
+    "ui_only": true
+  },
+  {
+    "id": "http.verification.client-tests.004",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "客户端耗时 ",
+    "ui_only": true
+  },
+  {
+    "id": "http.verification.client-tests.005",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": " 秒",
+    "ui_only": true
+  },
+  {
+    "id": "http.verification.client-tests.006",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "总耗时不足 1 秒",
+    "ui_only": true
+  },
+  {
+    "id": "http.verification.client-tests.007",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": "总耗时 ",
+    "ui_only": true
+  },
+  {
+    "id": "http.verification.client-tests.008",
+    "section": "verification",
+    "topic": "测试与判定",
+    "text": " 秒",
+    "ui_only": true
+  }
+]

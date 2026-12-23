@@ -1,0 +1,10 @@
+{
+  "role_id": "test_pair_client",
+  "image_id": "test_pair_runtime",
+  "worker": [
+    "worker/client.py"
+  ],
+  "docs": [],
+  "tests": [],
+  "unit_tests": []
+}
