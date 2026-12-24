@@ -110,7 +110,7 @@ test("role catalog validation accepts string or null implementation and rejects 
     },
   ];
   assert.equal(isValidRoleCatalog(base, registered), true);
-  for (const invalid of ["", "   ", undefined, 123]) {
+  for (const invalid of ["", "   ", " leading", "trailing ", undefined, 123]) {
     assert.equal(
       isValidRoleCatalog(
         [{ ...base[0], implementation: invalid }, base[1]],

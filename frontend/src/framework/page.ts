@@ -36,7 +36,8 @@ export function isValidRoleCatalog(
         typeof row.name === "string" &&
         (row.implementation === null ||
           (typeof row.implementation === "string" &&
-            row.implementation.trim().length > 0)) &&
+            row.implementation.length > 0 &&
+            row.implementation === row.implementation.trim())) &&
         typeof row.protocol === "string" &&
         typeof row.available === "boolean" &&
         ["service", "peer", "client"].includes(row.role) &&

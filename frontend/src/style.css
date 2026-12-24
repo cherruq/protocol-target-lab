@@ -387,7 +387,7 @@ h1 {
   color: var(--text-muted);
 }
 
-.role-implementation {
+.page-header .role-implementation {
   margin-top: 6px;
   line-height: 1.5;
   overflow-wrap: anywhere;
