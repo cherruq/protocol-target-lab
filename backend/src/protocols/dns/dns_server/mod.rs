@@ -80,7 +80,6 @@ fn details(
     image_error: Option<&str>,
 ) -> Value {
     let mut details = managed::details(data, MODULE.entry, image_error);
-    details["implementation"] = json!("dnsmasq 2.90");
     details["supported_transports"] = json!(["UDP", "TCP", "TLS"]);
     details
 }

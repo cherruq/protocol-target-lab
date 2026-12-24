@@ -1,5 +1,6 @@
 {
   "role_id": "rtp_receiver",
+  "implementation": "Python 自实现",
   "docs": [
     "docs/rtp-acceptance.md",
     "docs/rtp.md"

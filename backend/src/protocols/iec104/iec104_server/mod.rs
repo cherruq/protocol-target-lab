@@ -82,7 +82,6 @@ fn details(
     image_error: Option<&str>,
 ) -> Value {
     let mut details = managed::details(data, MODULE.entry, image_error);
-    details["implementation"] = json!("c104 2.2.1 + incremental TCP framing fix");
     details["supported_features"] = json!([
         "STARTDT",
         "STOPDT",

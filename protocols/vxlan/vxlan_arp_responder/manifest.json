@@ -1,5 +1,6 @@
 {
   "role_id": "vxlan_arp_responder",
+  "implementation": "Python 自实现",
   "docs": [
     "docs/vxlan-acceptance.md",
     "docs/vxlan.md"

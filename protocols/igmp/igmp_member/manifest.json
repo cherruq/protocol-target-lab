@@ -1,5 +1,6 @@
 {
   "role_id": "igmp_member",
+  "implementation": "Linux 内核组播栈 + Python 观测封装",
   "docs": [
     "docs/igmp.md",
     "docs/igmp_acceptance.md"

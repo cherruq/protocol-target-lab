@@ -80,7 +80,6 @@ fn details(
     image_error: Option<&str>,
 ) -> Value {
     let mut details = managed::details(data, MODULE.entry, image_error);
-    details["implementation"] = json!("stdlib RFC3550v2 structural receiver; opaque payload");
     details["supported_transports"] = json!(["UDP"]);
     details["supported_features"] = json!([
         "RTPv2 header/CSRC/extension/padding",

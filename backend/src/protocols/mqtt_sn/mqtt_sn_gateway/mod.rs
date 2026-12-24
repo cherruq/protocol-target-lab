@@ -82,9 +82,6 @@ fn details(
     image_error: Option<&str>,
 ) -> Value {
     let mut details = managed::details(data, MODULE.entry, image_error);
-    details["implementation"] = json!(
-        "Eclipse Paho MQTT-SN Gateway 1.5.1 + project capacity guard; private Mosquitto 2.0.18"
-    );
     details["supported_transports"] = json!(["UDP"]);
     details["validated_qos"] = json!([1]);
     details["validated_features"] = json!([

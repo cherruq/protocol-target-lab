@@ -1,5 +1,6 @@
 {
   "role_id": "mqtt_sn_gateway",
+  "implementation": "Eclipse Paho MQTT-SN 1.5.1 + Mosquitto 2.0.18",
   "docs": [
     "docs/mqtt_sn.md",
     "docs/mqtt_sn_acceptance.md"

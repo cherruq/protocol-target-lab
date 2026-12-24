@@ -78,7 +78,6 @@ fn details(
     image_error: Option<&str>,
 ) -> Value {
     let mut d = managed::details(data, MODULE.entry, image_error);
-    d["implementation"] = json!("IPv4 single-hop active BFD Control");
     d["supported_transports"] = json!(["UDP"]);
     d["supported_features"] = json!([
         "single-hop TTL255/interface validation",

@@ -1,5 +1,6 @@
 {
   "role_id": "dns_server",
+  "implementation": "dnsmasq 2.90",
   "docs": [
     "docs/dns.md",
     "docs/dns_acceptance.md"

@@ -81,7 +81,6 @@ fn details(
     image_error: Option<&str>,
 ) -> Value {
     let mut d = managed::details(data, MODULE.entry, image_error);
-    d["implementation"] = json!("controlled responder");
     d["supported_methods"] = json!(config::HTTP_METHODS);
     d
 }

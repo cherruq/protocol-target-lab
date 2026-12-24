@@ -1,5 +1,6 @@
 {
   "role_id": "http_client",
+  "implementation": "Rust reqwest 0.12",
   "docs": [
     "docs/http_client.md"
   ],

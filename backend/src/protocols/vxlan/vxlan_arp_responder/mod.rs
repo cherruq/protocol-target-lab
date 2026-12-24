@@ -99,7 +99,6 @@ fn details(
     image_error: Option<&str>,
 ) -> Value {
     let mut d = managed::details(data, MODULE.entry, image_error);
-    d["implementation"] = json!("IPv4 unicast VXLAN Ethernet/IPv4 ARP software VTEP");
     d["supported_transports"] = json!(["UDP"]);
     d["supported_features"] = json!([
         "vxlan-ipv4-arp profile",

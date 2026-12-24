@@ -51,9 +51,15 @@ scope, regression checks and a removal condition.
 3. Add the page, tests and CSS under the frontend role. Bind the component
    in pages.ts. Use PageProps and the shared transport, polling and logs.
    Keep drafts while switching pages. Never repeat an unconfirmed submission.
-4. Declare `role_id`, `worker`, `unit_tests`, `tests` and `docs` in the role
-   manifest. These paths are relative to the role. Use empty arrays when
-   appropriate. Include the manifest and local guidance in Rust. Shared
+4. Declare `role_id`, `implementation`, `worker`, `unit_tests`, `tests` and
+   `docs` in the role manifest. For every released role in `product.json`,
+   `implementation` is a required non-empty trimmed string concisely naming the
+   underlying protocol library/daemon (with version) or custom implementation
+   (for example, `"Eclipse Mosquitto 2.0.18"`, `"Rust reqwest 0.12"`, or
+   `"Python 自实现"`); it is optional for `test_roles` and displayed subtly in
+   the Web workspace header. The remaining path lists are relative to the role.
+   Use empty arrays when appropriate. Include the manifest and local guidance in
+   Rust. Shared
    managed-service guidance in `backend/descriptions/zh-CN.json` uses
    `"scope": "managed_services"` and expands automatically, so new managed
    services do not need to edit `backend/descriptions/zh-CN.json`. Declare
@@ -71,6 +77,22 @@ scope, regression checks and a removal condition.
    interface helpers live in `backend/src/shared/l2.rs`. Review
    [CLI calls](cli.md), `README.md`, `docs/protocol-descriptions.md`, and
    `THIRD_PARTY_NOTICES` for the new role.
+
+## Choose an implementation
+
+Prefer mature, permissively or compatibly licensed open-source protocol
+libraries or daemons over writing a new protocol stack from scratch. Vendor
+Python dependencies offline as hash-locked wheels and source archives under
+`image/third-party/`, or compile native C/C++ protocol daemons and libraries
+offline through `image.build_image` with full source, patch, and license
+provenance inside the image.
+
+Write a custom protocol implementation only when no maintained open-source
+library or component fits the role's wire semantics, isolation model, or
+license constraints, or when the integration and offline packaging cost is
+disproportionate to a small, self-contained protocol profile. Record the
+chosen library/component (with version) or custom implementation honestly in
+the role manifest's `implementation` field.
 
 ## Choose a runtime
 

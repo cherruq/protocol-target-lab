@@ -82,8 +82,6 @@ fn details(
     image_error: Option<&str>,
 ) -> Value {
     let mut details = managed::details(data, MODULE.entry, image_error);
-    details["implementation"] =
-        json!("lib60870-C 2.4.1 native unbalanced dual-channel slave via PTY/TCP");
     details["supported_transports"] = json!(["TCP"]);
     details["wire_profiles"] = json!(["iec101-unbalanced-dual"]);
     details["supported_features"] = json!([

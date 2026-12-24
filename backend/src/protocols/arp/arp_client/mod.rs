@@ -252,7 +252,6 @@ fn details(
         .or(image_error);
     let status = ws(manager).protocol_status();
     json!({
-        "implementation": "独立 Ethernet/IPv4 ARP/RARP/InARP 请求容器",
         "status": if status == "ready" && error.is_some() {
             "environment-unavailable"
         } else {
