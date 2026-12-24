@@ -8,7 +8,7 @@ import {
 } from "react";
 import { pages } from "./pages";
 import { loadGuidance } from "./framework/protocol-description";
-import type { RoleDescriptor } from "./framework/page";
+import { isValidRoleCatalog, type RoleDescriptor } from "./framework/page";
 import RoleGuidance from "./framework/RoleGuidance";
 import { apiRequest } from "./framework/role-api";
 import {
@@ -20,26 +20,7 @@ import {
 } from "./framework/role-navigation";
 
 function validCatalog(value: unknown): value is RoleDescriptor[] {
-  return (
-    Array.isArray(value) &&
-    value.length === Object.keys(pages).length &&
-    new Set(value.map((row) => row?.role_id)).size === value.length &&
-    value.every(
-      (row) =>
-        row &&
-        typeof row.role_id === "string" &&
-        row.page === row.role_id &&
-        Object.hasOwn(pages, row.page) &&
-        typeof row.name === "string" &&
-        typeof row.protocol === "string" &&
-        typeof row.available === "boolean" &&
-        ["service", "peer", "client"].includes(row.role) &&
-        (row.error === null || typeof row.error === "string") &&
-        typeof row.status === "string" &&
-        typeof row.version === "string" &&
-        typeof row.session_id === "string",
-    )
-  );
+  return isValidRoleCatalog(value, pages);
 }
 
 export default function App() {
@@ -196,6 +177,11 @@ export default function App() {
                   {selected.protocol} · {selected.role}
                 </span>
                 <h1>{selected.name}</h1>
+                {selected.implementation && (
+                  <p className="role-implementation">
+                    实现方案：{selected.implementation}
+                  </p>
+                )}
               </div>
               <span className={`subtle-pill is-${selectedState.tone}`}>
                 <span className={`status-dot is-${selectedState.tone}`} aria-hidden="true" />

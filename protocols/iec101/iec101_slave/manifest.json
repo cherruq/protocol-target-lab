@@ -1,5 +1,6 @@
 {
   "role_id": "iec101_slave",
+  "implementation": "lib60870-C 2.4.1",
   "docs": [
     "docs/iec101.md",
     "docs/iec101_acceptance.md"

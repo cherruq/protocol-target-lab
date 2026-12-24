@@ -1,5 +1,6 @@
 {
   "role_id": "telnet_server",
+  "implementation": "telnetlib3 4.0.3",
   "docs": [
     "docs/telnet-acceptance.md",
     "docs/telnet.md"

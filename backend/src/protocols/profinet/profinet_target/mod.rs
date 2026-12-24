@@ -185,8 +185,6 @@ fn details(
     image_error: Option<&str>,
 ) -> Value {
     let mut d = managed::details(data, MODULE.entry, image_error);
-    d["implementation"] =
-        json!("Native p-net 0.2.0 DCP and simultaneous software PTCP no-FollowUp/FollowUp nodes");
     d["supported_transports"] = json!(["ETHERNET"]);
     d["wire_profiles"] = json!(["pnet-dcp-ptcp-lab-v1"]);
     d["supported_features"] = json!([

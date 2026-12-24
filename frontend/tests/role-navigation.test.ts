@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { isValidRoleCatalog } from "../src/framework/page.ts";
 import {
   roleFromSearch,
   roleKindLabel,
@@ -74,4 +75,48 @@ test("role status and kind labels distinguish running services from ready client
   assert.equal(roleKindLabel("service"), "服务端");
   assert.equal(roleKindLabel("client"), "客户端");
   assert.equal(roleKindLabel("peer"), "对等端");
+});
+
+test("role catalog validation accepts string or null implementation and rejects empty or wrong types", () => {
+  const registered = { http_server: true, test_counter: true };
+  const base = [
+    {
+      role_id: "http_server",
+      protocol: "http",
+      role: "service",
+      page: "http_server",
+      name: "HTTP Server",
+      implementation: "Python 标准库自实现",
+      available: true,
+      status: "ready",
+      error: null,
+      version: "0.24.0",
+      session_id: "s1",
+      workspace: null,
+    },
+    {
+      role_id: "test_counter",
+      protocol: "counter",
+      role: "peer",
+      page: "test_counter",
+      name: "Counter",
+      implementation: null,
+      available: true,
+      status: "ready",
+      error: null,
+      version: "0.24.0",
+      session_id: "s1",
+      workspace: null,
+    },
+  ];
+  assert.equal(isValidRoleCatalog(base, registered), true);
+  for (const invalid of ["", "   ", undefined, 123]) {
+    assert.equal(
+      isValidRoleCatalog(
+        [{ ...base[0], implementation: invalid }, base[1]],
+        registered,
+      ),
+      false,
+    );
+  }
 });

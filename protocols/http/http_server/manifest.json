@@ -1,5 +1,6 @@
 {
   "role_id": "http_server",
+  "implementation": "Python 标准库自实现",
   "docs": [
     "docs/http-dns-tls.md",
     "docs/http.md"

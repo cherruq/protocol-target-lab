@@ -84,6 +84,12 @@ mod tests {
             )
             .collect::<Vec<_>>();
         assert_eq!(MODULES.len(), expected.len());
+        let public_ids: std::collections::HashSet<&str> = product["roles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| item["role_id"].as_str().unwrap())
+            .collect();
         let mut names = std::collections::HashSet::new();
         let mut keys = std::collections::HashMap::new();
         for (module, id) in MODULES.iter().zip(expected) {
@@ -96,6 +102,16 @@ mod tests {
             assert_eq!(module.page, id);
             assert!(!module.entry.name.is_empty());
             assert!(!module.entry.protocol.is_empty());
+            if public_ids.contains(id) {
+                let implementation = manifest
+                    .implementation
+                    .as_deref()
+                    .unwrap_or_else(|| panic!("missing implementation for {id}"));
+                assert!(
+                    !implementation.is_empty() && implementation == implementation.trim(),
+                    "invalid implementation for {id}"
+                );
+            }
             if let Some((key, image)) = module.image() {
                 if let Some(previous) = keys.insert(key, image) {
                     assert_eq!(previous, image);

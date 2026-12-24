@@ -51,12 +51,23 @@ def check_catalog(binary: Path, root: Path) -> None:
                     role_id: role_id for role_id in expected_ids
                 }, f"{source} exposes invalid page bindings"
                 catalog_rows = [
-                    (row["role_id"], row["protocol"], row["role"], row["name"])
+                    (
+                        row["role_id"],
+                        row["protocol"],
+                        row["role"],
+                        row["name"],
+                        row["implementation"],
+                    )
                     for row in entries
                 ]
-                for role_id, _, role, name in catalog_rows:
+                for role_id, _, role, name, implementation in catalog_rows:
                     assert role in {"service", "client", "peer"}, (role_id, role)
                     assert name and name.strip(), role_id
+                    assert (
+                        isinstance(implementation, str)
+                        and implementation
+                        and implementation == implementation.strip()
+                    ), (source, role_id, implementation)
                 observed_catalogs.append(catalog_rows)
             assert observed_catalogs[0] == observed_catalogs[1], observed_catalogs
             expected = observed_catalogs[1]
@@ -70,7 +81,7 @@ def check_catalog(binary: Path, root: Path) -> None:
             assert set(inventory["roles"]) == set(expected_ids), inventory
             config = json.loads((root / "instances.json").read_text())
             expected_managed = {
-                role_id for role_id, _, role, _ in expected if role != "client"
+                role_id for role_id, _, role, _, _ in expected if role != "client"
             }
             assert {item["role_id"] for item in config["instances"]} == expected_managed, config
             assert config["schema_version"] == 5
@@ -94,7 +105,7 @@ def check_catalog(binary: Path, root: Path) -> None:
                         raise AssertionError("obsolete ID reached dispatch")
                 except HTTPError as error:
                     assert error.code == 404, error
-            for role_id, protocol, role, name in expected:
+            for role_id, protocol, role, name, _ in expected:
                 help_text = json.loads(subprocess.check_output(
                     [str(binary), "--url", base_url, "describe", role_id],
                     env=env, text=True, timeout=5,

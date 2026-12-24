@@ -82,7 +82,6 @@ fn details(
     image_error: Option<&str>,
 ) -> Value {
     let mut details = managed::details(data, MODULE.entry, image_error);
-    details["implementation"] = json!("stdlib RFC3550 RTCPv2 SR+SDES compound receiver");
     details["supported_transports"] = json!(["UDP"]);
     details["packet_profiles"] = json!(["sr-sdes"]);
     details["rtcp_reply_expected"] = json!(false);

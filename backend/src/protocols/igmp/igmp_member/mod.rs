@@ -195,7 +195,6 @@ fn details(
     image_error: Option<&str>,
 ) -> Value {
     let mut d = managed::details(data, MODULE.entry, image_error);
-    d["implementation"] = json!("Persistent native Linux kernel IPv4 multicast member");
     d["supported_transports"] = json!(["IGMP"]);
     d["wire_profiles"] = json!(["linux-kernel-igmp-v2"]);
     d["supported_features"] = json!([

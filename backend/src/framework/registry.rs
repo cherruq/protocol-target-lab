@@ -57,6 +57,8 @@ type DescribeRole = fn(crate::manager::Shared, Entry) -> BoxFuture<'static, Desc
 #[derive(serde::Deserialize)]
 pub struct Manifest {
     pub role_id: String,
+    #[serde(default)]
+    pub implementation: Option<String>,
     pub image: Option<Image>,
     pub image_id: Option<ImageId>,
     #[serde(default)]
@@ -143,6 +145,12 @@ impl Manifest {
                         })
                 }) && name != "instances.json",
                 "invalid role state file"
+            );
+        }
+        if let Some(implementation) = &manifest.implementation {
+            assert!(
+                !implementation.is_empty() && implementation == implementation.trim(),
+                "invalid role implementation"
             );
         }
         manifest

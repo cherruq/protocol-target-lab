@@ -258,7 +258,7 @@ fn details(
         .or(data.docker_error.as_deref())
         .or(image_error);
     let status = workspace(manager).protocol_status();
-    json!({"implementation":"独立 HTTP/HTTPS 请求容器","status":if status=="ready" && error.is_some() {"environment-unavailable"}else{status},"available":error.is_none(),"error":error})
+    json!({"status":if status=="ready" && error.is_some() {"environment-unavailable"}else{status},"available":error.is_none(),"error":error})
 }
 pub(crate) fn describe(
     manager: Shared,

@@ -1,5 +1,6 @@
 {
   "role_id": "profinet_target",
+  "implementation": "p-net 0.2.0 + Python 自实现 PTCP",
   "docs": [
     "docs/profinet.md"
   ],

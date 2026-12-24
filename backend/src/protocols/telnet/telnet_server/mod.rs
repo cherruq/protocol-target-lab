@@ -82,7 +82,6 @@ fn details(
     image_error: Option<&str>,
 ) -> Value {
     let mut details = managed::details(data, MODULE.entry, image_error);
-    details["implementation"] = json!("telnetlib3 4.0.3");
     details["supported_transports"] = json!(["TCP"]);
     details["supported_features"] =
         json!(["IAC", "TTYPE", "NAWS", "TSPEED", "XDISPLOC", "NEW_ENVIRON"]);

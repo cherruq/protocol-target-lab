@@ -82,7 +82,6 @@ fn details(
     image_error: Option<&str>,
 ) -> Value {
     let mut details = managed::details(data, MODULE.entry, image_error);
-    details["implementation"] = json!("software DL/T645-2007 meter over TCP byte stream");
     details["supported_transports"] = json!(["TCP"]);
     details["wire_profiles"] = json!(["dlt645-2007-tcp"]);
     details["software_function_classes"] = json!([

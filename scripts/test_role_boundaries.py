@@ -210,3 +210,23 @@ class Boundaries(unittest.TestCase):
             # Both roles have worker/client.py -> duplicate basename rejected.
             with self.assertRaisesRegex(ValueError, "duplicate helper basename"):
                 roles.helpers()
+
+    def test_implementation_requires_non_empty_trimmed_string(self):
+        roles.check_implementations()
+        public_role = roles.PUBLIC[0]
+        test_role = roles.TEST[0]
+        public_without_impl = {k: v for k, v in roles.ROLES[public_role].items() if k != "implementation"}
+        with patch.dict(roles.ROLES, {public_role: public_without_impl}):
+            with self.assertRaisesRegex(ValueError, "Missing implementation"):
+                roles.check_implementations()
+        for bad in ("", "   ", " leading", "trailing ", None, 123, []):
+            with self.subTest(role=public_role, bad=bad), \
+                 patch.dict(roles.ROLES[public_role], implementation=bad), \
+                 self.assertRaisesRegex(ValueError, "Invalid implementation"):
+                roles.check_implementations()
+            with self.subTest(role=test_role, bad=bad), \
+                 patch.dict(roles.ROLES[test_role], implementation=bad), \
+                 self.assertRaisesRegex(ValueError, "Invalid implementation"):
+                roles.check_implementations()
+        with patch.dict(roles.ROLES[test_role], implementation="Python 自实现"):
+            roles.check_implementations()

@@ -265,6 +265,18 @@ def check_guidance():
             require("role_ids" not in entry, f"Unexpected local scope: {entry['id']}")
 
 
+def check_implementations():
+    for role_id, manifest in ROLES.items():
+        if "implementation" not in manifest:
+            require(role_id not in PUBLIC, f"Missing implementation for {role_id}")
+            continue
+        value = manifest["implementation"]
+        require(
+            isinstance(value, str) and bool(value) and value == value.strip(),
+            f"Invalid implementation for {role_id}",
+        )
+
+
 def check():
     for layer in ("protocols", "backend/src/protocols", "frontend/src/protocols"):
         base = ROOT / layer
@@ -352,6 +364,7 @@ def check():
         list(files(root, image.get("context", [])))
         allowed = set(PRODUCT["shared_assets"] + shared_sources(SCOPE[key][0]))
         require(set(image.get("shared", [])) <= allowed, f"Undeclared shared inputs for {key}")
+    check_implementations()
     check_delivery()
     helpers()
     render_defaults()

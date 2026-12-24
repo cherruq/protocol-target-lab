@@ -82,7 +82,6 @@ fn details(
     image_error: Option<&str>,
 ) -> Value {
     let mut details = managed::details(data, MODULE.entry, image_error);
-    details["implementation"] = json!("Mosquitto 2.0.18 + packet-size backports");
     details["supported_versions"] = json!(["3.1.1", "5.0"]);
     details["supported_qos"] = json!([0, 1, 2]);
     details

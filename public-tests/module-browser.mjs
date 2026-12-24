@@ -71,6 +71,17 @@ try {
     await page.setViewportSize({ width, height: 900 });
     for (const role of roles) {
       await open(role);
+      const impl = page.locator(".page-header .role-implementation");
+      if (role.implementation) {
+        await impl.waitFor({ state: "visible" });
+        assert.equal(
+          (await impl.innerText()).trim(),
+          `实现方案：${role.implementation}`,
+          role.role_id,
+        );
+      } else {
+        assert.equal(await impl.count(), 0, role.role_id);
+      }
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth),
         width,

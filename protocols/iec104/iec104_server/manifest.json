@@ -1,5 +1,6 @@
 {
   "role_id": "iec104_server",
+  "implementation": "c104 2.2.1",
   "docs": [
     "docs/iec104.md",
     "docs/iec104_acceptance.md"

@@ -1,5 +1,6 @@
 {
   "role_id": "mqtt_broker",
+  "implementation": "Eclipse Mosquitto 2.0.18",
   "docs": [
     "docs/mqtt.md",
     "docs/mqtt_acceptance.md"

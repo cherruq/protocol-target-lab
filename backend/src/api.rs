@@ -75,20 +75,23 @@ pub fn router(manager: Shared) -> Router {
         .with_state(manager)
 }
 
-async fn protocols(State(manager): State<Shared>) -> Json<Value> {
-    let image_errors = manager.cached_image_errors().await;
-    let data = manager.data.lock().await;
+fn protocol_catalog_rows(
+    manager: &crate::manager::Manager,
+    data: &crate::manager::Data,
+    image_errors: &std::collections::HashMap<&'static str, String>,
+) -> Vec<Value> {
     let mut rows = Vec::new();
     for module in crate::protocols::MODULES {
         let entry = module.entry;
         let image_error = image_errors.get(entry.role_id).map(String::as_str);
         let mut row = json!({
             "role_id":entry.role_id, "protocol":entry.protocol,"role":entry.role,
-            "page":module.page, "name":entry.name,"version":env!("CARGO_PKG_VERSION"),
+            "page":module.page, "name":entry.name, "implementation":module.manifest.implementation,
+            "version":env!("CARGO_PKG_VERSION"),
             "available":true, "status":"ready","error":null,"workspace":null,"session_id":manager.session_id
         });
         if let Some(details) = module.details {
-            if let Value::Object(extra) = details(&manager, &data, image_error) {
+            if let Value::Object(extra) = details(manager, data, image_error) {
                 row.as_object_mut().unwrap().extend(extra);
             }
         } else if module.image().is_some()
@@ -107,7 +110,17 @@ async fn protocols(State(manager): State<Shared>) -> Json<Value> {
         }
         rows.push(row);
     }
-    Json(Value::Array(rows))
+    rows
+}
+
+async fn protocols(State(manager): State<Shared>) -> Json<Value> {
+    let image_errors = manager.cached_image_errors().await;
+    let data = manager.data.lock().await;
+    Json(Value::Array(protocol_catalog_rows(
+        &manager,
+        &data,
+        &image_errors,
+    )))
 }
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -430,5 +443,39 @@ mod role_tests {
                 "{id}"
             );
         }
+    }
+
+    #[tokio::test]
+    async fn catalog_rows_expose_manifest_implementation() {
+        let dir = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        std::fs::create_dir(&dir).unwrap();
+        let settings = crate::storage::Settings {
+            config: dir.join("instances.json"),
+            data: dir.clone(),
+            listen: "127.0.0.1:0".into(),
+            images: crate::protocols::MODULES
+                .iter()
+                .filter_map(|m| {
+                    m.image()
+                        .map(|(_, default)| (m.entry.role_id, default.into()))
+                })
+                .collect(),
+        };
+        let manager = crate::manager::Manager::new(settings);
+        let data = manager.data.lock().await;
+        let rows = protocol_catalog_rows(&manager, &data, &std::collections::HashMap::new());
+        assert_eq!(rows.len(), crate::protocols::MODULES.len());
+        for (row, module) in rows.iter().zip(crate::protocols::MODULES) {
+            assert_eq!(row["role_id"], module.entry.role_id);
+            assert_eq!(row["implementation"], json!(module.manifest.implementation));
+            if module.manifest.implementation.is_some() {
+                let text = row["implementation"].as_str().unwrap();
+                assert!(!text.is_empty() && text == text.trim());
+            } else {
+                assert!(row["implementation"].is_null());
+            }
+        }
+        drop(data);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

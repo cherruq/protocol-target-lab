@@ -1,5 +1,6 @@
 {
   "role_id": "mpls_icmp_echo_responder",
+  "implementation": "Python 自实现",
   "docs": [
     "docs/mpls.md"
   ],

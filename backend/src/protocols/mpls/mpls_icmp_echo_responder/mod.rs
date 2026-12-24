@@ -171,8 +171,6 @@ fn details(
     image_error: Option<&str>,
 ) -> Value {
     let mut d = managed::details(data, MODULE.entry, image_error);
-    d["implementation"] =
-        json!("Finite single-label MPLS/IPv4 ICMP software target with fourteen output scenarios");
     d["supported_transports"] = json!(["ETHERNET"]);
     d["wire_profiles"] = json!(["mpls-single-label-ipv4-icmp-echo"]);
     d["supported_features"] = json!([

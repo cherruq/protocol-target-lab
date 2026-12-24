@@ -1,5 +1,6 @@
 {
   "role_id": "arp_client",
+  "implementation": "Python 自实现",
   "docs": [
     "docs/arp_client.md",
     "docs/arp_client_acceptance.md"
