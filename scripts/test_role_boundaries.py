@@ -151,6 +151,21 @@ class Boundaries(unittest.TestCase):
         ]}), self.assertRaisesRegex(ValueError, "shared guidance scope"):
             roles.check_guidance()
 
+    def test_rejects_invalid_or_mixed_shared_guidance_scope(self):
+        for bad in (
+            {"id": "bad_scope", "text": "test", "section": "overview", "scope": "all"},
+            {
+                "id": "mixed_scope",
+                "text": "test",
+                "section": "overview",
+                "scope": "managed_services",
+                "role_ids": roles.RELEASE[:2],
+            },
+        ):
+            with self.subTest(bad=bad), patch("roles.json.loads", return_value={"entries": [bad]}), \
+                 self.assertRaisesRegex(ValueError, "shared guidance scope"):
+                roles.check_guidance()
+
     def test_build_image_requires_context_and_valid_schema(self):
         key = next(k for k, spec in roles.DEFINITIONS.items() if "build_image" in spec)
         spec = roles.DEFINITIONS[key]

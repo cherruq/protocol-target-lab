@@ -5,7 +5,27 @@ use std::sync::LazyLock;
 static TEXT: LazyLock<Value> = LazyLock::new(|| {
     let mut catalog: Value = serde_json::from_str(include_str!("../descriptions/zh-CN.json"))
         .expect("valid bundled protocol guidance");
+    let managed_role_ids = crate::protocols::MODULES
+        .iter()
+        .filter(|module| module.service.is_some() && module.guidance.is_some())
+        .map(|module| module.entry.role_id)
+        .collect::<Vec<_>>();
     let entries = catalog["entries"].as_array_mut().expect("shared guidance");
+    for entry in entries.iter_mut() {
+        if let Some(scope) = entry.get("scope").and_then(Value::as_str) {
+            assert_eq!(
+                scope, "managed_services",
+                "unsupported guidance scope: {scope}"
+            );
+            assert!(
+                entry.get("role_ids").is_none(),
+                "shared guidance entry must not combine scope and explicit role_ids"
+            );
+            let object = entry.as_object_mut().expect("guidance entry object");
+            object.remove("scope");
+            object.insert("role_ids".into(), json!(managed_role_ids));
+        }
+    }
     let mut role_ids = Vec::new();
     let mut seen = std::collections::HashSet::new();
     for module in crate::protocols::MODULES {

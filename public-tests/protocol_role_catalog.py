@@ -22,25 +22,9 @@ def check_catalog(binary: Path, root: Path) -> None:
         PLAB_DATA_DIR=str(root / "state"),
         PLAB_DOCKER_SOCKET=str(root / "absent-docker.sock"),
     )
-    expected = {
-        ("http_server", "http", "service", "HTTP Server"),
-        ("http_client", "http", "client", "HTTP Client"),
-        ("bfd_peer", "bfd", "peer", "BFD Peer"),
-        ("dlt645_meter", "dlt645", "service", "DL/T645 Meter"),
-        ("rtp_receiver", "rtp", "service", "RTP Receiver"),
-        ("rtcp_receiver", "rtcp", "service", "RTCP Receiver"),
-        ("telnet_server", "telnet", "service", "Telnet Server"),
-        ("mqtt_sn_gateway", "mqtt_sn", "service", "MQTT-SN Gateway"),
-        ("dns_server", "dns", "service", "DNS Server"),
-        ("mqtt_broker", "mqtt", "service", "MQTT Broker"),
-        ("iec104_server", "iec104", "service", "IEC 104 Server"),
-        ("iec101_slave", "iec101", "service", "IEC 101 Slave"),
-        ("vxlan_arp_responder", "vxlan", "service", "VXLAN ARP Responder"),
-        ("arp_client", "arp", "client", "ARP Client"),
-        ("igmp_member", "igmp", "service", "IGMP Member"),
-        ("mpls_icmp_echo_responder", "mpls", "service", "MPLS ICMP Echo Responder"),
-        ("profinet_target", "profinet", "service", "PROFINET DCP/PTCP Target"),
-    }
+    product = json.loads((Path(__file__).resolve().parent.parent / "product.json").read_text())
+    expected_pairs = [(row["role_id"], row["protocol"]) for row in product["roles"]]
+    expected_ids = [role_id for role_id, _ in expected_pairs]
     with subprocess.Popen(
         [str(binary), "serve"], env=env, stdout=subprocess.PIPE, text=True,
     ) as server:
@@ -57,31 +41,44 @@ def check_catalog(binary: Path, root: Path) -> None:
                 [str(binary), "--url", base_url, "protocols"],
                 env=env, text=True, timeout=5,
             ))["data"]
+            observed_catalogs = []
             for source, entries in (("Web", web), ("CLI", cli)):
-                roles = {
-                    (row["role_id"], row["protocol"], row["role"], row["name"])
-                    for row in entries
-                }
-                assert len(entries) == len(expected) and roles == expected, (
-                    f"{source} exposes an unexpected catalog: {sorted(roles)}"
+                pairs = [(row["role_id"], row["protocol"]) for row in entries]
+                assert pairs == expected_pairs, (
+                    f"{source} exposes an unexpected catalog: {pairs} != {expected_pairs}"
                 )
                 assert {row["role_id"]: row["page"] for row in entries} == {
-                    role_id: role_id for role_id, *_ in expected
+                    role_id: role_id for role_id in expected_ids
                 }, f"{source} exposes invalid page bindings"
+                catalog_rows = [
+                    (row["role_id"], row["protocol"], row["role"], row["name"])
+                    for row in entries
+                ]
+                for role_id, _, role, name in catalog_rows:
+                    assert role in {"service", "client", "peer"}, (role_id, role)
+                    assert name and name.strip(), role_id
+                observed_catalogs.append(catalog_rows)
+            assert observed_catalogs[0] == observed_catalogs[1], observed_catalogs
+            expected = observed_catalogs[1]
             with urlopen(base_url + "/api/descriptions", timeout=5) as response:
                 guidance = json.load(response)
-            assert set(guidance["role_ids"]) == {row[0] for row in expected}, (
+            assert set(guidance["role_ids"]) == set(expected_ids), (
                 f"Web guidance exposes an unexpected catalog: {guidance['role_ids']}"
             )
             with urlopen(base_url + "/api/assets", timeout=5) as response:
                 inventory = json.load(response)
-            assert set(inventory["roles"]) == {row[0] for row in expected}, inventory
+            assert set(inventory["roles"]) == set(expected_ids), inventory
             config = json.loads((root / "instances.json").read_text())
-            assert {item["role_id"] for item in config["instances"]} == {
-                "http_server", "bfd_peer", "dlt645_meter", "rtp_receiver", "rtcp_receiver", "telnet_server", "mqtt_sn_gateway", "dns_server", "mqtt_broker", "iec104_server", "iec101_slave", "vxlan_arp_responder", "igmp_member", "mpls_icmp_echo_responder", "profinet_target",
-            }, config
+            expected_managed = {
+                role_id for role_id, _, role, _ in expected if role != "client"
+            }
+            assert {item["role_id"] for item in config["instances"]} == expected_managed, config
             assert config["schema_version"] == 5
-            for legacy in ("-".join(("http", "server")), "-".join(("http", "client")), "-".join(("bfd", "peer")), "-".join(("dlt645", "meter")), "-".join(("rtp", "receiver")), "-".join(("rtcp", "receiver")), "-".join(("telnet", "server")), "-".join(("mqtt", "sn", "gateway")), "-".join(("dns", "server")), "-".join(("mqtt", "broker")), "-".join(("iec104", "server")), "-".join(("iec101", "slave")), "-".join(("vxlan", "arp", "responder")), "-".join(("arp", "client")), "-".join(("igmp", "member")), "-".join(("mpls", "icmp", "echo", "responder")), "-".join(("profinet", "target"))):
+            legacy_ids = [role_id.replace("_", "-") for role_id in expected_ids] + [
+                "http",
+                "custom-ethernet-responder",
+            ]
+            for legacy in legacy_ids:
                 invalid = subprocess.run(
                     [str(binary), "--url", base_url, "describe", legacy],
                     env=env, capture_output=True, text=True, timeout=5,

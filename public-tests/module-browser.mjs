@@ -6,7 +6,7 @@ import { checkPeerLayout } from "../protocols/bfd/bfd_peer/tests/browser.mjs";
 // Run with a feature build of the manager. All state is temporary and Docker is absent.
 import { spawn, execFileSync } from "node:child_process";
 import { createInterface } from "node:readline";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { once } from "node:events";
@@ -37,8 +37,11 @@ try {
       execFileSync(binary, ["--url", base, ...args], { encoding: "utf8" }),
     ).data;
   }
+  const product = JSON.parse(
+    readFileSync(new URL("../product.json", import.meta.url), "utf8"),
+  );
   const roles = cli("protocols");
-  assert.equal(roles.length, 18);
+  assert.equal(roles.length, product.roles.length + 1);
   const invoke = counter.prepare(cli, join(root, "input.json"));
   browser = await chromium.launch({
     executablePath: process.env.CHROME || "/usr/bin/google-chrome",

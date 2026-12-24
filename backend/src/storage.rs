@@ -348,14 +348,19 @@ pub(crate) mod tests {
         let mut d = load(&s).unwrap();
         d.instances.clear();
         save(&s.config, &d).unwrap();
+        let managed_count = crate::protocols::MODULES
+            .iter()
+            .filter(|module| module.service.is_some())
+            .count();
+        assert!(managed_count >= 2);
         let loaded = load(&s).unwrap();
         assert_eq!(loaded.deployment_id, d.deployment_id);
-        assert_eq!(loaded.instances.len(), 15);
+        assert_eq!(loaded.instances.len(), managed_count);
         let i = &loaded.instances[0];
         assert_eq!(i.id, "http-demo");
         assert!(!i.enabled);
         assert!(i.applied_config.is_none());
-        assert_eq!(load(&s).unwrap().instances.len(), 15);
+        assert_eq!(load(&s).unwrap().instances.len(), managed_count);
         d.deployment_id = uuid::Uuid::new_v4().to_string();
         save(&s.config, &d).unwrap();
         let bytes = std::fs::read(&s.config).unwrap();

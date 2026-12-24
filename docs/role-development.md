@@ -41,29 +41,53 @@ scope, regression checks and a removal condition.
    `logs` hooks for custom state, cleanup, or log streaming. For managed
    services, implement `ManagedConfig` and `ManagedVerification` inside the
    role and add one entry each to `protocols/config.rs` and
-   `protocols/verification.rs`. Preserve saved and applied state.
+   `protocols/verification.rs`. Preserve saved and applied state. Managed
+   services that need custom networks, mounts, link teardown, startup/reconcile
+   checks, or live verification progress override the optional `StartPlan`
+   (`extra_docker_args`), `prepare_start`, `after_start_ready`,
+   `on_start_failure`, `cleanup_after_stop`, `reconcile_running`,
+   `STRICT_STDERR`, and `parse_progress_line` hooks instead of adding
+   role-specific branches to `manager.rs`, `docker.rs`, or `testing.rs`.
 3. Add the page, tests and CSS under the frontend role. Bind the component
    in pages.ts. Use PageProps and the shared transport, polling and logs.
    Keep drafts while switching pages. Never repeat an unconfirmed submission.
 4. Declare `role_id`, `worker`, `unit_tests`, `tests` and `docs` in the role
    manifest. These paths are relative to the role. Use empty arrays when
-   appropriate. Include the manifest and local guidance in Rust. Declare
-   private files by logical key in `state_files` using unique flat JSON names.
-   Removal preserves state. Purge removes only declared files in the current
-   default deployment directories. Declare a role matrix under `matrix` and
-   bind the module in public-tests/role_cases.py.
+   appropriate. Include the manifest and local guidance in Rust. Shared
+   managed-service guidance in `backend/descriptions/zh-CN.json` uses
+   `"scope": "managed_services"` and expands automatically, so new managed
+   services do not need to edit `backend/descriptions/zh-CN.json`. Declare
+   executable host-side helper scripts (when needed on packaged `.deb` hosts)
+   in `helpers` (unique basenames inside `worker`); `scripts/package-deb.sh`
+   installs them into `/usr/libexec/protocol-target-lab/` automatically.
+   Declare private files by logical key in `state_files` using unique flat
+   JSON names. Removal preserves state. Purge removes only declared files in
+   the current default deployment directories. Declare a role matrix under
+   `matrix` and bind the module in `public-tests/role_cases.py`.
 5. Register common assets, docs, libraries and joint tests in the protocol
    manifest using paths starting with `common/`. Register cross-protocol
-   inputs in the product inventory. Keep shared guidance scopes explicit.
-   Review [CLI calls](cli.md) against each role's schema and handler.
+   inputs in `product.json` (`shared_assets`). Cross-protocol lab TLS files
+   live in `shared/tls/` (`backend/src/shared/tls.rs`) and reusable Linux L2
+   interface helpers live in `backend/src/shared/l2.rs`. Review
+   [CLI calls](cli.md), `README.md`, `docs/protocol-descriptions.md`, and
+   `THIRD_PARTY_NOTICES` for the new role.
 
 ## Choose a runtime
 
 For a private image use the role's `image` object with a unique logical
 `image_id`, environment `key`, default `reference` and capability `labels`.
 Keep its Dockerfile and base-image.lock under the role's image directory.
-The HTTP server and client use separate images. The latter stages a
-standalone binary. A role without a runtime can omit image declarations.
+If compiling native C/C++ third-party sources offline, declare an optional
+`build_image: {"reference": "...", "dockerfile": "image/build.Dockerfile"}`
+inside `image` (and list `image/build.Dockerfile` in `image.context`). The
+builder Dockerfile must work with an empty build context (`ARG BASE_IMAGE`
+matching `base-image.lock`) and the runtime Dockerfile declares
+`ARG BUILD_IMAGE=<reference>`; `make fetch-deps`, `make verify-deps`, and
+offline `make images` handle builder preparation automatically. Put role-owned
+vendored archives, patches, and license files under `image/third-party/` and
+embed full source/license provenance inside the image. The HTTP server and
+client use separate images. The latter stages a standalone binary. A role
+without a runtime can omit image declarations.
 
 For a shared image define the image once in the protocol's `images` list.
 Include a `dockerfile` path such as `common/image/Dockerfile` and a lock
@@ -84,16 +108,46 @@ contains one archive per image and lists all consumer roles.
 
 Start from the existing role closest to your protocol's runtime model:
 
-- **Managed service with independent verification**: `http/http_server` and
-  `bfd/bfd_peer` (persistent service container, saved vs. applied config,
-  `ManagedConfig` / `ManagedVerification`, SSE logs, and verification runner).
-- **Finite active client**: `http/http_client` (custom `init` / `stop_all`
-  hooks, dedicated per-run worker container, bounded attempt summaries and
-  single latest response preview).
+- **Standard TCP/UDP managed service**: `http/http_server`, `dlt645/dlt645_meter`,
+  `rtp/rtp_receiver`, and `rtcp/rtcp_receiver` (host-network service container,
+  saved vs. applied config, `ManagedConfig` / `ManagedVerification`, SSE logs,
+  and independent verification runner).
+- **Offline source-compiled native service**: `mqtt/mqtt_broker`,
+  `dns/dns_server`, `iec104/iec104_server`, `iec101/iec101_slave`, and
+  `mqtt_sn/mqtt_sn_gateway` (declarative `image.build_image`, vendored
+  archives/patches/licenses under `image/third-party/`, and `shared/tls/` where
+  TLS is used).
+- **L2 bridge / host-interface managed service**: `igmp/igmp_member`,
+  `mpls/mpls_icmp_echo_responder`, `profinet/profinet_target`, and
+  `vxlan/vxlan_arp_responder` (uses `backend/src/shared/l2.rs`, `StartPlan`
+  lifecycle hooks, `useRuntimeSnapshot`, and `invoke` actions for `runtime` and
+  `interfaces`).
+- **Finite active client**: `http/http_client` and `arp/arp_client` (custom
+  `init` / `stop_all` hooks, per-run container, bounded attempt summaries, and
+  `useAutoScroll`).
 - **Multi-role protocol with a shared image**: `test_pair` (`test_pair_server`
   + `test_pair_client` sharing one protocol image and `common/` code/UI).
 - **Containerless stateful fixture**: `counter/test_counter` (minimal role
   without Docker, useful for exercising framework registration and state).
+
+## Runtime and security conventions
+
+- **Default ports**: Choose each protocol's standard or conventional default
+  port. Do not invent artificial port offsets to avoid hypothetical overlap;
+  instead, implement clear `preflight` port-conflict errors so operators can
+  change ports when running multiple services concurrently.
+- **Docker IDs and PID isolation**: Always pass `--no-trunc` on `docker ps`
+  and `docker network ls` when comparing IDs against `docker inspect`. Enforce
+  private `PidMode` (`""` or `"private"`) in `matches_resource` before
+  inspecting `/proc/<pid>/fd` socket inodes inside a container.
+- **Fail-fast readiness**: Check container liveness and ownership first inside
+  `probe()` before waiting on network handshakes or UDP packets, and avoid
+  `.unwrap()` / `.expect()` in non-test runtime paths.
+- **Form validation**: Put `noValidate` on `<form>` elements so role
+  validators always produce localized errors; use local string drafts for
+  signed/floating-point numeric inputs (see `iec104_server/Iec104ConfigForm.tsx`)
+  and normalize disabled numeric fields on checkbox toggles so inactive fields
+  never trap submission.
 
 ## Frontend UI and interaction standards
 

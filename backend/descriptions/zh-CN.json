@@ -7,92 +7,28 @@
       "section": "configuration",
       "topic": "保存与应用",
       "text": "保存配置不会自动重启服务；点击“启动”或“重启并应用”后新配置才生效。",
-      "role_ids": [
-        "http_server",
-        "bfd_peer",
-        "dlt645_meter",
-        "rtp_receiver",
-        "rtcp_receiver",
-        "telnet_server",
-        "mqtt_sn_gateway",
-        "dns_server",
-        "mqtt_broker",
-        "iec104_server",
-        "iec101_slave",
-        "vxlan_arp_responder",
-        "igmp_member",
-        "mpls_icmp_echo_responder",
-        "profinet_target"
-      ]
+      "scope": "managed_services"
     },
     {
       "id": "shared.configuration.draft",
       "section": "configuration",
       "topic": "草稿保留",
       "text": "未保存的表单草稿在切换角色页面时会保留；刷新或关闭页面后以最近保存的配置为准。",
-      "role_ids": [
-        "http_server",
-        "bfd_peer",
-        "dlt645_meter",
-        "rtp_receiver",
-        "rtcp_receiver",
-        "telnet_server",
-        "mqtt_sn_gateway",
-        "dns_server",
-        "mqtt_broker",
-        "iec104_server",
-        "iec101_slave",
-        "vxlan_arp_responder",
-        "igmp_member",
-        "mpls_icmp_echo_responder",
-        "profinet_target"
-      ]
+      "scope": "managed_services"
     },
     {
       "id": "shared.connection.lifecycle",
       "section": "connection",
       "topic": "容器生命周期",
       "text": "管理服务停止或重启不会自动停止运行中的协议容器；整体清理请使用 plabctl stop-all。",
-      "role_ids": [
-        "http_server",
-        "bfd_peer",
-        "dlt645_meter",
-        "rtp_receiver",
-        "rtcp_receiver",
-        "telnet_server",
-        "mqtt_sn_gateway",
-        "dns_server",
-        "mqtt_broker",
-        "iec104_server",
-        "iec101_slave",
-        "vxlan_arp_responder",
-        "igmp_member",
-        "mpls_icmp_echo_responder",
-        "profinet_target"
-      ]
+      "scope": "managed_services"
     },
     {
       "id": "shared.runtime.logs",
       "section": "runtime",
       "topic": "实时日志",
       "text": "日志面板展示最近 200 行有界快照（含管理事件与容器输出）；关闭页面不会停止服务或验证任务。",
-      "role_ids": [
-        "http_server",
-        "bfd_peer",
-        "dlt645_meter",
-        "rtp_receiver",
-        "rtcp_receiver",
-        "telnet_server",
-        "mqtt_sn_gateway",
-        "dns_server",
-        "mqtt_broker",
-        "iec104_server",
-        "iec101_slave",
-        "vxlan_arp_responder",
-        "igmp_member",
-        "mpls_icmp_echo_responder",
-        "profinet_target"
-      ]
+      "scope": "managed_services"
     }
   ]
 }

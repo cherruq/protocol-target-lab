@@ -233,6 +233,16 @@ def check_guidance():
 
     for entry in shared["entries"]:
         validate(entry)
+        if "scope" in entry:
+            require(
+                entry["scope"] == "managed_services" and "role_ids" not in entry,
+                f"Invalid shared guidance scope: {entry['id']}",
+            )
+            require(
+                len(PUBLIC) >= 2 and len({OWNER[r] for r in PUBLIC}) >= 2,
+                f"Invalid shared guidance scope: {entry['id']}",
+            )
+            continue
         scopes = entry["role_ids"]
         require(len(scopes) == len(set(scopes)) >= 2 and set(scopes) <= set(PUBLIC) and
                 len({OWNER[r] for r in scopes}) >= 2,

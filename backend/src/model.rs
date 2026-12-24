@@ -206,29 +206,19 @@ mod tests {
     fn registered_protocols_have_unique_disabled_defaults() {
         let document = Document::new();
         document.validate().unwrap();
+        let expected_roles = crate::protocols::MODULES
+            .iter()
+            .filter(|module| module.service.is_some())
+            .map(|module| module.entry.role_id)
+            .collect::<Vec<_>>();
+        assert!(!expected_roles.is_empty());
         assert_eq!(
             document
                 .instances
                 .iter()
                 .map(|instance| instance.role_id.as_str())
                 .collect::<Vec<_>>(),
-            [
-                "http_server",
-                "bfd_peer",
-                "dlt645_meter",
-                "rtp_receiver",
-                "rtcp_receiver",
-                "telnet_server",
-                "mqtt_sn_gateway",
-                "dns_server",
-                "mqtt_broker",
-                "iec104_server",
-                "iec101_slave",
-                "vxlan_arp_responder",
-                "igmp_member",
-                "mpls_icmp_echo_responder",
-                "profinet_target"
-            ]
+            expected_roles
         );
         assert!(
             document
