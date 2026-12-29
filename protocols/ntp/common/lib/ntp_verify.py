@@ -6,14 +6,13 @@ from datetime import datetime, timezone
 import json
 import math
 import socket
-import struct
 import sys
 import time
 from typing import Any
 
 import ntplib
 
-from ntp_config import format_ref_id, validate_server_config
+from ntp_config import CHRONY_LOCAL_REF_ID, format_ref_id, validate_server_config
 
 NTP_EPOCH_DELTA = ntplib.NTP.NTP_DELTA
 NTP_HEADER_LEN = 48
@@ -22,12 +21,6 @@ NTP_HEADER_LEN = 48
 def _ntp_ts_to_iso(ntp_ts: float) -> str:
     unix_ts = ntplib.ntp_to_system_time(ntp_ts)
     return datetime.fromtimestamp(unix_ts, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
-
-
-def _encode_ntp_ts(ntp_ts: float) -> tuple[int, int]:
-    integ = int(ntp_ts)
-    frac = int(abs(ntp_ts - integ) * (1 << 32))
-    return integ, frac
 
 
 def query_ntp_once(host: str, port: int, version: int, timeout_s: float) -> dict[str, Any]:
@@ -46,12 +39,8 @@ def query_ntp_once(host: str, port: int, version: int, timeout_s: float) -> dict
     if remaining <= 0:
         raise TimeoutError(f"timed out resolving {host}:{port}")
 
-    sent_sys = time.time()
-    sent_ntp = ntplib.system_to_ntp_time(sent_sys)
-    sent_integ, sent_frac = _encode_ntp_ts(sent_ntp)
-    sent_exact = sent_integ + sent_frac / float(1 << 32)
-
-    query = ntplib.NTPPacket(version=version, mode=3, tx_timestamp=sent_exact)
+    sent_ntp = ntplib.system_to_ntp_time(time.time())
+    query = ntplib.NTPPacket(version=version, mode=3, tx_timestamp=sent_ntp)
     wire = query.to_data()
 
     with socket.socket(family, socket.SOCK_DGRAM) as sock:
@@ -79,9 +68,8 @@ def query_ntp_once(host: str, port: int, version: int, timeout_s: float) -> dict
     stats.from_data(data)
     stats.dest_timestamp = dest_ntp
 
-    # Extract raw 64-bit originate timestamp directly from wire bytes 24..32 for exact echo verification.
-    orig_integ, orig_frac = struct.unpack("!2I", data[24:32])
-    orig_matches = (orig_integ == sent_integ and orig_frac == sent_frac)
+    # Compare the exact 8 serialized transmit-timestamp wire bytes against the echoed originate field.
+    orig_matches = data[24:32] == wire[40:48]
 
     offset_ms = round(stats.offset * 1000.0, 3)
     delay_ms = round(stats.delay * 1000.0, 3)
@@ -103,7 +91,7 @@ def query_ntp_once(host: str, port: int, version: int, timeout_s: float) -> dict
         "ref_id": format_ref_id(int(stats.ref_id), int(stats.stratum)),
         "ref_id_hex": f"0x{int(stats.ref_id):08x}",
         "orig_timestamp": stats.orig_timestamp,
-        "sent_tx_timestamp": sent_exact,
+        "sent_tx_timestamp": sent_ntp,
         "orig_matches": orig_matches,
         "recv_timestamp": stats.recv_timestamp,
         "tx_timestamp_raw": stats.tx_timestamp,
@@ -126,6 +114,8 @@ def _validate_reply(reply: dict[str, Any], expected_version: int, expected_strat
         errors.append(f"expected version {expected_version}, got {reply['version']}")
     if reply["stratum"] != expected_stratum:
         errors.append(f"expected stratum {expected_stratum}, got {reply['stratum']}")
+    if reply["ref_id"] != CHRONY_LOCAL_REF_ID:
+        errors.append(f"expected local RefID {CHRONY_LOCAL_REF_ID}, got {reply['ref_id']}")
     if reply["leap"] == 3:
         errors.append("leap indicator is 3 (unsynchronized)")
     if not reply["orig_matches"]:

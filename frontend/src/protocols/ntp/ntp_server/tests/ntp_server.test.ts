@@ -13,7 +13,6 @@ const validBase: NtpServerConfig = {
   stratum: 2,
   allow_cidr: "0.0.0.0/0",
   ratelimit_enabled: false,
-  reference_id: "LOCL",
 };
 
 test("ntp server config validation accepts valid defaults and rejects invalid fields", () => {
@@ -28,7 +27,6 @@ test("ntp server config validation accepts valid defaults and rejects invalid fi
       stratum: 15,
       allow_cidr: "192.168.1.0/24",
       ratelimit_enabled: true,
-      reference_id: "GPS1",
     }),
   );
 
@@ -42,9 +40,6 @@ test("ntp server config validation accepts valid defaults and rejects invalid fi
     { ...validBase, allow_cidr: "0.0.0.0" },
     { ...validBase, allow_cidr: "10.0.0.0/33" },
     { ...validBase, allow_cidr: "0.0.0.0/0\nallow all" },
-    { ...validBase, reference_id: "" },
-    { ...validBase, reference_id: "locl" },
-    { ...validBase, reference_id: "ABCDE" },
   ]) {
     assert.throws(() => validateNtpServerConfig(bad));
   }

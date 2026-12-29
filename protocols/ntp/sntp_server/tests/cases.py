@@ -8,7 +8,6 @@ def configurations():
         "stratum": 2,
         "allow_cidr": "0.0.0.0/0",
         "ratelimit_enabled": False,
-        "reference_id": "LOCL",
     }
     yield "sntp_ratelimited_stratum3", {
         "bind_ip": "127.0.0.1",
@@ -16,7 +15,6 @@ def configurations():
         "stratum": 3,
         "allow_cidr": "127.0.0.0/8",
         "ratelimit_enabled": True,
-        "reference_id": "SNTP",
     }
 
 

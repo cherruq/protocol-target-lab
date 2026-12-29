@@ -30,7 +30,8 @@ type NtpConnection = {
   stratum: number;
   allow_cidr: string;
   ratelimit_enabled: boolean;
-  reference_id: string;
+  ref_id: string;
+  ref_id_hex: string;
   commands: string[];
   notes: string[];
 };
@@ -117,7 +118,6 @@ export default function NtpServerWorkspace({
     endpoint?.stratum,
     endpoint?.allow_cidr,
     endpoint?.ratelimit_enabled,
-    endpoint?.reference_id,
   ]);
 
   return (
@@ -244,8 +244,8 @@ export default function NtpServerWorkspace({
                 <code>{connection.base_url}</code>
                 <span>
                   {connection.rfc} · Stratum <code>{connection.stratum}</code> ·
-                  allow <code>{connection.allow_cidr}</code> · RefID{" "}
-                  <code>{connection.reference_id}</code>
+                  allow <code>{connection.allow_cidr}</code> · 固定 RefID{" "}
+                  <code>{connection.ref_id}</code> ({connection.ref_id_hex})
                 </span>
               </p>
               <ul className="ntp-commands">

@@ -11,7 +11,8 @@ use std::net::Ipv4Addr;
 
 pub const MIN_STRATUM: u8 = 1;
 pub const MAX_STRATUM: u8 = 15;
-pub const MAX_REFID_LEN: usize = 4;
+pub const CHRONY_LOCAL_REF_ID: &str = "127.127.1.1";
+pub const CHRONY_LOCAL_REF_ID_HEX: &str = "0x7F7F0101";
 
 #[derive(Clone, Copy, Debug)]
 pub struct NtpServerSpec {
@@ -41,7 +42,6 @@ pub struct NtpServerConfig {
     pub stratum: u8,
     pub allow_cidr: String,
     pub ratelimit_enabled: bool,
-    pub reference_id: String,
 }
 
 #[derive(Deserialize)]
@@ -52,7 +52,6 @@ struct NtpServerPatch {
     stratum: Option<u8>,
     allow_cidr: Option<String>,
     ratelimit_enabled: Option<bool>,
-    reference_id: Option<String>,
 }
 
 impl NtpServerConfig {
@@ -63,7 +62,6 @@ impl NtpServerConfig {
             stratum: 2,
             allow_cidr: "0.0.0.0/0".into(),
             ratelimit_enabled: false,
-            reference_id: "LOCL".into(),
         }
     }
 
@@ -101,7 +99,6 @@ impl NtpServerConfig {
             )));
         }
         validate_allow_cidr(&self.allow_cidr)?;
-        validate_reference_id(&self.reference_id)?;
         Ok(())
     }
 
@@ -132,9 +129,6 @@ impl NtpServerConfig {
         }
         if let Some(v) = patch.ratelimit_enabled {
             next.ratelimit_enabled = v;
-        }
-        if let Some(v) = patch.reference_id {
-            next.reference_id = v;
         }
         next.validate()?;
         Ok(next)
@@ -201,20 +195,6 @@ pub fn validate_allow_cidr(value: &str) -> Result<(Ipv4Addr, u8)> {
     Ok((ip, prefix))
 }
 
-pub fn validate_reference_id(value: &str) -> Result<()> {
-    if value.is_empty()
-        || value.len() > MAX_REFID_LEN
-        || !value
-            .bytes()
-            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
-    {
-        return Err(Failure::invalid_input(
-            "config.reference_id: must be 1 to 4 uppercase ASCII letters or digits (^[A-Z0-9]{1,4}$)",
-        ));
-    }
-    Ok(())
-}
-
 pub fn schema(spec: &NtpServerSpec) -> Value {
     json!({
         "type": "object",
@@ -240,18 +220,11 @@ pub fn schema(spec: &NtpServerSpec) -> Value {
             "allow_cidr": {
                 "type": "string",
                 "default": "0.0.0.0/0",
-                "description": "Allowed client IPv4 CIDR mapped to chrony allow directive"
+                "description": "Allowed client IPv4 CIDR mapped to chrony allow directive (local probe address is automatically allowed)"
             },
             "ratelimit_enabled": {
                 "type": "boolean",
                 "default": false
-            },
-            "reference_id": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": MAX_REFID_LEN,
-                "pattern": "^[A-Z0-9]{1,4}$",
-                "default": "LOCL"
             }
         }
     })
@@ -282,8 +255,7 @@ pub fn describe(
             "port": 11230,
             "stratum": 2,
             "allow_cidr": "0.0.0.0/0",
-            "ratelimit_enabled": false,
-            "reference_id": "LOCL"
+            "ratelimit_enabled": false
         }),
         json!({"method": "ALL", "path": spec.path}),
     ))
@@ -317,7 +289,7 @@ pub fn connection(spec: &NtpServerSpec, config: &NtpServerConfig) -> Value {
             spec.rfc_label, config.bind_ip, config.port
         ),
         format!(
-            "local stratum {} · allow {} · ratelimit={} · reference_id={} (chronyd local mode emits wire RefID 127.127.1.1 / 0x7F7F0101)",
+            "local stratum {} · allow {} · ratelimit={} · fixed wire RefID {} ({})",
             config.stratum,
             config.allow_cidr,
             if config.ratelimit_enabled {
@@ -325,7 +297,8 @@ pub fn connection(spec: &NtpServerSpec, config: &NtpServerConfig) -> Value {
             } else {
                 "disabled"
             },
-            config.reference_id
+            CHRONY_LOCAL_REF_ID,
+            CHRONY_LOCAL_REF_ID_HEX
         ),
     ];
     json!({
@@ -337,7 +310,8 @@ pub fn connection(spec: &NtpServerSpec, config: &NtpServerConfig) -> Value {
         "stratum": config.stratum,
         "allow_cidr": config.allow_cidr,
         "ratelimit_enabled": config.ratelimit_enabled,
-        "reference_id": config.reference_id,
+        "ref_id": CHRONY_LOCAL_REF_ID,
+        "ref_id_hex": CHRONY_LOCAL_REF_ID_HEX,
         "commands": commands,
         "notes": notes
     })
@@ -376,15 +350,17 @@ mod tests {
                 "port": 11230,
                 "stratum": 4,
                 "allow_cidr": "10.0.0.0/8",
-                "ratelimit_enabled": true,
-                "reference_id": "GPS1"
+                "ratelimit_enabled": true
             }))
             .unwrap();
         assert_eq!(patched.port, 11230);
         assert_eq!(patched.stratum, 4);
         assert_eq!(patched.allow_cidr, "10.0.0.0/8");
         assert!(patched.ratelimit_enabled);
-        assert_eq!(patched.reference_id, "GPS1");
+
+        let conn = connection(&SAMPLE_SPEC, &patched);
+        assert_eq!(conn["ref_id"], CHRONY_LOCAL_REF_ID);
+        assert_eq!(conn["ref_id_hex"], CHRONY_LOCAL_REF_ID_HEX);
 
         for bad in [
             json!({"port": 0}),
@@ -398,10 +374,7 @@ mod tests {
             json!({"allow_cidr": "0.0.0.0/33"}),
             json!({"allow_cidr": "0.0.0.0/0\nallow all"}),
             json!({"allow_cidr": "0.0.0.0/0 "}),
-            json!({"reference_id": ""}),
-            json!({"reference_id": "locl"}),
-            json!({"reference_id": "ABCDE"}),
-            json!({"reference_id": "A B"}),
+            json!({"reference_id": "LOCL"}),
             json!({"unknown": 1}),
         ] {
             assert!(base.patch(bad.clone()).is_err(), "{bad}");

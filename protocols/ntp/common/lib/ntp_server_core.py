@@ -11,7 +11,7 @@ import sys
 import tempfile
 from typing import Any
 
-from ntp_config import render_chrony_conf, validate_server_config
+from ntp_config import CHRONY_LOCAL_REF_ID, render_chrony_conf, validate_server_config
 
 CHRONY_VERSION = "4.9"
 DEFAULT_CHRONYD = "/usr/local/sbin/chronyd"
@@ -69,7 +69,7 @@ def run_daemon(profile: str, raw_config: dict[str, Any], chronyd_path: str = DEF
                 stratum=cfg["stratum"],
                 allow_cidr=cfg["allow_cidr"],
                 ratelimit_enabled=cfg["ratelimit_enabled"],
-                reference_id=cfg["reference_id"],
+                ref_id=CHRONY_LOCAL_REF_ID,
             )
 
             proc = subprocess.Popen(

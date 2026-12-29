@@ -4,8 +4,10 @@ export type NtpServerConfig = {
   stratum: number;
   allow_cidr: string;
   ratelimit_enabled: boolean;
-  reference_id: string;
 };
+
+export const CHRONY_LOCAL_REF_ID = "127.127.1.1";
+export const CHRONY_LOCAL_REF_ID_HEX = "0x7F7F0101";
 
 export type NtpServerSpec = {
   displayName: string;
@@ -26,7 +28,6 @@ export const ntpCaseLabels: Record<string, string> = {
 
 const IPV4_RE = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 const CIDR_RE = /^(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})\/(\d{1,2})$/;
-const REFID_RE = /^[A-Z0-9]{1,4}$/;
 
 function isValidIpv4(value: string): number[] | null {
   if (!value || value.trim() !== value) return null;
@@ -69,8 +70,7 @@ export function isNtpServerConfig(value: unknown): value is NtpServerConfig {
     typeof cfg.port === "number" &&
     typeof cfg.stratum === "number" &&
     typeof cfg.allow_cidr === "string" &&
-    typeof cfg.ratelimit_enabled === "boolean" &&
-    typeof cfg.reference_id === "string"
+    typeof cfg.ratelimit_enabled === "boolean"
   );
 }
 
@@ -83,8 +83,7 @@ export function sameNtpServerConfig(
     left.port === right.port &&
     left.stratum === right.stratum &&
     left.allow_cidr === right.allow_cidr &&
-    left.ratelimit_enabled === right.ratelimit_enabled &&
-    left.reference_id === right.reference_id
+    left.ratelimit_enabled === right.ratelimit_enabled
   );
 }
 
@@ -112,11 +111,6 @@ export function validateNtpServerConfig(config: NtpServerConfig): void {
   if (typeof config.ratelimit_enabled !== "boolean") {
     throw new Error("限速开关必须为布尔值。");
   }
-  if (!REFID_RE.test(config.reference_id)) {
-    throw new Error(
-      "参考标识 reference_id 必须为 1 到 4 位大写 ASCII 字母或数字（例如 LOCL）。",
-    );
-  }
 }
 
 export function ntpDescription(
@@ -126,5 +120,5 @@ export function ntpDescription(
   const rate = config.ratelimit_enabled
     ? "限速开启（interval 1 burst 8）"
     : "限速关闭";
-  return `${spec.rfcLabel} · UDP ${config.bind_ip}:${config.port} · Stratum ${config.stratum} · allow ${config.allow_cidr} · ${rate} · RefID ${config.reference_id}`;
+  return `${spec.rfcLabel} · UDP ${config.bind_ip}:${config.port} · Stratum ${config.stratum} · allow ${config.allow_cidr} · ${rate} · RefID ${CHRONY_LOCAL_REF_ID} (${CHRONY_LOCAL_REF_ID_HEX})`;
 }

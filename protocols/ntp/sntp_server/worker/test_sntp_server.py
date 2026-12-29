@@ -96,7 +96,6 @@ class SntpServerTests(unittest.TestCase):
                 "stratum": 2,
                 "allow_cidr": "0.0.0.0/0",
                 "ratelimit_enabled": False,
-                "reference_id": "LOCL",
             }
         )
         conf = render_chrony_conf(cfg, profile="sntp", pidfile="/tmp/sntp.pid")
@@ -114,7 +113,6 @@ class SntpServerTests(unittest.TestCase):
                 "stratum": 2,
                 "allow_cidr": "0.0.0.0/0",
                 "ratelimit_enabled": False,
-                "reference_id": "LOCL",
             }
             self.assertTrue(check_health("127.0.0.1", responder.port, "sntp", cfg)["passed"])
             report = run_verification("127.0.0.1", responder.port, "sntp", "ALL", "sntp-udp", cfg)
@@ -131,7 +129,6 @@ class SntpServerTests(unittest.TestCase):
                 "stratum": 2,
                 "allow_cidr": "0.0.0.0/0",
                 "ratelimit_enabled": False,
-                "reference_id": "LOCL",
             }
             health = check_health("127.0.0.1", unsynced.port, "sntp", cfg)
             self.assertFalse(health["passed"])

@@ -13,7 +13,7 @@
     "id": "ntp.server.configuration",
     "section": "configuration",
     "topic": "监听端口、层数与访问控制",
-    "text": "支持配置监听地址 bind_ip、UDP 端口（默认标准端口 123，范围 1–65535）、本地层数 stratum（1–15）、允许网段 allow_cidr、限速开关 ratelimit_enabled（默认关闭以免干扰高频模糊测试）及目标参考标识 reference_id（1–4 位大写字母/数字）。",
+    "text": "支持配置监听地址 bind_ip、UDP 端口（默认标准端口 123，范围 1–65535）、本地层数 stratum（1–15）、允许网段 allow_cidr（自动放行本地健康探针地址）及限速开关 ratelimit_enabled（默认关闭以免干扰高频模糊测试）。本地参考模式下 chronyd 固定输出 RefID 127.127.1.1（0x7F7F0101）。",
     "role_ids": [
       "ntp_server",
       "sntp_server"

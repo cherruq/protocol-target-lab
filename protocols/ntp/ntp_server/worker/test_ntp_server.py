@@ -43,7 +43,6 @@ def base_config(**overrides: object) -> dict[str, object]:
         "stratum": 2,
         "allow_cidr": "0.0.0.0/0",
         "ratelimit_enabled": False,
-        "reference_id": "LOCL",
     }
     cfg.update(overrides)
     return cfg
@@ -52,11 +51,19 @@ def base_config(**overrides: object) -> dict[str, object]:
 class _LoopbackNtpResponder:
     """Minimal RFC 5905 UDP responder for unit-testing ntplib verification on host."""
 
-    def __init__(self, stratum: int = 2, leap: int = 0, mode: int = 4, corrupt_orig: bool = False):
+    def __init__(
+        self,
+        stratum: int = 2,
+        leap: int = 0,
+        mode: int = 4,
+        corrupt_orig: bool = False,
+        ref_id: int = 0x7F7F0101,
+    ):
         self.stratum = stratum
         self.leap = leap
         self.mode = mode
         self.corrupt_orig = corrupt_orig
+        self.ref_id = ref_id
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind(("127.0.0.1", 0))
         self.sock.settimeout(0.1)
@@ -90,7 +97,7 @@ class _LoopbackNtpResponder:
                 -20,
                 0,
                 0,
-                0x7F7F0101,
+                self.ref_id,
                 integ,
                 frac,
                 orig_i,
@@ -117,7 +124,6 @@ class NtpServerConfigTests(unittest.TestCase):
                 stratum=4,
                 allow_cidr="10.0.0.0/8",
                 ratelimit_enabled=True,
-                reference_id="GPS1",
             )
         )
         conf = render_chrony_conf(cfg, profile="ntp", pidfile="/tmp/c.pid")
@@ -126,8 +132,28 @@ class NtpServerConfigTests(unittest.TestCase):
         self.assertIn("cmdport 0\n", conf)
         self.assertIn("local stratum 4\n", conf)
         self.assertIn("allow 10.0.0.0/8\n", conf)
-        self.assertIn("allow 127.0.0.1/32\n", conf)
+        self.assertEqual(conf.count("allow 127.0.0.1/32\n"), 1)
         self.assertIn("ratelimit interval 1 burst 8\n", conf)
+
+        # Non-127.0.0.1 loopback bind_ip must allow both probe_addr and Linux default lo source 127.0.0.1/32
+        loopback2_conf = render_chrony_conf(
+            base_config(bind_ip="127.0.0.2", allow_cidr="192.168.1.0/24"),
+            profile="ntp",
+            pidfile="/tmp/c.pid",
+        )
+        self.assertIn("bindaddress 127.0.0.2\n", loopback2_conf)
+        self.assertIn("allow 192.168.1.0/24\n", loopback2_conf)
+        self.assertEqual(loopback2_conf.count("allow 127.0.0.2/32\n"), 1)
+        self.assertEqual(loopback2_conf.count("allow 127.0.0.1/32\n"), 1)
+
+        # Narrow allow_cidr matching 127.0.0.2/32 still adds 127.0.0.1/32 without duplicating 127.0.0.2/32
+        narrow_lo2 = render_chrony_conf(
+            base_config(bind_ip="127.0.0.2", allow_cidr="127.0.0.2/32"),
+            profile="ntp",
+            pidfile="/tmp/c.pid",
+        )
+        self.assertEqual(narrow_lo2.count("allow 127.0.0.2/32\n"), 1)
+        self.assertEqual(narrow_lo2.count("allow 127.0.0.1/32\n"), 1)
 
         # Default config omits ratelimit and does not duplicate probe allow
         default_conf = render_chrony_conf(base_config(), profile="ntp", pidfile="/tmp/c.pid")
@@ -148,11 +174,8 @@ class NtpServerConfigTests(unittest.TestCase):
             base_config(allow_cidr="0.0.0.0/33"),
             base_config(allow_cidr="0.0.0.0/0\nallow all"),
             base_config(ratelimit_enabled="false"),
-            base_config(reference_id=""),
-            base_config(reference_id="locl"),
-            base_config(reference_id="ABCDE"),
-            base_config(reference_id="AB\nC"),
             base_config(port=None),
+            {**base_config(), "reference_id": "LOCL"},
             {**base_config(), "extra": 1},
         ]:
             with self.assertRaises(ValueError, msg=str(bad)):
@@ -200,6 +223,14 @@ class NtpServerConfigTests(unittest.TestCase):
             self.assertIn("originate timestamp", health["error"])
         finally:
             bad_orig.close()
+
+        bad_refid = _LoopbackNtpResponder(stratum=2, ref_id=0x0A000001)
+        try:
+            health = check_health("127.0.0.1", bad_refid.port, "ntp", base_config(port=bad_refid.port, stratum=2))
+            self.assertFalse(health["passed"])
+            self.assertIn("127.127.1.1", health["error"])
+        finally:
+            bad_refid.close()
 
 
 if __name__ == "__main__":

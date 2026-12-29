@@ -94,27 +94,7 @@ export default function NtpConfigForm({
             spellCheck={false}
           />
           <span className="field-help">
-            IPv4 CIDR，如 0.0.0.0/0 或 192.168.1.0/24（映射到 chrony allow）。
-          </span>
-        </label>
-      </div>
-      <div className="field-row">
-        <label htmlFor={`ntp-refid-${spec.path}`}>
-          目标参考标识（reference_id）
-          <input
-            id={`ntp-refid-${spec.path}`}
-            value={config.reference_id}
-            maxLength={4}
-            onChange={(event) =>
-              onChange({ ...config, reference_id: event.target.value })
-            }
-            disabled={disabled}
-            required
-            autoComplete="off"
-            spellCheck={false}
-          />
-          <span className="field-help">
-            1～4 位大写 ASCII 字母或数字（默认 LOCL）；chronyd 本地层模式报文 RefID 为 127.127.1.1。
+            IPv4 CIDR，如 0.0.0.0/0 或 192.168.1.0/24（映射到 chrony allow；系统会自动放行本地健康探针与内置自检地址）。
           </span>
         </label>
       </div>

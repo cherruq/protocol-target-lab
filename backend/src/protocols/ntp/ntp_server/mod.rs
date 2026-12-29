@@ -188,8 +188,7 @@ mod tests {
                 "port": 11230,
                 "stratum": 4,
                 "allow_cidr": "10.0.0.0/8",
-                "ratelimit_enabled": true,
-                "reference_id": "GPS1"
+                "ratelimit_enabled": true
             }))
             .unwrap();
         save(&settings.config, &doc).unwrap();
@@ -211,6 +210,5 @@ mod tests {
         assert_eq!(config.0.stratum, 4);
         assert_eq!(config.0.allow_cidr, "10.0.0.0/8");
         assert!(config.0.ratelimit_enabled);
-        assert_eq!(config.0.reference_id, "GPS1");
     }
 }
