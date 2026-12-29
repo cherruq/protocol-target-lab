@@ -133,7 +133,7 @@ test("role status and kind labels distinguish running services from ready client
   assert.deepEqual(roleStatusDisplay("running"), { tone: "running", label: "运行中" });
   assert.deepEqual(roleStatusDisplay("sending"), { tone: "running", label: "发送中" });
   assert.deepEqual(roleStatusDisplay("starting"), { tone: "transition", label: "启动中" });
-  assert.deepEqual(roleStatusDisplay("ready"), { tone: "ready", label: "就绪" });
+  assert.deepEqual(roleStatusDisplay("ready"), { tone: "ready", label: "空闲" });
   assert.deepEqual(roleStatusDisplay("stopped"), { tone: "stopped", label: "已停止" });
   assert.deepEqual(roleStatusDisplay("environment-unavailable"), { tone: "error", label: "不可用" });
   assert.equal(roleKindLabel("service"), "服务端");

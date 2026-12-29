@@ -54,7 +54,7 @@ export function roleStatusDisplay(
     case "ready":
       return hasError
         ? { tone: "error", label: "异常" }
-        : { tone: "ready", label: "就绪" };
+        : { tone: "ready", label: "空闲" };
     case "stopped":
       return { tone: "stopped", label: "已停止" };
     case "unavailable":
