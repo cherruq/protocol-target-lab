@@ -112,6 +112,8 @@ export default function SmtpWorkspace({
     endpoint?.starttls_enabled,
     endpoint?.auth_mode,
     endpoint?.username,
+    endpoint?.max_message_bytes,
+    endpoint?.max_connections,
     endpoint?.response_mode,
   ]);
 

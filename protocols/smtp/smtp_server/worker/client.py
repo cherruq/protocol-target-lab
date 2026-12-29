@@ -236,15 +236,18 @@ def check_auth(
 
     def _open_ready() -> smtplib.SMTP:
         client, code, _ = connect_smtp(host, port, deadline)
-        if code != 220:
-            client.close()
-            raise ValueError(f"expected 220 banner, got {code}")
-        client.ehlo("auth-verifier.protocol-target-lab.test")
-        if starttls_enabled and client.has_extn("starttls"):
-            client._host = TLS_SERVER_NAME
-            client.starttls(context=make_client_tls_context())
+        try:
+            if code != 220:
+                raise ValueError(f"expected 220 banner, got {code}")
             client.ehlo("auth-verifier.protocol-target-lab.test")
-        return client
+            if starttls_enabled and client.has_extn("starttls"):
+                client._host = TLS_SERVER_NAME
+                client.starttls(context=make_client_tls_context())
+                client.ehlo("auth-verifier.protocol-target-lab.test")
+            return client
+        except Exception:
+            client.close()
+            raise
 
     def _bad_creds() -> dict[str, object]:
         client = _open_ready()
@@ -435,16 +438,18 @@ def check_limits(
 
     def _prepare_session() -> smtplib.SMTP:
         client, banner_code, _ = connect_smtp(host, port, deadline)
-        if banner_code != 220:
+        try:
+            if banner_code != 220:
+                raise ValueError(f"expected 220 banner, got {banner_code}")
+            client.ehlo("limits.protocol-target-lab.test")
+            if auth_mode == "required":
+                code, msg = auth_plain(client, username, password)
+                if code != 235:
+                    raise ValueError(f"required AUTH PLAIN failed: {code} {msg}")
+            return client
+        except Exception:
             client.close()
-            raise ValueError(f"expected 220 banner, got {banner_code}")
-        client.ehlo("limits.protocol-target-lab.test")
-        if auth_mode == "required":
-            code, msg = auth_plain(client, username, password)
-            if code != 235:
-                client.close()
-                raise ValueError(f"required AUTH PLAIN failed: {code} {msg}")
-        return client
+            raise
 
     declared_oversize = max_bytes + 1024
 

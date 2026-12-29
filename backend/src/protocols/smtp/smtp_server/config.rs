@@ -353,12 +353,14 @@ pub fn schema() -> Value {
             "username": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": MAX_CREDENTIAL_LEN
+                "maxLength": MAX_CREDENTIAL_LEN,
+                "pattern": "^[!-~]{1,64}$"
             },
             "password": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": MAX_CREDENTIAL_LEN
+                "maxLength": MAX_CREDENTIAL_LEN,
+                "pattern": "^[!-~]{1,64}$"
             },
             "max_message_bytes": {
                 "type": "integer",

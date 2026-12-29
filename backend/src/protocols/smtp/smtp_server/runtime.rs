@@ -9,9 +9,11 @@ use std::{
     time::Duration,
 };
 use tokio::{
-    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+    io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     net::TcpStream,
 };
+
+const MAX_REPLY_LINE_BYTES: usize = 8192;
 
 pub fn service_args(
     config: &SmtpConfig,
@@ -86,21 +88,34 @@ async fn read_smtp_reply<R: tokio::io::AsyncBufRead + Unpin>(
     let mut lines = Vec::new();
     let mut code = String::new();
     for _ in 0..32 {
-        let mut line = String::new();
-        let n = reader.read_line(&mut line).await?;
+        let mut raw = Vec::new();
+        let n = reader
+            .take((MAX_REPLY_LINE_BYTES + 1) as u64)
+            .read_until(b'\n', &mut raw)
+            .await?;
         if n == 0 {
             bail!("SMTP readiness closed connection unexpectedly");
         }
+        if raw.len() > MAX_REPLY_LINE_BYTES {
+            bail!("SMTP readiness reply line exceeded {MAX_REPLY_LINE_BYTES} bytes");
+        }
+        let line = String::from_utf8(raw).context("SMTP readiness reply was not valid UTF-8")?;
         let trimmed = line.trim_end_matches(['\r', '\n']);
-        if trimmed.len() < 4 {
-            bail!("SMTP readiness received malformed reply line: {trimmed}");
+        let bytes = trimmed.as_bytes();
+        if bytes.len() < 4
+            || !bytes[..3].iter().all(u8::is_ascii_digit)
+            || !matches!(bytes[3], b' ' | b'-')
+        {
+            bail!("SMTP readiness received malformed reply line");
         }
         let line_code = &trimmed[..3];
         if code.is_empty() {
             code = line_code.to_string();
+        } else if line_code != code {
+            bail!("SMTP readiness received inconsistent reply codes ({code} vs {line_code})");
         }
         lines.push(trimmed.to_string());
-        if trimmed.as_bytes()[3] == b' ' {
+        if bytes[3] == b' ' {
             return Ok((code, lines));
         }
     }
@@ -154,6 +169,9 @@ async fn probe_with_client(
     before: &Value,
     expected: &ProtocolConfig,
 ) -> Result<()> {
+    // Redact password before passing --config-json to --health (health probe never uses password).
+    let mut health_config = config.clone();
+    health_config.password = "[REDACTED]".into();
     let args = vec![
         "exec".into(),
         source_id.into(),
@@ -166,7 +184,7 @@ async fn probe_with_client(
         "--path".into(),
         PATH.into(),
         "--config-json".into(),
-        serde_json::to_string(config)?,
+        serde_json::to_string(&health_config)?,
         "--health".into(),
     ];
     let output = tokio::time::timeout(Duration::from_secs(4), command(&args))
@@ -496,5 +514,32 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[tokio::test]
+    async fn read_smtp_reply_handles_multiline_non_ascii_and_bounds_without_panicking() {
+        let mut ok_reader = BufReader::new(
+            &b"250-mail.protocol-target-lab.test\r\n250-SIZE 65536\r\n250 HELP\r\n"[..],
+        );
+        let (code, lines) = read_smtp_reply(&mut ok_reader).await.unwrap();
+        assert_eq!(code, "250");
+        assert_eq!(lines.len(), 3);
+
+        for invalid in [
+            &b"\xf0\x9f\x8e\x89\r\n"[..], // 4-byte non-ASCII UTF-8 (would panic if sliced blindly)
+            &b"\xc3\xa9\xc3\xa9\r\n"[..], // multibyte UTF-8 across byte 3
+            &b"\xff\xfe\xfd\xfc\r\n"[..], // invalid UTF-8
+            &b"250*bad\r\n"[..],          // invalid separator
+            &b"abc ok\r\n"[..],           // non-digit code
+            &b"250-first\r\n251 second\r\n"[..], // mismatched continuation code
+        ] {
+            let mut reader = BufReader::new(invalid);
+            assert!(read_smtp_reply(&mut reader).await.is_err());
+        }
+
+        let mut huge = vec![b'A'; MAX_REPLY_LINE_BYTES + 16];
+        huge.extend_from_slice(b"\r\n");
+        let mut huge_reader = BufReader::new(&huge[..]);
+        assert!(read_smtp_reply(&mut huge_reader).await.is_err());
     }
 }

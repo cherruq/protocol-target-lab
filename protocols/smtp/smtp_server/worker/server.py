@@ -238,23 +238,31 @@ class LabSMTP(SMTP):
         max_connections: int,
         **kwargs: Any,
     ) -> None:
-        self._active = active
-        self._max_connections = max_connections
-        self._rejected = False
+        self._lab_active = active
+        self._lab_max_connections = max_connections
+        self._lab_rejected = False
+        self._lab_connection_closed = False
         super().__init__(handler, **kwargs)
+
+    def _release_slot(self) -> None:
+        self._lab_active.discard(self)
 
     def connection_made(self, transport: asyncio.BaseTransport) -> None:
         # STARTTLS upgrades invoke connection_made a second time on the same protocol instance
         # once _original_transport is set; do not double-count or reject an active session.
         if self._original_transport is not None:
-            super().connection_made(transport)
+            try:
+                super().connection_made(transport)
+            except BaseException:
+                self._release_slot()
+                raise
             return
-        if len(self._active) >= self._max_connections:
-            self._rejected = True
+        if len(self._lab_active) >= self._lab_max_connections:
+            self._lab_rejected = True
             emit(
                 "connection_rejected",
                 reason="max_connections",
-                limit=self._max_connections,
+                limit=self._lab_max_connections,
                 peer=peer_info(transport.get_extra_info("peername")),
             )
             try:
@@ -263,15 +271,28 @@ class LabSMTP(SMTP):
             finally:
                 transport.close()
             return
-        self._rejected = False
-        self._active.add(self)
-        super().connection_made(transport)
+        self._lab_rejected = False
+        self._lab_connection_closed = False
+        self._lab_active.add(self)
+        try:
+            super().connection_made(transport)
+        except BaseException:
+            self._release_slot()
+            raise
+        # Guard against Python 3.12 SSLProtocol failing a STARTTLS handshake before STATE_CON_MADE
+        # without invoking LabSMTP.connection_lost: always release the slot when _handle_client ends.
+        handler_task = getattr(self, "_handler_coroutine", None)
+        if handler_task is not None:
+            handler_task.add_done_callback(lambda _task: self._release_slot())
 
     def connection_lost(self, error: Exception | None) -> None:
-        self._active.discard(self)
-        if self._rejected:
-            return
-        super().connection_lost(error)
+        try:
+            if self._lab_rejected or self._lab_connection_closed:
+                return
+            self._lab_connection_closed = True
+            super().connection_lost(error)
+        finally:
+            self._release_slot()
 
 
 def aiosmtpd_version() -> str:

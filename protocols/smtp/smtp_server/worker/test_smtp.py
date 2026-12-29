@@ -211,6 +211,67 @@ class SmtpLoopbackTests(unittest.TestCase):
             finally:
                 smtp_client.close_quietly(c1)
 
+            # Verify slot is promptly reusable after closing c1.
+            c_reuse, code_reuse, _ = smtp_client.connect_smtp(
+                "127.0.0.1", srv.port, time.monotonic() + 5
+            )
+            self.assertEqual(code_reuse, 220)
+            smtp_client.close_quietly(c_reuse)
+
+    def test_aborted_starttls_handshake_releases_connection_slot_promptly(self) -> None:
+        cfg = base_config(starttls_enabled=True, max_connections=1)
+
+        def read_smtp_reply(sock: socket.socket) -> bytes:
+            buf = b""
+            while True:
+                chunk = sock.recv(4096)
+                if not chunk:
+                    break
+                buf += chunk
+                lines = buf.split(b"\r\n")
+                if (
+                    len(lines) >= 2
+                    and lines[-1] == b""
+                    and len(lines[-2]) >= 4
+                    and lines[-2][3:4] == b" "
+                ):
+                    break
+            return buf
+
+        with RunningLoopbackServer(cfg) as srv:
+            # Scenario A: send non-TLS garbage after 220 Ready to start TLS and close.
+            for payload in (b"NOT-TLS-GARBAGE\r\n", b""):
+                with socket.create_connection(("127.0.0.1", srv.port), timeout=2.0) as bad:
+                    self.assertTrue(read_smtp_reply(bad).startswith(b"220"))
+                    bad.sendall(b"EHLO abort.protocol-target-lab.test\r\n")
+                    self.assertTrue(read_smtp_reply(bad).startswith(b"250"))
+                    bad.sendall(b"STARTTLS\r\n")
+                    self.assertTrue(read_smtp_reply(bad).startswith(b"220"))
+                    if payload:
+                        bad.sendall(payload)
+
+                # Subsequent normal SMTP connection must succeed promptly without waiting for timeout.
+                deadline = time.monotonic() + 2.0
+                succeeded = False
+                while time.monotonic() < deadline:
+                    try:
+                        c_ok, code_ok, _ = smtp_client.connect_smtp(
+                            "127.0.0.1", srv.port, time.monotonic() + 2.0
+                        )
+                        try:
+                            if code_ok == 220:
+                                self.assertEqual(c_ok.noop()[0], 250)
+                                succeeded = True
+                                break
+                        finally:
+                            smtp_client.close_quietly(c_ok)
+                    except (OSError, smtplib.SMTPException):
+                        time.sleep(0.05)
+                self.assertTrue(
+                    succeeded,
+                    f"slot was not released promptly after aborted STARTTLS (payload={payload!r})",
+                )
+
 
 if __name__ == "__main__":
     unittest.main()
