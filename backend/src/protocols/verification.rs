@@ -12,6 +12,7 @@ use super::{
     profinet::profinet_target::verification::ProfinetVerification,
     rtcp::rtcp_receiver::verification::RtcpVerification,
     rtp::rtp_receiver::verification::RtpVerification,
+    soap::soap_server::verification::SoapVerification,
     telnet::telnet_server::verification::TelnetVerification,
     vxlan::vxlan_arp_responder::verification::VxlanVerification,
 };
@@ -126,4 +127,5 @@ managed_verifications! {
     Igmp => IgmpVerification,
     Mpls => MplsVerification,
     Profinet => ProfinetVerification,
+    Soap => SoapVerification,
 }

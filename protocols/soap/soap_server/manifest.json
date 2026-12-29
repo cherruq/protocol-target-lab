@@ -1,0 +1,38 @@
+{
+  "role_id": "soap_server",
+  "implementation": "Python 标准库自实现（SOAP 1.1/1.2）",
+  "docs": [
+    "docs/soap.md"
+  ],
+  "tests": [
+    "tests/cases.py"
+  ],
+  "unit_tests": [
+    "worker/test_soap.py"
+  ],
+  "worker": [
+    "worker/client.py",
+    "worker/server.py",
+    "worker/soap_protocol.py"
+  ],
+  "image": {
+    "key": "PLAB_SOAP_IMAGE",
+    "reference": "protocol-target-lab/soap:0.1.0",
+    "labels": {
+      "soap-response-schema": "1",
+      "soap-client-schema": "1",
+      "tls-scenarios": "1"
+    },
+    "context": [
+      "image/base-image.lock",
+      "image/dependencies.lock.json"
+    ],
+    "shared": [
+      "LICENSE",
+      "shared/tls/lab.crt",
+      "shared/tls/lab.key"
+    ],
+    "image_id": "soap_server_runtime"
+  },
+  "matrix": "tests/cases.py"
+}

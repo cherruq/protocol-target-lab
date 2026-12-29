@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "image": "protocol-target-lab/soap:0.1.0",
+  "base_image": "python:3.12-slim-bookworm@sha256:e697c81897302a4c4333bade000d98038fbb21eb064f8ee1fd42d02ebcd9d337",
+  "implementation": "Python standard library SOAP 1.1/1.2 + WSDL 1.1 target with optional lab TLS listener",
+  "runtime_dependencies": [],
+  "new_external_sources": [],
+  "source_license": "MIT",
+  "public_transport": "HTTP (default 8080) and optional HTTPS (default 8443); host-network bind to configured IPv4 and ports"
+}

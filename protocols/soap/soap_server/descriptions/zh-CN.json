@@ -1,0 +1,110 @@
+[
+  {
+    "id": "soap.overview.summary",
+    "section": "overview",
+    "topic": "协议能力与范围",
+    "text": "基于 Python 标准库实现的 SOAP 1.1/1.2 与 WSDL 1.1 目标服务，支持确定性操作 Ping、Echo、Add 与可切换的异常响应模式（normal / soap_fault / http_error / malformed_xml），并可选启用共享实验证书的 HTTPS 监听。XML 解析默认严格拒绝 DOCTYPE/ENTITY（防止 XXE）并限制报文大小与节点深度。"
+  },
+  {
+    "id": "soap.configuration.endpoint",
+    "section": "configuration",
+    "topic": "监听地址、端口与 TLS",
+    "text": "bind_ip 须为单播 IPv4 或 0.0.0.0，HTTP 端口范围 1～65535（默认 8080）。启用 tls_enabled 后同时在 tls_port（默认 8443，须与 HTTP 端口不同）开启 TLS 1.2+ 监听，使用仓库共享实验证书（CN/SAN 为 protocol-target-lab.test）。若端口小于 1024，容器以最小权限（--cap-drop ALL --cap-add NET_BIND_SERVICE）绑定特权端口。"
+  },
+  {
+    "id": "soap.configuration.protocol",
+    "section": "configuration",
+    "topic": "服务路径、SOAP 版本与响应模式",
+    "text": "service_path 为以 / 开头且仅含安全 ASCII 路径段的 SOAP 端点（默认 /soap），同时在 GET <service_path>?wsdl 与 GET /wsdl 提供 WSDL 1.1 文档。soap_version 控制接受的封装版本（1.1、1.2 或 both）；response_mode 可切换为 normal、soap_fault、http_error（503）或 malformed_xml，便于测试客户端容错与解析边界。"
+  },
+  {
+    "id": "soap.configuration.limits",
+    "section": "configuration",
+    "topic": "并发与请求体上限",
+    "text": "max_connections 限制 HTTP 与 HTTPS 共享的当前并发连接数（1～128，默认 32）；max_body_bytes 限制单个 POST 报文大小（1024～1048576 字节，默认 65536），超限直接返回 HTTP 413。"
+  },
+  {
+    "id": "soap.connection.endpoints",
+    "section": "connection",
+    "topic": "SOAP / WSDL 接入与 CLI 调用",
+    "text": "外部客户端通过 GET http://<target-ip>:<port><service_path>?wsdl 获取 WSDL 1.1 描述，通过 POST http://<target-ip>:<port><service_path> 发送 SOAP 1.1（text/xml）或 SOAP 1.2（application/soap+xml）请求；启用 TLS 时同步提供 https://<target-ip>:<tls_port><service_path>。绑定 0.0.0.0 时请替换为宿主机实际可达 IP。"
+  },
+  {
+    "id": "soap.verification.scope",
+    "section": "verification",
+    "topic": "内置客户端测试",
+    "text": "内置独立客户端按当前生效配置执行校验：WSDL 校验描述文档与操作定义，SOAP11/SOAP12 分别校验 Ping、Echo、Add 与当前 response_mode 语义，FAULT 校验未知操作、畸形 XML、XXE/DOCTYPE 拒绝及版本不匹配 Fault，TLS 在启用 HTTPS 后校验实验 CA 证书握手与密文调用。ALL 自动执行当前配置适用的全部用例。"
+  },
+  {
+    "id": "soap.runtime.state",
+    "section": "runtime",
+    "topic": "运行态与日志边界",
+    "text": "SOAP 服务端为无状态请求响应目标，不持久化请求内容。服务标准输出采用有界 JSON 事件日志，仅记录操作名、SOAP 版本、HTTP 状态码、Fault 代码及截断后的报文十六进制摘要。"
+  },
+  {
+    "id": "soap.verification.case.wsdl",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "WSDL 1.1 文档发现",
+    "choice": {
+      "group": "case_labels",
+      "value": "WSDL"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "soap.verification.case.soap11",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "SOAP 1.1 操作集",
+    "choice": {
+      "group": "case_labels",
+      "value": "SOAP11"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "soap.verification.case.soap12",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "SOAP 1.2 操作集",
+    "choice": {
+      "group": "case_labels",
+      "value": "SOAP12"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "soap.verification.case.fault",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "SOAP Fault 与 XXE 拒绝",
+    "choice": {
+      "group": "case_labels",
+      "value": "FAULT"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "soap.verification.case.tls",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "HTTPS / TLS 1.2+ 验证",
+    "choice": {
+      "group": "case_labels",
+      "value": "TLS"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "soap.verification.case.all",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "全量适用验证",
+    "choice": {
+      "group": "case_labels",
+      "value": "ALL"
+    },
+    "ui_only": true
+  }
+]
