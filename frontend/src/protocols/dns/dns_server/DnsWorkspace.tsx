@@ -116,110 +116,112 @@ export default function DnsWorkspace({
 
   return (
     <div className="dns-workspace">
-      <section className="panel" aria-labelledby="dns-server-operations">
-        <div className="panel-heading">
-          <h2 id="dns-server-operations" tabIndex={-1}>
-            运行操作
-          </h2>
-          {status}
-        </div>
-        <div className="dns-panel-body">
-          <p className="dns-endpoint">
-            {endpoint ? (
-              <>
-                <code>
-                  {!endpoint.udp_enabled && !endpoint.tcp_enabled
-                    ? `tls://${endpoint.bind_ip}:${endpoint.tls_port ?? 1853}`
-                    : `dns://${endpoint.bind_ip}:${endpoint.port}`}
-                </code>
-                <span>
-                  dnsmasq 2.90 · {running ? "当前生效配置" : "下次启动配置"}
-                </span>
-              </>
-            ) : (
-              "接入地址待确认"
+      <div className="workspace-primary-row">
+        <section className="panel" aria-labelledby="dns-server-operations">
+          <div className="panel-heading">
+            <h2 id="dns-server-operations" tabIndex={-1}>
+              运行操作
+            </h2>
+            {status}
+          </div>
+          <div className="dns-panel-body">
+            <p className="dns-endpoint">
+              {endpoint ? (
+                <>
+                  <code>
+                    {!endpoint.udp_enabled && !endpoint.tcp_enabled
+                      ? `tls://${endpoint.bind_ip}:${endpoint.tls_port ?? 1853}`
+                      : `dns://${endpoint.bind_ip}:${endpoint.port}`}
+                  </code>
+                  <span>
+                    dnsmasq 2.90 · {running ? "当前生效配置" : "下次启动配置"}
+                  </span>
+                </>
+              ) : (
+                "接入地址待确认"
+              )}
+            </p>
+            {endpoint && (
+              <p className="field-help">{dnsDescription(endpoint)}</p>
             )}
-          </p>
-          {endpoint && (
-            <p className="field-help">{dnsDescription(endpoint)}</p>
-          )}
-          <div className="instance-actions">
-            <button
-              type="button"
-              className={!running && !dirty ? "button primary" : "button"}
-              disabled={locked || running}
-              onClick={() => onOperate("start")}
-            >
-              {busy === "start" ? "正在启动…" : "启动"}
-            </button>
-            <button
-              type="button"
-              className="button"
-              disabled={locked || instance.status === "stopped"}
-              onClick={() => onOperate("stop")}
-            >
-              {busy === "stop" ? "正在停止…" : "停止"}
-            </button>
-            <button
-              type="button"
-              className={
-                running && pending && !dirty ? "button primary" : "button"
-              }
-              disabled={locked}
-              onClick={() => onOperate("restart")}
-            >
-              {busy === "restart" ? "正在重启…" : "重启并应用"}
-            </button>
+            <div className="instance-actions">
+              <button
+                type="button"
+                className={!running && !dirty ? "button primary" : "button"}
+                disabled={locked || running}
+                onClick={() => onOperate("start")}
+              >
+                {busy === "start" ? "正在启动…" : "启动"}
+              </button>
+              <button
+                type="button"
+                className="button"
+                disabled={locked || instance.status === "stopped"}
+                onClick={() => onOperate("stop")}
+              >
+                {busy === "stop" ? "正在停止…" : "停止"}
+              </button>
+              <button
+                type="button"
+                className={
+                  running && pending && !dirty ? "button primary" : "button"
+                }
+                disabled={locked}
+                onClick={() => onOperate("restart")}
+              >
+                {busy === "restart" ? "正在重启…" : "重启并应用"}
+              </button>
+            </div>
+            {dirty && (
+              <p className="field-help">启动和重启使用上次保存的配置。</p>
+            )}
+            {instance.error && (
+              <p className="inline-error" role="alert">
+                {instance.error}
+              </p>
+            )}
           </div>
-          {dirty && (
-            <p className="field-help">启动和重启使用上次保存的配置。</p>
-          )}
-          {instance.error && (
-            <p className="inline-error" role="alert">
-              {instance.error}
-            </p>
-          )}
-        </div>
-      </section>
+        </section>
 
-      <section
-        className="panel config-panel"
-        aria-labelledby="dns-server-configuration"
-      >
-        <div className="panel-heading">
-          <h2 id="dns-server-configuration" tabIndex={-1}>
-            DNS 监听与静态记录
-          </h2>
-          <span className={`draft-label ${dirty ? "dirty" : ""}`}>
-            {configLabel}
-          </span>
-        </div>
-        <form onSubmit={onSave} noValidate>
-          <DnsConfigForm
-            config={draft}
-            onChange={onEdit}
-            disabled={locked}
-          />
-          {feedback && (
-            <p
-              className={`action-feedback ${feedback.kind}`}
-              role={feedback.kind === "error" ? "alert" : "status"}
-            >
-              {feedback.message}
-            </p>
-          )}
-          <div className="form-footer">
-            <p>保存只修改草稿配置；显式启动或重启后应用新的监听与记录设置。</p>
-            <button
-              type="submit"
-              className={dirty ? "button primary" : "button"}
-              disabled={locked}
-            >
-              {busy === "save" ? "正在保存…" : "保存配置"}
-            </button>
+        <section
+          className="panel config-panel"
+          aria-labelledby="dns-server-configuration"
+        >
+          <div className="panel-heading">
+            <h2 id="dns-server-configuration" tabIndex={-1}>
+              DNS 监听与静态记录
+            </h2>
+            <span className={`draft-label ${dirty ? "dirty" : ""}`}>
+              {configLabel}
+            </span>
           </div>
-        </form>
-      </section>
+          <form onSubmit={onSave} noValidate>
+            <DnsConfigForm
+              config={draft}
+              onChange={onEdit}
+              disabled={locked}
+            />
+            {feedback && (
+              <p
+                className={`action-feedback ${feedback.kind}`}
+                role={feedback.kind === "error" ? "alert" : "status"}
+              >
+                {feedback.message}
+              </p>
+            )}
+            <div className="form-footer">
+              <p>保存只修改草稿配置；显式启动或重启后应用新的监听与记录设置。</p>
+              <button
+                type="submit"
+                className={dirty ? "button primary" : "button"}
+                disabled={locked}
+              >
+                {busy === "save" ? "正在保存…" : "保存配置"}
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
 
       <section className="panel" aria-labelledby="dns-server-connection">
         <div className="panel-heading">

@@ -1,19 +1,9 @@
 .iec104-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   margin-bottom: 16px;
   min-width: 0;
-}
-
-.iec104-workspace > :first-child {
-  position: sticky;
-  top: 20px;
-}
-
-.iec104-workspace > :nth-child(n + 3) {
-  grid-column: 1 / -1;
 }
 
 .iec104-panel-body,
@@ -141,17 +131,6 @@
   margin: 0;
   overflow-x: auto;
   max-width: 100%;
-}
-
-@media (max-width: 1050px) {
-  .iec104-workspace {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .iec104-workspace > :first-child {
-    position: static;
-    top: auto;
-  }
 }
 
 @media (max-width: 650px) {

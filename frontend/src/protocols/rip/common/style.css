@@ -1,22 +1,12 @@
 .rip-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   margin-bottom: 16px;
   min-width: 0;
 }
 
-.rip-workspace > :first-child {
-  position: sticky;
-  top: 20px;
-}
-
-.rip-workspace > :nth-child(n + 3) {
-  grid-column: 1 / -1;
-}
-
-.rip-workspace > .panel,
+.rip-workspace .panel,
 .rip-workspace select,
 .rip-workspace textarea,
 .rip-workspace fieldset {
@@ -249,17 +239,6 @@
   overflow-x: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-@media (max-width: 1050px) {
-  .rip-workspace {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .rip-workspace > :first-child {
-    position: static;
-    top: auto;
-  }
 }
 
 @media (max-width: 650px) {

@@ -105,178 +105,180 @@ export default function HttpServerWorkspace({
 
   return (
     <div className="workspace-sections">
-      <section className="panel" aria-labelledby="http-server-operations">
-        <div className="panel-heading">
-          <h2 id="http-server-operations" tabIndex={-1}>
-            运行操作
-          </h2>
-          {status}
-        </div>
-        <p className="endpoint">
-          {endpoint ? (
-            <>
-              <code>
-                {endpoint.bind_ip}:{endpoint.port}
-              </code>
-              <span>
-                {endpoint.tls_enabled ? "HTTPS" : "HTTP"} ·{" "}
-                {running ? "当前生效配置" : "下次启动配置"}
-              </span>
-            </>
-          ) : (
-            "接入地址待确认"
-          )}
-        </p>
-        <p className="field-help">支持 {supportedMethods.join("、")}。</p>
-        <div className="instance-actions">
-          <button
-            type="button"
-            className={!running && !dirty ? "button primary" : "button"}
-            disabled={locked || running}
-            onClick={() => onOperate("start")}
-          >
-            {busy === "start" ? "正在启动…" : "启动"}
-          </button>
-          <button
-            type="button"
-            className="button"
-            disabled={locked || instance.status === "stopped"}
-            onClick={() => onOperate("stop")}
-          >
-            {busy === "stop" ? "正在停止…" : "停止"}
-          </button>
-          <button
-            type="button"
-            className={running && pending && !dirty ? "button primary" : "button"}
-            disabled={locked}
-            onClick={() => onOperate("restart")}
-          >
-            {busy === "restart" ? "正在重启…" : "重启并应用"}
-          </button>
-        </div>
-        {dirty && <p className="field-help">启动和重启使用上次保存的配置。</p>}
-        {instance.error && (
-          <p className="inline-error" role="alert">
-            {instance.error}
+      <div className="workspace-primary-row">
+        <section className="panel" aria-labelledby="http-server-operations">
+          <div className="panel-heading">
+            <h2 id="http-server-operations" tabIndex={-1}>
+              运行操作
+            </h2>
+            {status}
+          </div>
+          <p className="endpoint">
+            {endpoint ? (
+              <>
+                <code>
+                  {endpoint.bind_ip}:{endpoint.port}
+                </code>
+                <span>
+                  {endpoint.tls_enabled ? "HTTPS" : "HTTP"} ·{" "}
+                  {running ? "当前生效配置" : "下次启动配置"}
+                </span>
+              </>
+            ) : (
+              "接入地址待确认"
+            )}
           </p>
-        )}
-      </section>
-
-      <section
-        className="panel config-panel"
-        aria-labelledby="http-server-configuration"
-      >
-        <div className="panel-heading">
-          <h2 id="http-server-configuration" tabIndex={-1}>
-            配置
-          </h2>
-          <span className={`draft-label ${dirty ? "dirty" : ""}`}>
-            {configLabel}
-          </span>
-        </div>
-        <form onSubmit={onSave}>
-          <div className="field-row">
-            <label htmlFor="http-bind-ip">
-              绑定地址
-              <input
-                id="http-bind-ip"
-                value={draft.bind_ip}
-                disabled={locked}
-                autoComplete="off"
-                spellCheck={false}
-                onChange={(event) =>
-                  onEdit({ ...draft, bind_ip: event.target.value })
-                }
-              />
-            </label>
-            <label htmlFor="http-port">
-              端口
-              <input
-                id="http-port"
-                type="number"
-                min={1}
-                max={65535}
-                value={Number.isFinite(draft.port) ? draft.port : ""}
-                disabled={locked}
-                onChange={(event) =>
-                  onEdit({ ...draft, port: event.currentTarget.valueAsNumber })
-                }
-              />
-            </label>
-          </div>
-          <div className="field-row">
-            <label htmlFor="http-response-length">
-              响应长度（字节）
-              <input
-                id="http-response-length"
-                type="number"
-                min={0}
-                max={1048576}
-                value={
-                  Number.isFinite(draft.response_length)
-                    ? draft.response_length
-                    : ""
-                }
-                disabled={locked}
-                onChange={(event) =>
-                  onEdit({
-                    ...draft,
-                    response_length: event.currentTarget.valueAsNumber,
-                  })
-                }
-              />
-            </label>
-            <label htmlFor="http-response-mode">
-              响应模式
-              <select
-                id="http-response-mode"
-                value={draft.response_mode}
-                disabled={locked}
-                onChange={(event) =>
-                  onEdit({
-                    ...draft,
-                    response_mode: event.target
-                      .value as Config["response_mode"],
-                  })
-                }
-              >
-                <option value="fixed">固定内容</option>
-                <option value="random">每次随机</option>
-              </select>
-            </label>
-          </div>
-          <label className="intent-line" htmlFor="http-tls">
-            <input
-              id="http-tls"
-              type="checkbox"
-              checked={draft.tls_enabled}
-              disabled={locked}
-              onChange={(event) =>
-                onEdit({ ...draft, tls_enabled: event.target.checked })
-              }
-            />
-            使用 HTTPS
-          </label>
-          {feedback && (
-            <p
-              className={`action-feedback ${feedback.kind}`}
-              role={feedback.kind === "error" ? "alert" : "status"}
-            >
-              {feedback.message}
-            </p>
-          )}
-          <div className="form-footer">
-            <p>保存不会改变运行中的服务；重启后应用。</p>
+          <p className="field-help">支持 {supportedMethods.join("、")}。</p>
+          <div className="instance-actions">
             <button
-              type="submit"
-              className={dirty ? "button primary" : "button"}
-              disabled={locked}
+              type="button"
+              className={!running && !dirty ? "button primary" : "button"}
+              disabled={locked || running}
+              onClick={() => onOperate("start")}
             >
-              {busy === "save" ? "正在保存…" : "保存配置"}
+              {busy === "start" ? "正在启动…" : "启动"}
+            </button>
+            <button
+              type="button"
+              className="button"
+              disabled={locked || instance.status === "stopped"}
+              onClick={() => onOperate("stop")}
+            >
+              {busy === "stop" ? "正在停止…" : "停止"}
+            </button>
+            <button
+              type="button"
+              className={running && pending && !dirty ? "button primary" : "button"}
+              disabled={locked}
+              onClick={() => onOperate("restart")}
+            >
+              {busy === "restart" ? "正在重启…" : "重启并应用"}
             </button>
           </div>
-        </form>
-      </section>
+          {dirty && <p className="field-help">启动和重启使用上次保存的配置。</p>}
+          {instance.error && (
+            <p className="inline-error" role="alert">
+              {instance.error}
+            </p>
+          )}
+        </section>
+
+        <section
+          className="panel config-panel"
+          aria-labelledby="http-server-configuration"
+        >
+          <div className="panel-heading">
+            <h2 id="http-server-configuration" tabIndex={-1}>
+              配置
+            </h2>
+            <span className={`draft-label ${dirty ? "dirty" : ""}`}>
+              {configLabel}
+            </span>
+          </div>
+          <form onSubmit={onSave}>
+            <div className="field-row">
+              <label htmlFor="http-bind-ip">
+                绑定地址
+                <input
+                  id="http-bind-ip"
+                  value={draft.bind_ip}
+                  disabled={locked}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={(event) =>
+                    onEdit({ ...draft, bind_ip: event.target.value })
+                  }
+                />
+              </label>
+              <label htmlFor="http-port">
+                端口
+                <input
+                  id="http-port"
+                  type="number"
+                  min={1}
+                  max={65535}
+                  value={Number.isFinite(draft.port) ? draft.port : ""}
+                  disabled={locked}
+                  onChange={(event) =>
+                    onEdit({ ...draft, port: event.currentTarget.valueAsNumber })
+                  }
+                />
+              </label>
+            </div>
+            <div className="field-row">
+              <label htmlFor="http-response-length">
+                响应长度（字节）
+                <input
+                  id="http-response-length"
+                  type="number"
+                  min={0}
+                  max={1048576}
+                  value={
+                    Number.isFinite(draft.response_length)
+                      ? draft.response_length
+                      : ""
+                  }
+                  disabled={locked}
+                  onChange={(event) =>
+                    onEdit({
+                      ...draft,
+                      response_length: event.currentTarget.valueAsNumber,
+                    })
+                  }
+                />
+              </label>
+              <label htmlFor="http-response-mode">
+                响应模式
+                <select
+                  id="http-response-mode"
+                  value={draft.response_mode}
+                  disabled={locked}
+                  onChange={(event) =>
+                    onEdit({
+                      ...draft,
+                      response_mode: event.target
+                        .value as Config["response_mode"],
+                    })
+                  }
+                >
+                  <option value="fixed">固定内容</option>
+                  <option value="random">每次随机</option>
+                </select>
+              </label>
+            </div>
+            <label className="intent-line" htmlFor="http-tls">
+              <input
+                id="http-tls"
+                type="checkbox"
+                checked={draft.tls_enabled}
+                disabled={locked}
+                onChange={(event) =>
+                  onEdit({ ...draft, tls_enabled: event.target.checked })
+                }
+              />
+              使用 HTTPS
+            </label>
+            {feedback && (
+              <p
+                className={`action-feedback ${feedback.kind}`}
+                role={feedback.kind === "error" ? "alert" : "status"}
+              >
+                {feedback.message}
+              </p>
+            )}
+            <div className="form-footer">
+              <p>保存不会改变运行中的服务；重启后应用。</p>
+              <button
+                type="submit"
+                className={dirty ? "button primary" : "button"}
+                disabled={locked}
+              >
+                {busy === "save" ? "正在保存…" : "保存配置"}
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
 
       <section
         className="panel connection-panel"

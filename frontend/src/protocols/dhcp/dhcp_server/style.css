@@ -1,22 +1,12 @@
 .dhcp-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   margin-bottom: 16px;
   min-width: 0;
 }
 
-.dhcp-workspace > :first-child {
-  position: sticky;
-  top: 20px;
-}
-
-.dhcp-workspace > :nth-child(n + 3) {
-  grid-column: 1 / -1;
-}
-
-.dhcp-workspace > .panel,
+.dhcp-workspace .panel,
 .dhcp-workspace select,
 .dhcp-workspace fieldset {
   min-width: 0;
@@ -260,17 +250,6 @@
   overflow-x: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-@media (max-width: 1050px) {
-  .dhcp-workspace {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .dhcp-workspace > :first-child {
-    position: static;
-    top: auto;
-  }
 }
 
 @media (max-width: 650px) {

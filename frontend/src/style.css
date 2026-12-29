@@ -578,6 +578,44 @@ h1 {
   display: block;
 }
 
+/* Wrap Operations + Config in their own 2-column row so sticky Operations
+   stops at the bottom of the Config card and never overlaps full-width
+   Connection / Logs / Verification panels below. Do not flatten back into
+   a single grid with :nth-child(n + 3) full-span children. */
+.workspace-primary-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 16px;
+  align-items: start;
+  min-width: 0;
+}
+
+.workspace-primary-row.is-wide {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+}
+
+.workspace-primary-row > :first-child {
+  position: sticky;
+  top: 20px;
+}
+
+.workspace-primary-row > .panel {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 1050px) {
+  .workspace-primary-row,
+  .workspace-primary-row.is-wide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workspace-primary-row > :first-child {
+    position: static;
+    top: auto;
+  }
+}
+
 .panel {
   background: var(--surface);
   border: 1px solid var(--line);

@@ -1,19 +1,9 @@
 .ftp-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   margin-bottom: 16px;
   min-width: 0;
-}
-
-.ftp-workspace > :first-child {
-  position: sticky;
-  top: 20px;
-}
-
-.ftp-workspace > :nth-child(n + 3) {
-  grid-column: 1 / -1;
 }
 
 .ftp-panel-body,
@@ -106,17 +96,6 @@
 
 .ftp-wire {
   margin: 0;
-}
-
-@media (max-width: 1050px) {
-  .ftp-workspace {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .ftp-workspace > :first-child {
-    position: static;
-    top: auto;
-  }
 }
 
 @media (max-width: 650px) {

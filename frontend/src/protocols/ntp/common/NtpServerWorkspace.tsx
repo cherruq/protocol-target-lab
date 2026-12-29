@@ -123,112 +123,114 @@ export default function NtpServerWorkspace({
 
   return (
     <div className="ntp-workspace">
-      <section className="panel" aria-labelledby={`ntp-ops-${instance.id}`}>
-        <div className="panel-heading">
-          <h2 id={`ntp-ops-${instance.id}`} tabIndex={-1}>
-            运行操作
-          </h2>
-          {status}
-        </div>
-        <div className="ntp-panel-body">
-          <p className="ntp-endpoint">
-            {endpoint ? (
-              <>
-                <code>
-                  {spec.scheme}://{endpoint.bind_ip}:{endpoint.port}
-                </code>
-                <span>
-                  {spec.rfcLabel} · Stratum {endpoint.stratum} · allow{" "}
-                  {endpoint.allow_cidr} ·{" "}
-                  {endpoint.ratelimit_enabled ? "限速开" : "限速关"} ·{" "}
-                  {running ? "当前生效配置" : "下次启动配置"}
-                </span>
-              </>
-            ) : (
-              "接入地址待确认"
+      <div className="workspace-primary-row">
+        <section className="panel" aria-labelledby={`ntp-ops-${instance.id}`}>
+          <div className="panel-heading">
+            <h2 id={`ntp-ops-${instance.id}`} tabIndex={-1}>
+              运行操作
+            </h2>
+            {status}
+          </div>
+          <div className="ntp-panel-body">
+            <p className="ntp-endpoint">
+              {endpoint ? (
+                <>
+                  <code>
+                    {spec.scheme}://{endpoint.bind_ip}:{endpoint.port}
+                  </code>
+                  <span>
+                    {spec.rfcLabel} · Stratum {endpoint.stratum} · allow{" "}
+                    {endpoint.allow_cidr} ·{" "}
+                    {endpoint.ratelimit_enabled ? "限速开" : "限速关"} ·{" "}
+                    {running ? "当前生效配置" : "下次启动配置"}
+                  </span>
+                </>
+              ) : (
+                "接入地址待确认"
+              )}
+            </p>
+            {endpoint && (
+              <p className="field-help">{ntpDescription(spec, endpoint)}</p>
             )}
-          </p>
-          {endpoint && (
-            <p className="field-help">{ntpDescription(spec, endpoint)}</p>
-          )}
-          <div className="instance-actions">
-            <button
-              type="button"
-              className={!running && !dirty ? "button primary" : "button"}
-              disabled={locked || running}
-              onClick={() => onOperate("start")}
-            >
-              {busy === "start" ? "正在启动…" : "启动"}
-            </button>
-            <button
-              type="button"
-              className="button"
-              disabled={locked || instance.status === "stopped"}
-              onClick={() => onOperate("stop")}
-            >
-              {busy === "stop" ? "正在停止…" : "停止"}
-            </button>
-            <button
-              type="button"
-              className={
-                running && pending && !dirty ? "button primary" : "button"
-              }
-              disabled={locked}
-              onClick={() => onOperate("restart")}
-            >
-              {busy === "restart" ? "正在重启…" : "重启并应用"}
-            </button>
+            <div className="instance-actions">
+              <button
+                type="button"
+                className={!running && !dirty ? "button primary" : "button"}
+                disabled={locked || running}
+                onClick={() => onOperate("start")}
+              >
+                {busy === "start" ? "正在启动…" : "启动"}
+              </button>
+              <button
+                type="button"
+                className="button"
+                disabled={locked || instance.status === "stopped"}
+                onClick={() => onOperate("stop")}
+              >
+                {busy === "stop" ? "正在停止…" : "停止"}
+              </button>
+              <button
+                type="button"
+                className={
+                  running && pending && !dirty ? "button primary" : "button"
+                }
+                disabled={locked}
+                onClick={() => onOperate("restart")}
+              >
+                {busy === "restart" ? "正在重启…" : "重启并应用"}
+              </button>
+            </div>
+            {dirty && (
+              <p className="field-help">启动和重启使用上次保存的配置。</p>
+            )}
+            {instance.error && (
+              <p className="inline-error" role="alert">
+                {instance.error}
+              </p>
+            )}
           </div>
-          {dirty && (
-            <p className="field-help">启动和重启使用上次保存的配置。</p>
-          )}
-          {instance.error && (
-            <p className="inline-error" role="alert">
-              {instance.error}
-            </p>
-          )}
-        </div>
-      </section>
+        </section>
 
-      <section
-        className="panel config-panel"
-        aria-labelledby={`ntp-cfg-${instance.id}`}
-      >
-        <div className="panel-heading">
-          <h2 id={`ntp-cfg-${instance.id}`} tabIndex={-1}>
-            {spec.displayName} 配置
-          </h2>
-          <span className={`draft-label ${dirty ? "dirty" : ""}`}>
-            {configLabel}
-          </span>
-        </div>
-        <form onSubmit={onSave} noValidate>
-          <NtpConfigForm
-            spec={spec}
-            config={draft}
-            onChange={onEdit}
-            disabled={locked}
-          />
-          {feedback && (
-            <p
-              className={`action-feedback ${feedback.kind}`}
-              role={feedback.kind === "error" ? "alert" : "status"}
-            >
-              {feedback.message}
-            </p>
-          )}
-          <div className="form-footer">
-            <p>保存不会改变运行中的服务；重启后按新配置生效。</p>
-            <button
-              type="submit"
-              className={dirty ? "button primary" : "button"}
-              disabled={locked}
-            >
-              {busy === "save" ? "正在保存…" : "保存配置"}
-            </button>
+        <section
+          className="panel config-panel"
+          aria-labelledby={`ntp-cfg-${instance.id}`}
+        >
+          <div className="panel-heading">
+            <h2 id={`ntp-cfg-${instance.id}`} tabIndex={-1}>
+              {spec.displayName} 配置
+            </h2>
+            <span className={`draft-label ${dirty ? "dirty" : ""}`}>
+              {configLabel}
+            </span>
           </div>
-        </form>
-      </section>
+          <form onSubmit={onSave} noValidate>
+            <NtpConfigForm
+              spec={spec}
+              config={draft}
+              onChange={onEdit}
+              disabled={locked}
+            />
+            {feedback && (
+              <p
+                className={`action-feedback ${feedback.kind}`}
+                role={feedback.kind === "error" ? "alert" : "status"}
+              >
+                {feedback.message}
+              </p>
+            )}
+            <div className="form-footer">
+              <p>保存不会改变运行中的服务；重启后按新配置生效。</p>
+              <button
+                type="submit"
+                className={dirty ? "button primary" : "button"}
+                disabled={locked}
+              >
+                {busy === "save" ? "正在保存…" : "保存配置"}
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
 
       <section className="panel" aria-labelledby={`ntp-conn-${instance.id}`}>
         <div className="panel-heading">

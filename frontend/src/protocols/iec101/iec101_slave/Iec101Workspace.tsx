@@ -121,112 +121,114 @@ export default function Iec101Workspace({
 
   return (
     <div className="iec101-workspace">
-      <section className="panel" aria-labelledby="iec101-slave-operations">
-        <div className="panel-heading">
-          <h2 id="iec101-slave-operations" tabIndex={-1}>
-            运行操作
-          </h2>
-          {status}
-        </div>
-        <div className="iec101-panel-body">
-          <p className="iec101-endpoint">
-            {endpoint ? (
-              <>
-                <code>
-                  single tcp://{endpoint.bind_ip}:{endpoint.single.port} ·
-                  double tcp://{endpoint.bind_ip}:{endpoint.double.port}
-                </code>
-                <span>
-                  lib60870-C 2.4.1 原生双通道 PTY / TCP ·{" "}
-                  {running ? "当前生效双通道参数" : "下次启动双通道参数"}
-                </span>
-              </>
-            ) : (
-              "双通道接入地址待确认"
+      <div className="workspace-primary-row is-wide">
+        <section className="panel" aria-labelledby="iec101-slave-operations">
+          <div className="panel-heading">
+            <h2 id="iec101-slave-operations" tabIndex={-1}>
+              运行操作
+            </h2>
+            {status}
+          </div>
+          <div className="iec101-panel-body">
+            <p className="iec101-endpoint">
+              {endpoint ? (
+                <>
+                  <code>
+                    single tcp://{endpoint.bind_ip}:{endpoint.single.port} ·
+                    double tcp://{endpoint.bind_ip}:{endpoint.double.port}
+                  </code>
+                  <span>
+                    lib60870-C 2.4.1 原生双通道 PTY / TCP ·{" "}
+                    {running ? "当前生效双通道参数" : "下次启动双通道参数"}
+                  </span>
+                </>
+              ) : (
+                "双通道接入地址待确认"
+              )}
+            </p>
+            {endpoint && (
+              <p className="field-help">{iec101Description(endpoint)}</p>
             )}
-          </p>
-          {endpoint && (
-            <p className="field-help">{iec101Description(endpoint)}</p>
-          )}
-          <div className="instance-actions">
-            <button
-              type="button"
-              className={!running && !dirty ? "button primary" : "button"}
-              disabled={locked || running}
-              onClick={() => onOperate("start")}
-            >
-              {busy === "start" ? "正在启动…" : "启动"}
-            </button>
-            <button
-              type="button"
-              className="button"
-              disabled={locked || instance.status === "stopped"}
-              onClick={() => onOperate("stop")}
-            >
-              {busy === "stop" ? "正在停止…" : "停止"}
-            </button>
-            <button
-              type="button"
-              className={
-                running && pending && !dirty ? "button primary" : "button"
-              }
-              disabled={locked}
-              onClick={() => onOperate("restart")}
-            >
-              {busy === "restart" ? "正在重启…" : "重启并应用"}
-            </button>
+            <div className="instance-actions">
+              <button
+                type="button"
+                className={!running && !dirty ? "button primary" : "button"}
+                disabled={locked || running}
+                onClick={() => onOperate("start")}
+              >
+                {busy === "start" ? "正在启动…" : "启动"}
+              </button>
+              <button
+                type="button"
+                className="button"
+                disabled={locked || instance.status === "stopped"}
+                onClick={() => onOperate("stop")}
+              >
+                {busy === "stop" ? "正在停止…" : "停止"}
+              </button>
+              <button
+                type="button"
+                className={
+                  running && pending && !dirty ? "button primary" : "button"
+                }
+                disabled={locked}
+                onClick={() => onOperate("restart")}
+              >
+                {busy === "restart" ? "正在重启…" : "重启并应用"}
+              </button>
+            </div>
+            {dirty && (
+              <p className="field-help">启动和重启使用上次保存的配置。</p>
+            )}
+            {instance.error && (
+              <p className="inline-error" role="alert">
+                {instance.error}
+              </p>
+            )}
           </div>
-          {dirty && (
-            <p className="field-help">启动和重启使用上次保存的配置。</p>
-          )}
-          {instance.error && (
-            <p className="inline-error" role="alert">
-              {instance.error}
-            </p>
-          )}
-        </div>
-      </section>
+        </section>
 
-      <section
-        className="panel config-panel"
-        aria-labelledby="iec101-slave-configuration"
-      >
-        <div className="panel-heading">
-          <h2 id="iec101-slave-configuration" tabIndex={-1}>
-            双通道与遥信参数
-          </h2>
-          <span className={`draft-label ${dirty ? "dirty" : ""}`}>
-            {configLabel}
-          </span>
-        </div>
-        <form onSubmit={onSave} noValidate>
-          <Iec101ConfigForm
-            config={draft}
-            onChange={onEdit}
-            disabled={locked}
-          />
-          {feedback && (
-            <p
-              className={`action-feedback ${feedback.kind}`}
-              role={feedback.kind === "error" ? "alert" : "status"}
-            >
-              {feedback.message}
-            </p>
-          )}
-          <div className="form-footer">
-            <p>
-              保存只修改草稿配置；显式启动或重启后两个通道按同一份快照同时生效。
-            </p>
-            <button
-              type="submit"
-              className={dirty ? "button primary" : "button"}
-              disabled={locked}
-            >
-              {busy === "save" ? "正在保存…" : "保存配置"}
-            </button>
+        <section
+          className="panel config-panel"
+          aria-labelledby="iec101-slave-configuration"
+        >
+          <div className="panel-heading">
+            <h2 id="iec101-slave-configuration" tabIndex={-1}>
+              双通道与遥信参数
+            </h2>
+            <span className={`draft-label ${dirty ? "dirty" : ""}`}>
+              {configLabel}
+            </span>
           </div>
-        </form>
-      </section>
+          <form onSubmit={onSave} noValidate>
+            <Iec101ConfigForm
+              config={draft}
+              onChange={onEdit}
+              disabled={locked}
+            />
+            {feedback && (
+              <p
+                className={`action-feedback ${feedback.kind}`}
+                role={feedback.kind === "error" ? "alert" : "status"}
+              >
+                {feedback.message}
+              </p>
+            )}
+            <div className="form-footer">
+              <p>
+                保存只修改草稿配置；显式启动或重启后两个通道按同一份快照同时生效。
+              </p>
+              <button
+                type="submit"
+                className={dirty ? "button primary" : "button"}
+                disabled={locked}
+              >
+                {busy === "save" ? "正在保存…" : "保存配置"}
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
 
       <section className="panel" aria-labelledby="iec101-slave-connection">
         <div className="panel-heading">
