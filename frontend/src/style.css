@@ -312,9 +312,9 @@ input[type="number"] {
 }
 
 .subtle-pill.is-ready {
-  background: var(--ready-surface);
-  border-color: var(--ready-line);
-  color: var(--ready-text);
+  background: var(--neutral-surface);
+  border-color: var(--neutral-line);
+  color: var(--neutral-text);
 }
 
 .subtle-pill.is-error {
@@ -620,10 +620,7 @@ h1 {
   animation: pulse 1s infinite;
 }
 
-.status-dot.is-ready {
-  background: #2563eb;
-}
-
+.status-dot.is-ready,
 .status-dot.is-stopped,
 .status-dot.offline {
   background: #94a3b8;
@@ -643,10 +640,7 @@ h1 {
   box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.2);
 }
 
-.sidebar .status-dot.is-ready {
-  background: #60a5fa;
-}
-
+.sidebar .status-dot.is-ready,
 .sidebar .status-dot.is-stopped {
   background: #64748b;
 }
@@ -1918,9 +1912,6 @@ input[aria-invalid="true"] {
 .protocol-nav-state.is-transition {
   color: #fcd34d;
   font-weight: 600;
-}
-.protocol-nav-state.is-ready {
-  color: #93c5fd;
 }
 .protocol-nav-state.is-error {
   color: #fca5a5;
