@@ -1,6 +1,6 @@
 # Protocol Target Lab
 
-A local protocol workbench for **HTTP Server**, **HTTP Client**, **BFD Peer**, **DL/T645 Meter**, **RTP Receiver**, **RTCP Receiver**, **Telnet Server**, **MQTT-SN Gateway**, **DNS Server**, **MQTT Broker**, **IEC 104 Server**, **IEC 101 Slave**, **VXLAN ARP Responder**, **ARP Client**, **IGMP Member**, **MPLS ICMP Echo Responder**, **PROFINET DCP/PTCP Target**, and **SOAP Server**.
+A local protocol workbench for **HTTP Server**, **HTTP Client**, **BFD Peer**, **DL/T645 Meter**, **RTP Receiver**, **RTCP Receiver**, **Telnet Server**, **MQTT-SN Gateway**, **DNS Server**, **MQTT Broker**, **IEC 104 Server**, **IEC 101 Slave**, **VXLAN ARP Responder**, **ARP Client**, **IGMP Member**, **MPLS ICMP Echo Responder**, **PROFINET DCP/PTCP Target**, **SOAP Server**, and **SMTP Server**.
 The Rust manager serves a Web UI and the same JSON operations through `plabctl`.
 Each published protocol role is compiled in; a deployment cannot load plugins.
 Run the management endpoint on a controlled test network.
@@ -25,8 +25,9 @@ Run the management endpoint on a controlled test network.
 | [MPLS ICMP Echo Responder](protocols/mpls/mpls_icmp_echo_responder/docs/mpls.md) | Run a finite single-label MPLS (`0x8847`) to plain IPv4 (`0x0800`) ICMP Echo software target with 14 scenarios, private TCP 18089 observation, and layered L2/TX-boundary validation. |
 | [PROFINET DCP/PTCP Target](protocols/profinet/profinet_target/docs/profinet.md) | Run three concurrent PROFINET L2 identities (native `p-net 0.2.0` DCP with persistent store + software PTCP-N/F nodes with 11 FollowUp scenarios) on private owned bridges with TCP 18087 observation and 24-check verification. |
 | [SOAP Server](protocols/soap/soap_server/docs/soap.md) | Run a Python stdlib SOAP 1.1/1.2 + WSDL 1.1 target with deterministic `Ping`/`Echo`/`Add` operations, fault/error/malformed XML response modes, optional lab HTTPS, and independent validation. |
+| [SMTP Server](protocols/smtp/smtp_server/docs/smtp.md) | Run unmodified `aiosmtpd 1.4.6` over TCP with optional lab `STARTTLS`, `AUTH PLAIN`/`LOGIN`, configurable response modes, bounded in-memory sink, and independent `smtplib` validation. |
 
-The published IDs are `http_server`, `http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway`, `dns_server`, `mqtt_broker`, `iec104_server`, `iec101_slave`, `vxlan_arp_responder`, `arp_client`, `igmp_member`, `mpls_icmp_echo_responder`, `profinet_target` and `soap_server`.
+The published IDs are `http_server`, `http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway`, `dns_server`, `mqtt_broker`, `iec104_server`, `iec101_slave`, `vxlan_arp_responder`, `arp_client`, `igmp_member`, `mpls_icmp_echo_responder`, `profinet_target`, `soap_server` and `smtp_server`.
 The Web link `/?role_id=bfd_peer` selects the same role as
 `plabctl describe bfd_peer`. See the [release inventory](product.json)
 and [role development guide](docs/role-development.md). The three source

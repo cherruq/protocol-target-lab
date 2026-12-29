@@ -1,6 +1,6 @@
 Protocol Target Lab third-party source notes — protocol workers
 
-The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, DNS, MQTT, IEC 104, VXLAN, ARP Client, IGMP Member, MPLS ICMP Echo Responder, PROFINET DCP/PTCP Target, and SOAP Server Python workers,
+The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, DNS, MQTT, IEC 104, VXLAN, ARP Client, IGMP Member, MPLS ICMP Echo Responder, PROFINET DCP/PTCP Target, SOAP Server, and SMTP Server Python workers,
 and integration scripts are distributed under the accompanying MIT LICENSE.
 The IEC 101 native C wrapper (`protocols/iec101/iec101_slave/worker/native_slave.c`) is GPL-3.0-or-later as identified in its source; its Python supervisor, verification client, and optional local serial helper use MIT.
 The PROFINET native C thin application (`protocols/profinet/profinet_target/image/native/main.c`) is GPL-3.0-only as identified in its source; its Python supervisor, software PTCP implementation, verification client, and kernel identity probe use MIT.
@@ -279,3 +279,18 @@ SOAP runtime image:
   CPython/Debian base digest, which preserves CPython and OS notices in
   /usr/share/doc. Optional HTTPS reuses the repository's shared laboratory TLS
   certificate and key under shared/tls/.
+
+SMTP runtime image:
+  aiosmtpd 1.4.6 is Apache-2.0 licensed; atpublic 9.0.0 is Apache-2.0 licensed;
+  attrs 26.1.0 is MIT licensed. Complete original upstream source distributions
+  (sdists), hash-locked wheels, license and NOTICE texts, and exact dependency
+  hashes/URLs are preserved under protocols/smtp/smtp_server/image/third-party/
+  and inside the runtime image under /usr/share/doc/protocol-target-lab-smtp/.
+  protocols/smtp/smtp_server/image/ provides the offline multi-stage Dockerfile,
+  base-image.lock, requirements.lock, and dependencies.lock.json. Optional
+  STARTTLS reuses the repository's shared laboratory TLS certificate and key
+  under shared/tls/. The original Python worker wrapper and stdlib smtplib
+  verification client use MIT; base CPython and Debian OS packages retain their
+  own notices. These Python components run in the separate worker image, not in
+  the native manager binary; the Rust/Web license bundle index describes its
+  own closure.
