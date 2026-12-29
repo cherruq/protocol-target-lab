@@ -103,6 +103,22 @@
     {
       "protocol": "modbus",
       "role_id": "modbus_tcp_client"
+    },
+    {
+      "protocol": "ntp",
+      "role_id": "ntp_server"
+    },
+    {
+      "protocol": "ntp",
+      "role_id": "sntp_server"
+    },
+    {
+      "protocol": "ntp",
+      "role_id": "ntp_client"
+    },
+    {
+      "protocol": "ntp",
+      "role_id": "sntp_client"
     }
   ],
   "test_roles": [

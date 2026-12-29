@@ -1,0 +1,14 @@
+[
+  {
+    "id": "sntp_server.overview",
+    "section": "overview",
+    "topic": "RFC 4330 SNTPv4 服务端",
+    "text": "SNTP Server 基于同一离线编译的 chrony 4.9（chronyd -4 -d -x -U，cmdport 0）提供无状态本地层单播时间应答服务，标准默认 UDP 端口为 123，内置验证按 RFC 4330 校验模式 4、Stratum 1–15 与 Originate 时间戳回显。"
+  },
+  {
+    "id": "sntp_server.connection",
+    "section": "connection",
+    "topic": "外部 SNTP 客户端接入",
+    "text": "可使用嵌入式设备 SNTP 客户端、sntp 命令行工具、ntplib 或本平台的 SNTP Client 向目标 IP 与 UDP 端口发起模式 3（client）查询并接收模式 4（server）应答。"
+  }
+]

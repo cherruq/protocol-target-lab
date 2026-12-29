@@ -1,0 +1,20 @@
+{
+  "role_id": "ntp_client",
+  "implementation": "ntplib 0.4.0",
+  "image_id": "ntp_runtime",
+  "state_files": {
+    "last_form": "ntp_client.json"
+  },
+  "docs": [
+    "docs/ntp_client.md"
+  ],
+  "tests": [
+    "tests/cases.py"
+  ],
+  "unit_tests": [
+    "worker/test_ntp_client.py"
+  ],
+  "worker": [
+    "worker/run_ntp_query.py"
+  ]
+}

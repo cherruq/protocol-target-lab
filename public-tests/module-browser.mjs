@@ -53,12 +53,15 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(base);
   async function open(role) {
+    const escaped = role.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const button = page
       .getByRole("navigation")
-      .getByRole("button", { name: new RegExp(role.name) });
+      .getByRole("button", { name: new RegExp(`^${escaped}\\b`) });
     await button.waitFor({ state: "visible" });
     await button.click();
-    await page.getByRole("heading", { level: 1, name: role.name }).waitFor();
+    await page
+      .getByRole("heading", { level: 1, name: role.name, exact: true })
+      .waitFor();
   }
   const registered = Object.fromEntries(roles.map((r) => [r.role_id, r]));
   await open(registered["http_server"]);
