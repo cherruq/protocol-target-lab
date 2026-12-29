@@ -41,6 +41,31 @@ export const ripCaseLabels: Record<string, string> = {
 
 const MAX_PREVIEW_CHARS = 4096;
 const AUTH_PASSWORD_RE = /^[!-~]{1,16}$/;
+export const DEFAULT_RIP_AUTH_PASSWORD = "labripv2";
+
+export function validRipAuthPassword(pwd: string): boolean {
+  return (
+    AUTH_PASSWORD_RE.test(pwd) &&
+    !pwd.includes('"') &&
+    !pwd.includes("\\") &&
+    !pwd.includes(";")
+  );
+}
+
+export function normalizeAuthModeChange(
+  config: RipConfig,
+  nextMode: "none" | "plaintext",
+  savedPassword?: string,
+): RipConfig {
+  if (nextMode === "none" && !validRipAuthPassword(config.auth_password ?? "")) {
+    const fallback =
+      savedPassword && validRipAuthPassword(savedPassword)
+        ? savedPassword
+        : DEFAULT_RIP_AUTH_PASSWORD;
+    return { ...config, auth_mode: nextMode, auth_password: fallback };
+  }
+  return { ...config, auth_mode: nextMode };
+}
 
 export function parseIpv4(raw: string): number | null {
   if (raw !== raw.trim() || !raw) return null;
@@ -70,7 +95,7 @@ export function parseCidrStrict(raw: string): { network: number; prefix: number 
   const parts = raw.split("/");
   if (parts.length !== 2) return null;
   const ip = parseIpv4(parts[0]);
-  if (ip === null || !/^\d{1,2}$/.test(parts[1])) return null;
+  if (ip === null || !/^[1-9]\d?$/.test(parts[1])) return null;
   const prefix = Number(parts[1]);
   if (prefix < 1 || prefix > 32) return null;
   const mask = (0xffffffff << (32 - prefix)) >>> 0;
@@ -159,10 +184,12 @@ export function sameRipConfig(spec: RipSpec, a: RipConfig, b: RipConfig): boolea
   return true;
 }
 
-export function validateRipConfig(spec: RipSpec, config: RipConfig): string {
+export function validateRipConfig(spec: RipSpec, config: RipConfig): void {
   const subnet = parseSubnetCidr(config.subnet_cidr);
   if (!subnet) {
-    return "隔离网段须为 RFC 1918 私有 /24～/28 网络地址（主机位为 0）。";
+    throw new Error(
+      "隔离网段须为 RFC 1918 私有 /24～/28 网络地址（主机位为 0，不含前导零或正号）。",
+    );
   }
   const routerIp = parseIpv4(config.router_ip);
   if (
@@ -171,10 +198,12 @@ export function validateRipConfig(spec: RipSpec, config: RipConfig): string {
     routerIp === subnet.network ||
     routerIp === subnet.broadcast
   ) {
-    return `router_ip 须为 ${config.subnet_cidr} 内的有效主机地址。`;
+    throw new Error(`router_ip 须为 ${config.subnet_cidr} 内的有效主机地址。`);
   }
   if (routerIp === subnet.gateway) {
-    return `router_ip 不能与网桥保留网关 ${ipv4ToString(subnet.gateway)} 相同。`;
+    throw new Error(
+      `router_ip 不能与网桥保留网关 ${ipv4ToString(subnet.gateway)} 相同。`,
+    );
   }
   const peerIp = parseIpv4(config.peer_ip);
   if (
@@ -183,13 +212,15 @@ export function validateRipConfig(spec: RipSpec, config: RipConfig): string {
     peerIp === subnet.network ||
     peerIp === subnet.broadcast
   ) {
-    return `peer_ip 须为 ${config.subnet_cidr} 内的有效主机地址。`;
+    throw new Error(`peer_ip 须为 ${config.subnet_cidr} 内的有效主机地址。`);
   }
   if (peerIp === subnet.gateway) {
-    return `peer_ip 不能与网桥保留网关 ${ipv4ToString(subnet.gateway)} 相同。`;
+    throw new Error(
+      `peer_ip 不能与网桥保留网关 ${ipv4ToString(subnet.gateway)} 相同。`,
+    );
   }
   if (peerIp === routerIp) {
-    return "peer_ip 必须与 router_ip 不同。";
+    throw new Error("peer_ip 必须与 router_ip 不同。");
   }
 
   const routerId = parseIpv4(config.router_id);
@@ -201,7 +232,7 @@ export function validateRipConfig(spec: RipSpec, config: RipConfig): string {
     firstId === 127 ||
     firstId >= 224
   ) {
-    return "router_id 须为非零单播 IPv4 路由器标识。";
+    throw new Error("router_id 须为非零单播 IPv4 路由器标识。");
   }
 
   if (
@@ -209,17 +240,17 @@ export function validateRipConfig(spec: RipSpec, config: RipConfig): string {
     config.update_time < 2 ||
     config.update_time > 60
   ) {
-    return "update_time 须为 2～60 秒之间的整数。";
+    throw new Error("update_time 须为 2～60 秒之间的整数。");
   }
   if (
     !Number.isInteger(config.timeout_time) ||
     config.timeout_time < 10 ||
     config.timeout_time > 300
   ) {
-    return "timeout_time 须为 10～300 秒之间的整数。";
+    throw new Error("timeout_time 须为 10～300 秒之间的整数。");
   }
   if (config.timeout_time < config.update_time * 3) {
-    return "timeout_time 不能小于 update_time 的 3 倍。";
+    throw new Error("timeout_time 不能小于 update_time 的 3 倍。");
   }
 
   if (
@@ -227,51 +258,58 @@ export function validateRipConfig(spec: RipSpec, config: RipConfig): string {
     config.advertised_routes.length < 1 ||
     config.advertised_routes.length > 8
   ) {
-    return "advertised_routes 须包含 1～8 条有效 IPv4 路由前缀。";
+    throw new Error("advertised_routes 须包含 1～8 条有效 IPv4 路由前缀。");
   }
   const seen = new Set<string>();
   for (let i = 0; i < config.advertised_routes.length; i += 1) {
     const raw = config.advertised_routes[i];
     const parsed = parseCidrStrict(raw);
     if (!parsed) {
-      return `第 ${i + 1} 条通告路由“${raw}”不是严格 IPv4 CIDR（主机位须为 0）。`;
+      throw new Error(
+        `第 ${i + 1} 条通告路由“${raw}”不是严格 IPv4 CIDR（主机位须为 0，前缀长度不含前导零或正号）。`,
+      );
     }
     if (!isRoutableUnicastNet(parsed.network, parsed.prefix)) {
-      return `第 ${i + 1} 条通告路由“${raw}”须为可路由单播 IPv4 网段。`;
+      throw new Error(
+        `第 ${i + 1} 条通告路由“${raw}”须为可路由单播 IPv4 网段。`,
+      );
     }
-    if (cidrsOverlap(parsed.network, parsed.prefix, subnet.network, subnet.prefix)) {
-      return `第 ${i + 1} 条通告路由“${raw}”不得与隔离数据网段 ${config.subnet_cidr} 重叠。`;
+    if (
+      cidrsOverlap(parsed.network, parsed.prefix, subnet.network, subnet.prefix)
+    ) {
+      throw new Error(
+        `第 ${i + 1} 条通告路由“${raw}”不得与隔离数据网段 ${config.subnet_cidr} 重叠。`,
+      );
     }
     if (spec.ripVersion === 1) {
       const expected = classfulPrefixLen(parsed.network);
       if (expected === null || parsed.prefix !== expected) {
-        return `第 ${i + 1} 条通告路由“${raw}”不符合 RIPv1 有类掩码要求（A 类 /8、B 类 /16、C 类 /24）。`;
+        throw new Error(
+          `第 ${i + 1} 条通告路由“${raw}”不符合 RIPv1 有类掩码要求（A 类 /8、B 类 /16、C 类 /24）。`,
+        );
       }
     } else if (parsed.prefix < 8 || parsed.prefix > 30) {
-      return `第 ${i + 1} 条通告路由“${raw}”的前缀长度须在 /8～/30 范围内。`;
+      throw new Error(
+        `第 ${i + 1} 条通告路由“${raw}”的前缀长度须在 /8～/30 范围内。`,
+      );
     }
     const canonical = `${ipv4ToString(parsed.network)}/${parsed.prefix}`;
     if (seen.has(canonical)) {
-      return `通告路由包含重复前缀 ${canonical}。`;
+      throw new Error(`通告路由包含重复前缀 ${canonical}。`);
     }
     seen.add(canonical);
   }
 
   if (spec.supportsAuth) {
     if (config.auth_mode !== "none" && config.auth_mode !== "plaintext") {
-      return "auth_mode 须为 none 或 plaintext。";
+      throw new Error("auth_mode 须为 none 或 plaintext。");
     }
-    const pwd = config.auth_password ?? "";
-    if (
-      !AUTH_PASSWORD_RE.test(pwd) ||
-      pwd.includes('"') ||
-      pwd.includes("\\") ||
-      pwd.includes(";")
-    ) {
-      return "auth_password 须为 1～16 位可见 ASCII 字符，且不含空白、双引号、反斜杠或分号。";
+    if (!validRipAuthPassword(config.auth_password ?? "")) {
+      throw new Error(
+        "auth_password 须为 1～16 位可见 ASCII 字符，且不含空白、双引号、反斜杠或分号。",
+      );
     }
   }
-  return "";
 }
 
 export function ripDescription(spec: RipSpec, config: RipConfig): string {

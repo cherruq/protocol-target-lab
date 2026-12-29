@@ -433,20 +433,59 @@ mod tests {
             .patch(json!({"auth_mode": "plaintext", "auth_password": "SecretPass1"}))
             .unwrap()
             .to_common();
-        let mut r = json!({
+        let valid_report = json!({
             "protocol": "rip",
             "rip_version": 2,
+            "scope": "isolated dual-bridge owned-data-l2 RFC 2453 RIPv2 verification against real BIRD 2.20.1",
             "passed": true,
             "checks": [
-                {"name": "REQUEST_TABLE", "passed": true},
+                {"name": "REQUEST_TABLE", "passed": true, "request": {"expected_prefixes": ["10.99.1.0/26"]}},
                 {"name": "ROUTE_LEARN_WITHDRAW", "passed": true},
                 {"name": "VERSION_AND_MALFORMED", "passed": true},
-                {"name": "AUTH_REJECT", "passed": true}
+                {"name": "AUTH_REJECT", "passed": true, "request": {"auth_mode": "plaintext", "invalid_auth_sent": true}}
             ],
             "summary": {"total": 4, "passed": 4, "failed": 0, "tx_packets": 8, "rx_packets": 3}
         });
-        assert!(verification::validate_report(&SPEC, &authed, &r, "ALL").is_ok());
-        r["checks"][3]["leaked"] = json!("SecretPass1");
-        assert!(verification::validate_report(&SPEC, &authed, &r, "ALL").is_err());
+        assert!(verification::validate_report(&SPEC, &authed, &valid_report, "ALL").is_ok());
+
+        // Valid passwords matching fixed structural tokens must NOT trigger false positives.
+        for token_pwd in ["rip", "plaintext", "10", "true"] {
+            let cfg_tok = RipV2Config::default()
+                .patch(json!({"auth_mode": "plaintext", "auth_password": token_pwd}))
+                .unwrap()
+                .to_common();
+            assert!(
+                verification::validate_report(&SPEC, &cfg_tok, &valid_report, "ALL").is_ok(),
+                "false positive leak detection for password '{token_pwd}'"
+            );
+        }
+
+        // Actual secret leaks via password key, error field, or unexpected field MUST be rejected.
+        let mut leak_field = valid_report.clone();
+        leak_field["checks"][3]["leaked"] = json!("SecretPass1");
+        assert!(verification::validate_report(&SPEC, &authed, &leak_field, "ALL").is_err());
+
+        let mut leak_error = valid_report.clone();
+        leak_error["error"] = json!("unexpected failure involving SecretPass1");
+        assert!(verification::validate_report(&SPEC, &authed, &leak_error, "ALL").is_err());
+
+        let mut leak_key = valid_report.clone();
+        leak_key["checks"][3]["request"]["auth_password"] = json!("[REDACTED]");
+        assert!(verification::validate_report(&SPEC, &authed, &leak_key, "ALL").is_err());
+
+        // Non-canonical CIDR prefixes must be rejected.
+        let cfg = RipV2Config::default();
+        assert!(
+            cfg.patch(json!({"subnet_cidr": "10.240.52.0/024"}))
+                .is_err()
+        );
+        assert!(
+            cfg.patch(json!({"subnet_cidr": "10.240.52.0/+24"}))
+                .is_err()
+        );
+        assert!(
+            cfg.patch(json!({"advertised_routes": ["10.99.1.0/026"]}))
+                .is_err()
+        );
     }
 }

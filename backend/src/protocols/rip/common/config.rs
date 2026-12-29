@@ -94,6 +94,11 @@ pub fn parse_subnet_cidr(raw: &str) -> Result<ParsedSubnet> {
     let prefix: u8 = prefix_str
         .parse()
         .map_err(|_| Failure::invalid_input("config.subnet_cidr: invalid prefix length"))?;
+    if prefix.to_string() != prefix_str || ip.to_string() != ip_str {
+        return Err(Failure::invalid_input(
+            "config.subnet_cidr: must use canonical IPv4 CIDR notation without leading zeros or signs",
+        ));
+    }
     if !(24..=28).contains(&prefix) {
         return Err(Failure::invalid_input(
             "config.subnet_cidr: prefix length must be between /24 and /28",
@@ -301,6 +306,11 @@ impl RipCommonConfig {
                     "config.advertised_routes[{idx}]: invalid prefix length"
                 ))
             })?;
+            if prefix.to_string() != prefix_str || ip.to_string() != ip_str {
+                return Err(Failure::invalid_input(format!(
+                    "config.advertised_routes[{idx}]: must use canonical IPv4 CIDR notation without leading zeros or signs"
+                )));
+            }
             if prefix == 0 || prefix > 32 {
                 return Err(Failure::invalid_input(format!(
                     "config.advertised_routes[{idx}]: prefix length out of range"
@@ -665,17 +675,73 @@ pub fn validate_method(spec: &RipSpec, config: &RipCommonConfig, method: &str) -
     Ok(())
 }
 
+const STRUCTURAL_REPORT_KEYS: &[&str] = &[
+    "protocol",
+    "rip_version",
+    "passed",
+    "seconds",
+    "scope",
+    "name",
+    "auth_mode",
+    "invalid_auth_sent",
+    "auth_enabled",
+    "target",
+    "update_destination",
+    "synthetic_prefix",
+    "expected_prefixes",
+    "expected_next_hop",
+    "probe_prefix",
+    "wrong_version_prefix",
+    "command",
+    "command_name",
+    "version",
+    "auth_present",
+    "auth_type",
+    "prefix",
+    "netmask",
+    "next_hop",
+    "source",
+    "route_type",
+    "interface",
+    "since",
+];
+
+fn inspect_report_for_secret(value: &Value, secret: &str, parent_key: Option<&str>) -> Result<()> {
+    match value {
+        Value::Object(map) => {
+            for (k, v) in map {
+                if k.to_ascii_lowercase().contains("password") {
+                    bail!("RIP verification report unexpectedly contained password key '{k}'");
+                }
+                inspect_report_for_secret(v, secret, Some(k.as_str()))?;
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                inspect_report_for_secret(item, secret, parent_key)?;
+            }
+        }
+        Value::String(text) => {
+            let is_structural = parent_key.is_some_and(|k| STRUCTURAL_REPORT_KEYS.contains(&k));
+            if !is_structural && text.contains(secret) {
+                bail!(
+                    "RIP verification report leaked auth_password in field '{}'",
+                    parent_key.unwrap_or("<root>")
+                );
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
 pub fn require_no_secret_leak(
     spec: &RipSpec,
     config: &RipCommonConfig,
     report: &Value,
 ) -> Result<()> {
-    if spec.supports_auth
-        && config.auth_mode == "plaintext"
-        && !config.auth_password.is_empty()
-        && serde_json::to_string(report)?.contains(&config.auth_password)
-    {
-        bail!("RIP verification report unexpectedly contained plaintext auth_password");
+    if spec.supports_auth && config.auth_mode == "plaintext" && !config.auth_password.is_empty() {
+        inspect_report_for_secret(report, &config.auth_password, None)?;
     }
     Ok(())
 }

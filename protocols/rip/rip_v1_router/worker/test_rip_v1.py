@@ -12,6 +12,7 @@ _COMMON_LIB = _PROTOCOL_ROOT / "common" / "lib"
 if str(_COMMON_LIB) not in sys.path:
     sys.path.insert(0, str(_COMMON_LIB))
 
+from rip_verify import _pick_non_colliding_prefix
 from rip_wire import (
     CMD_REQUEST,
     CMD_RESPONSE,
@@ -68,6 +69,10 @@ class RipV1Tests(unittest.TestCase):
             base_v1_config(peer_ip="10.240.51.2"),
             base_v1_config(timeout_time=10, update_time=5),
             base_v1_config(subnet_cidr="8.8.8.0/24"),
+            base_v1_config(subnet_cidr="10.240.51.0/024"),
+            base_v1_config(subnet_cidr="10.240.51.0/+24"),
+            base_v1_config(advertised_routes=["192.168.101.0/024"]),
+            base_v1_config(advertised_routes=["192.168.101.0/+24"]),
             {**base_v1_config(), "auth_mode": "none"},
             {**base_v1_config(), "auth_password": "secret"},
         ]:
@@ -149,6 +154,47 @@ class RipV1Tests(unittest.TestCase):
         self.assertEqual(len(nbrs), 1)
         self.assertEqual(nbrs[0]["ip"], "10.240.51.3")
         self.assertEqual(nbrs[0]["routes"], 1)
+
+    def test_parse_bird_routes_handles_multipath_same_prefix(self) -> None:
+        routes = parse_bird_routes(
+            [
+                "Table master4:",
+                "192.168.101.0/24     blackhole [rip_static 04:49:05.195] * (200)",
+                "                     unicast [rip_lab 04:49:10.001] (120/3)",
+                "\tvia 10.240.51.3 on eth1",
+                "192.168.102.0/24     blackhole [rip_static 04:49:05.195] * (200)",
+            ]
+        )
+        self.assertEqual(len(routes), 3)
+        self.assertEqual(routes[0]["prefix"], "192.168.101.0/24")
+        self.assertEqual(routes[0]["source"], "static")
+        self.assertIsNone(routes[0]["next_hop"])
+        self.assertIsNone(routes[0]["interface"])
+        self.assertEqual(routes[1]["prefix"], "192.168.101.0/24")
+        self.assertEqual(routes[1]["source"], "rip")
+        self.assertEqual(routes[1]["metric"], 3)
+        self.assertEqual(routes[1]["next_hop"], "10.240.51.3")
+        self.assertEqual(routes[1]["interface"], "eth1")
+        self.assertEqual(routes[2]["prefix"], "192.168.102.0/24")
+
+    def test_pick_non_colliding_prefix_succeeds_even_with_broad_routes(self) -> None:
+        cfg = validate_config(
+            base_v1_config(
+                advertised_routes=[
+                    "192.168.199.0/24",
+                    "192.168.198.0/24",
+                    "198.51.100.0/24",
+                    "203.0.113.0/24",
+                    "192.0.2.0/24",
+                    "198.18.199.0/24",
+                    "198.19.199.0/24",
+                    "193.10.199.0/24",
+                ]
+            ),
+            1,
+        )
+        picked = _pick_non_colliding_prefix(cfg, rip_version=1, start_third_octet=199)
+        self.assertNotIn(picked, cfg["advertised_routes"])
 
 
 if __name__ == "__main__":

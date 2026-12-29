@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  DEFAULT_RIP_AUTH_PASSWORD,
   isRipConfig,
+  normalizeAuthModeChange,
   redactRipConfigForExport,
   ripDescription,
   validateRipConfig,
@@ -35,24 +37,30 @@ const VALID_V2: RipConfig = {
   auth_password: "SecretRip2!",
 };
 
-test("RIPv2 config validates VLSM, auth password safety, and redacts secrets", () => {
+test("RIPv2 config validates VLSM, auth password safety, non-canonical CIDR, and redacts secrets", () => {
   assert.equal(isRipConfig(V2_SPEC, VALID_V2), true);
-  assert.equal(validateRipConfig(V2_SPEC, VALID_V2), "");
-  assert.notEqual(
-    validateRipConfig(V2_SPEC, { ...VALID_V2, auth_password: "bad;semi" }),
-    "",
-  );
-  assert.notEqual(
-    validateRipConfig(V2_SPEC, { ...VALID_V2, auth_password: 'bad"quote' }),
-    "",
-  );
-  assert.notEqual(
-    validateRipConfig(V2_SPEC, {
-      ...VALID_V2,
-      advertised_routes: ["10.99.1.0/31"],
-    }),
-    "",
-  );
+  assert.doesNotThrow(() => validateRipConfig(V2_SPEC, VALID_V2));
+  for (const invalid of [
+    { ...VALID_V2, auth_password: "bad;semi" },
+    { ...VALID_V2, auth_password: 'bad"quote' },
+    { ...VALID_V2, advertised_routes: ["10.99.1.0/31"] },
+    { ...VALID_V2, subnet_cidr: "10.240.52.0/024" },
+    { ...VALID_V2, subnet_cidr: "10.240.52.0/+24" },
+    { ...VALID_V2, advertised_routes: ["10.99.1.0/026"] },
+  ]) {
+    assert.throws(() => validateRipConfig(V2_SPEC, invalid), Error);
+  }
+
+  // Switching auth_mode to none restores valid password so disabled input never traps submission.
+  const emptyDraft: RipConfig = { ...VALID_V2, auth_password: "" };
+  assert.throws(() => validateRipConfig(V2_SPEC, emptyDraft), Error);
+  const restoredSaved = normalizeAuthModeChange(emptyDraft, "none", "SavedPwd1");
+  assert.equal(restoredSaved.auth_mode, "none");
+  assert.equal(restoredSaved.auth_password, "SavedPwd1");
+  assert.doesNotThrow(() => validateRipConfig(V2_SPEC, restoredSaved));
+  const restoredDefault = normalizeAuthModeChange(emptyDraft, "none", "");
+  assert.equal(restoredDefault.auth_password, DEFAULT_RIP_AUTH_PASSWORD);
+  assert.doesNotThrow(() => validateRipConfig(V2_SPEC, restoredDefault));
 
   const desc = ripDescription(V2_SPEC, VALID_V2);
   assert.ok(!desc.includes("SecretRip2!"));

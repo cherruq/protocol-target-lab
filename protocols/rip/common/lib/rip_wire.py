@@ -144,12 +144,17 @@ def validate_config(raw: Any, rip_version: int) -> dict[str, Any]:
         raise RipConfigError(f"missing config fields: {', '.join(missing)}")
 
     subnet_raw = _parse_str(raw["subnet_cidr"], "subnet_cidr")
-    if subnet_raw != subnet_raw.strip() or "/" not in subnet_raw:
+    if subnet_raw != subnet_raw.strip() or subnet_raw.count("/") != 1:
         raise RipConfigError("config.subnet_cidr: must be CIDR notation (e.g. 10.240.51.0/24)")
+    sub_addr_str, sub_prefix_str = subnet_raw.split("/", 1)
     try:
         subnet = ipaddress.IPv4Network(subnet_raw, strict=True)
     except (ipaddress.AddressValueError, ipaddress.NetmaskValueError, ValueError) as exc:
         raise RipConfigError(f"config.subnet_cidr: {exc}") from exc
+    if sub_prefix_str != str(subnet.prefixlen) or sub_addr_str != str(subnet.network_address):
+        raise RipConfigError(
+            "config.subnet_cidr: must use canonical IPv4 CIDR notation without leading zeros or signs"
+        )
     if not (24 <= subnet.prefixlen <= 28):
         raise RipConfigError("config.subnet_cidr: prefix length must be between /24 and /28")
     if not is_rfc1918_subnet(subnet):
@@ -205,14 +210,19 @@ def validate_config(raw: Any, rip_version: int) -> dict[str, Any]:
     normalized_routes: list[str] = []
     seen_routes: set[str] = set()
     for idx, item in enumerate(routes_raw):
-        if not isinstance(item, str) or item != item.strip() or "/" not in item:
+        if not isinstance(item, str) or item != item.strip() or item.count("/") != 1:
             raise RipConfigError(
                 f"config.advertised_routes[{idx}]: must be a strict IPv4 CIDR string"
             )
+        addr_str, prefix_str = item.split("/", 1)
         try:
             net = ipaddress.IPv4Network(item, strict=True)
         except (ipaddress.AddressValueError, ipaddress.NetmaskValueError, ValueError) as exc:
             raise RipConfigError(f"config.advertised_routes[{idx}]: {exc}") from exc
+        if prefix_str != str(net.prefixlen) or addr_str != str(net.network_address):
+            raise RipConfigError(
+                f"config.advertised_routes[{idx}]: must use canonical IPv4 CIDR notation without leading zeros or signs"
+            )
         if not _is_routable_unicast_network(net):
             raise RipConfigError(
                 f"config.advertised_routes[{idx}]: must be a routable unicast IPv4 network"
@@ -385,32 +395,50 @@ _ROUTE_HEAD_RE = re.compile(
     r"(?P<best>\*?)\s*"
     r"\((?P<pref>\d+)(?:/(?P<metric>\d+))?\)"
 )
+_ROUTE_CONT_RE = re.compile(
+    r"^\s+(?P<kind>\S+)\s+"
+    r"\[(?P<proto>[A-Za-z0-9_.-]+)\s+(?P<since>[^\]]+)\]\s*"
+    r"(?P<best>\*?)\s*"
+    r"\((?P<pref>\d+)(?:/(?P<metric>\d+))?\)"
+)
 _ROUTE_VIA_RE = re.compile(r"^\s*via\s+(?P<next_hop>\d+\.\d+\.\d+\.\d+)\s+on\s+(?P<iface>\S+)")
 
 
+def _make_route_entry(prefix: str, m: re.Match[str]) -> dict[str, Any]:
+    proto = m.group("proto")
+    metric_str = m.group("metric")
+    source = "static" if proto == "rip_static" else ("rip" if proto == "rip_lab" else proto)
+    return {
+        "prefix": prefix,
+        "source": source,
+        "protocol": proto,
+        "route_type": m.group("kind"),
+        "preference": int(m.group("pref")),
+        "metric": int(metric_str) if metric_str is not None else 1,
+        "next_hop": None,
+        "interface": None,
+        "since": m.group("since"),
+    }
+
+
 def parse_bird_routes(lines: list[str]) -> list[dict[str, Any]]:
-    """Parse BIRD `show route` output into structured static and RIP route entries."""
+    """Parse BIRD `show route` output (including multi-path same-prefix routes)."""
     routes: list[dict[str, Any]] = []
+    last_prefix: str | None = None
     current: dict[str, Any] | None = None
     for line in lines:
         m = _ROUTE_HEAD_RE.match(line)
         if m:
-            proto = m.group("proto")
-            metric_str = m.group("metric")
-            source = "static" if proto == "rip_static" else ("rip" if proto == "rip_lab" else proto)
-            current = {
-                "prefix": m.group("prefix"),
-                "source": source,
-                "protocol": proto,
-                "route_type": m.group("kind"),
-                "preference": int(m.group("pref")),
-                "metric": int(metric_str) if metric_str is not None else 1,
-                "next_hop": None,
-                "interface": None,
-                "since": m.group("since"),
-            }
+            last_prefix = m.group("prefix")
+            current = _make_route_entry(last_prefix, m)
             routes.append(current)
             continue
+        if last_prefix is not None:
+            cm = _ROUTE_CONT_RE.match(line)
+            if cm:
+                current = _make_route_entry(last_prefix, cm)
+                routes.append(current)
+                continue
         if current is not None:
             via = _ROUTE_VIA_RE.match(line)
             if via:

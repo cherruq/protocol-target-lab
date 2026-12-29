@@ -129,6 +129,62 @@ def _recv_rip_response(
     return None
 
 
+def _candidate_prefixes(rip_version: int, start_third_octet: int) -> list[ipaddress.IPv4Network]:
+    """Generate synthetic candidate prefixes across >= 14 disjoint supernets.
+
+    Because RIP config allows at most 8 advertised_routes plus 1 data subnet
+    (9 networks total), spanning >= 14 disjoint /8 and /16 supernets guarantees
+    a free non-colliding candidate always exists for any valid configuration.
+    """
+    candidates: list[ipaddress.IPv4Network] = []
+    if rip_version == 1:
+        # Class C /24 prefixes (192..223) across 15+ disjoint /16 blocks.
+        for octet in range(start_third_octet, max(0, start_third_octet - 10), -1):
+            candidates.append(ipaddress.IPv4Network(f"192.168.{octet}.0/24"))
+        for net_str in (
+            "198.51.100.0/24",
+            "203.0.113.0/24",
+            "192.0.2.0/24",
+            f"198.18.{start_third_octet}.0/24",
+            f"198.19.{start_third_octet}.0/24",
+            f"193.10.{start_third_octet}.0/24",
+            f"194.10.{start_third_octet}.0/24",
+            f"195.10.{start_third_octet}.0/24",
+            f"196.10.{start_third_octet}.0/24",
+            f"197.10.{start_third_octet}.0/24",
+            f"199.10.{start_third_octet}.0/24",
+            f"200.10.{start_third_octet}.0/24",
+            f"201.10.{start_third_octet}.0/24",
+            f"202.10.{start_third_octet}.0/24",
+            f"204.10.{start_third_octet}.0/24",
+        ):
+            candidates.append(ipaddress.IPv4Network(net_str))
+    else:
+        # VLSM /26 prefixes across 14+ completely disjoint /8 supernets.
+        for octet in range(start_third_octet, max(0, start_third_octet - 10), -1):
+            candidates.append(ipaddress.IPv4Network(f"10.99.{octet}.0/26"))
+        for net_str in (
+            f"100.64.{start_third_octet}.0/26",
+            f"172.31.{start_third_octet}.0/26",
+            f"192.168.{start_third_octet}.0/26",
+            f"198.18.{start_third_octet}.0/26",
+            "198.51.100.0/26",
+            "203.0.113.0/26",
+            "192.0.2.0/26",
+            f"193.10.{start_third_octet}.0/26",
+            f"194.10.{start_third_octet}.0/26",
+            f"195.10.{start_third_octet}.0/26",
+            f"196.10.{start_third_octet}.0/26",
+            f"197.10.{start_third_octet}.0/26",
+            f"199.10.{start_third_octet}.0/26",
+            f"200.10.{start_third_octet}.0/26",
+            f"201.10.{start_third_octet}.0/26",
+            f"202.10.{start_third_octet}.0/26",
+        ):
+            candidates.append(ipaddress.IPv4Network(net_str))
+    return candidates
+
+
 def _pick_non_colliding_prefix(
     config: dict[str, Any],
     *,
@@ -137,12 +193,7 @@ def _pick_non_colliding_prefix(
 ) -> str:
     subnet = ipaddress.IPv4Network(config["subnet_cidr"], strict=True)
     advertised = [ipaddress.IPv4Network(p, strict=True) for p in config["advertised_routes"]]
-    for octet in range(start_third_octet, max(0, start_third_octet - 40), -1):
-        cand = (
-            ipaddress.IPv4Network(f"192.168.{octet}.0/24")
-            if rip_version == 1
-            else ipaddress.IPv4Network(f"10.99.{octet}.0/26")
-        )
+    for cand in _candidate_prefixes(rip_version, start_third_octet):
         if not cand.overlaps(subnet) and not any(cand.overlaps(a) for a in advertised):
             return str(cand)
     raise RuntimeError("unable to select a non-colliding synthetic RIP test prefix")
@@ -542,6 +593,12 @@ def run_rip_verify(*, rip_version: int, default_observer_port: int) -> int:
 
     started = time.monotonic()
     allowed_cases = V1_CASES if rip_version == 1 else V2_CASES
+    secret_to_scrub: str | None = None
+
+    def _scrub(text: str) -> str:
+        if secret_to_scrub and secret_to_scrub in text:
+            return text.replace(secret_to_scrub, "[REDACTED]")
+        return text
 
     def emit_error(msg: str, checks: list[dict[str, Any]] | None = None, tx: int = 0, rx: int = 0) -> int:
         items = checks or []
@@ -549,7 +606,7 @@ def run_rip_verify(*, rip_version: int, default_observer_port: int) -> int:
             "protocol": "rip",
             "rip_version": rip_version,
             "passed": False,
-            "error": msg,
+            "error": _scrub(msg),
             "checks": items,
             "summary": {
                 "total": len(items),
@@ -564,7 +621,16 @@ def run_rip_verify(*, rip_version: int, default_observer_port: int) -> int:
         return 1
 
     try:
-        config = validate_config(json.loads(args.config_json), rip_version)
+        raw_loaded = json.loads(args.config_json)
+        if (
+            rip_version == 2
+            and isinstance(raw_loaded, dict)
+            and raw_loaded.get("auth_mode") == "plaintext"
+            and isinstance(raw_loaded.get("auth_password"), str)
+            and raw_loaded["auth_password"]
+        ):
+            secret_to_scrub = raw_loaded["auth_password"]
+        config = validate_config(raw_loaded, rip_version)
     except (json.JSONDecodeError, RipConfigError) as exc:
         return emit_error(f"invalid RIPv{rip_version} config: {exc}")
 

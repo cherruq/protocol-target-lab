@@ -237,6 +237,7 @@ export default function RipWorkspace({
           <RipConfigForm
             spec={spec}
             config={draft}
+            savedAuthPassword={instance.config.auth_password}
             onChange={onEdit}
             disabled={locked}
           />

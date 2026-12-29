@@ -33,36 +33,27 @@ const VALID_V1: RipConfig = {
   advertised_routes: ["192.168.101.0/24", "192.168.102.0/24"],
 };
 
-test("RIPv1 config validates classful prefixes and rejects VLSM or auth fields", () => {
+test("RIPv1 config validates classful prefixes and rejects VLSM, non-canonical CIDR, or auth fields", () => {
   assert.equal(isRipConfig(V1_SPEC, VALID_V1), true);
   assert.equal(isRipConfig(V1_SPEC, { ...VALID_V1, auth_mode: "none" }), false);
-  assert.equal(validateRipConfig(V1_SPEC, VALID_V1), "");
-  assert.equal(
+  assert.doesNotThrow(() => validateRipConfig(V1_SPEC, VALID_V1));
+  assert.doesNotThrow(() =>
     validateRipConfig(V1_SPEC, {
       ...VALID_V1,
       advertised_routes: ["172.30.0.0/16", "192.168.101.0/24"],
     }),
-    "",
   );
-  assert.notEqual(
-    validateRipConfig(V1_SPEC, {
-      ...VALID_V1,
-      advertised_routes: ["10.99.1.0/26"],
-    }),
-    "",
-  );
-  assert.notEqual(
-    validateRipConfig(V1_SPEC, { ...VALID_V1, router_ip: "10.240.51.1" }),
-    "",
-  );
-  assert.notEqual(
-    validateRipConfig(V1_SPEC, { ...VALID_V1, peer_ip: "10.240.51.2" }),
-    "",
-  );
-  assert.notEqual(
-    validateRipConfig(V1_SPEC, { ...VALID_V1, update_time: 10, timeout_time: 20 }),
-    "",
-  );
+  for (const invalid of [
+    { ...VALID_V1, advertised_routes: ["10.99.1.0/26"] },
+    { ...VALID_V1, subnet_cidr: "10.240.51.0/024" },
+    { ...VALID_V1, subnet_cidr: "10.240.51.0/+24" },
+    { ...VALID_V1, advertised_routes: ["192.168.101.0/024"] },
+    { ...VALID_V1, router_ip: "10.240.51.1" },
+    { ...VALID_V1, peer_ip: "10.240.51.2" },
+    { ...VALID_V1, update_time: 10, timeout_time: 20 },
+  ]) {
+    assert.throws(() => validateRipConfig(V1_SPEC, invalid), Error);
+  }
   assert.equal(sameRipConfig(V1_SPEC, VALID_V1, { ...VALID_V1 }), true);
   assert.ok(ripDescription(V1_SPEC, VALID_V1).includes("192.168.101.0/24"));
 });

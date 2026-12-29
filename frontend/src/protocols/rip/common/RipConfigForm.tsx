@@ -2,6 +2,7 @@ import { useState } from "react";
 import { guideText } from "../../../framework/protocol-description.ts";
 import {
   ipv4ToString,
+  normalizeAuthModeChange,
   parseSubnetCidr,
   type RipConfig,
   type RipSpec,
@@ -12,11 +13,13 @@ type NumericField = "update_time" | "timeout_time";
 export default function RipConfigForm({
   spec,
   config,
+  savedAuthPassword,
   onChange,
   disabled,
 }: {
   spec: RipSpec;
   config: RipConfig;
+  savedAuthPassword?: string;
   onChange: (next: RipConfig) => void;
   disabled: boolean;
 }) {
@@ -226,10 +229,13 @@ export default function RipConfigForm({
                 id={`${idPrefix}-auth-mode`}
                 value={config.auth_mode ?? "none"}
                 onChange={(event) =>
-                  onChange({
-                    ...config,
-                    auth_mode: event.target.value as "none" | "plaintext",
-                  })
+                  onChange(
+                    normalizeAuthModeChange(
+                      config,
+                      event.target.value as "none" | "plaintext",
+                      savedAuthPassword,
+                    ),
+                  )
                 }
               >
                 <option value="none">关闭认证（none）</option>

@@ -11,6 +11,7 @@ _COMMON_LIB = _PROTOCOL_ROOT / "common" / "lib"
 if str(_COMMON_LIB) not in sys.path:
     sys.path.insert(0, str(_COMMON_LIB))
 
+from rip_verify import _pick_non_colliding_prefix
 from rip_wire import (
     CMD_REQUEST,
     CMD_RESPONSE,
@@ -69,6 +70,10 @@ class RipV2Tests(unittest.TestCase):
             base_v2_config(advertised_routes=["10.99.1.1/26"]),
             base_v2_config(advertised_routes=["10.99.1.0/31"]),
             base_v2_config(advertised_routes=["10.240.52.0/24"]),
+            base_v2_config(subnet_cidr="10.240.52.0/024"),
+            base_v2_config(subnet_cidr="10.240.52.0/+24"),
+            base_v2_config(advertised_routes=["10.99.1.0/026"]),
+            base_v2_config(advertised_routes=["10.99.1.0/+26"]),
             {**base_v2_config(), "unknown": True},
         ]:
             with self.assertRaises(RipConfigError, msg=str(bad)):
@@ -102,6 +107,40 @@ class RipV2Tests(unittest.TestCase):
         h2 = config_sha256(base_v2_config(auth_mode="plaintext", auth_password="pass1"), 2)
         h3 = config_sha256(base_v2_config(auth_mode="plaintext", auth_password="pass2"), 2)
         self.assertEqual(len({h1, h2, h3}), 3)
+
+    def test_pick_non_colliding_prefix_handles_covering_supernets(self) -> None:
+        import ipaddress
+
+        for routes in (
+            ["10.99.0.0/16"],
+            ["10.0.0.0/8"],
+            [
+                "10.99.0.0/16",
+                "100.0.0.0/8",
+                "172.0.0.0/8",
+                "192.0.0.0/8",
+                "198.0.0.0/8",
+                "203.0.0.0/8",
+                "193.0.0.0/8",
+                "194.0.0.0/8",
+            ],
+        ):
+            cfg = validate_config(
+                base_v2_config(
+                    subnet_cidr="172.16.52.0/24" if "10.0.0.0/8" in routes else "10.240.52.0/24",
+                    router_ip="172.16.52.2" if "10.0.0.0/8" in routes else "10.240.52.2",
+                    peer_ip="172.16.52.3" if "10.0.0.0/8" in routes else "10.240.52.3",
+                    router_id="172.16.52.2" if "10.0.0.0/8" in routes else "10.240.52.2",
+                    advertised_routes=routes,
+                ),
+                2,
+            )
+            picked = ipaddress.IPv4Network(
+                _pick_non_colliding_prefix(cfg, rip_version=2, start_third_octet=199)
+            )
+            self.assertFalse(picked.overlaps(ipaddress.IPv4Network(cfg["subnet_cidr"])))
+            for r in cfg["advertised_routes"]:
+                self.assertFalse(picked.overlaps(ipaddress.IPv4Network(r)), (picked, r))
 
 
 if __name__ == "__main__":

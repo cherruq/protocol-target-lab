@@ -402,6 +402,18 @@ mod tests {
             cfg.patch(json!({"advertised_routes": ["10.99.1.0/26"]}))
                 .is_err()
         );
+        assert!(
+            cfg.patch(json!({"subnet_cidr": "10.240.51.0/024"}))
+                .is_err()
+        );
+        assert!(
+            cfg.patch(json!({"subnet_cidr": "10.240.51.0/+24"}))
+                .is_err()
+        );
+        assert!(
+            cfg.patch(json!({"advertised_routes": ["192.168.101.0/024"]}))
+                .is_err()
+        );
         assert!(cfg.patch(json!({"auth_mode": "none"})).is_err());
         assert!(
             cfg.patch(json!({"timeout_time": 12, "update_time": 5}))
