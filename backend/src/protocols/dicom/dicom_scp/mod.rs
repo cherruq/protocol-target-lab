@@ -108,6 +108,10 @@ pub fn verification(config: &config::DicomConfig) -> Value {
     })
 }
 
+fn posix_single_quote(value: &str) -> String {
+    format!("'{}'", value.replace('\'', "'\\''"))
+}
+
 pub fn connection(config: &config::DicomConfig) -> Value {
     let host = if config.bind_ip == "0.0.0.0" {
         "<target-ip>"
@@ -120,16 +124,17 @@ pub fn connection(config: &config::DicomConfig) -> Value {
         "dicom"
     };
     let base_url = format!("{scheme}://{host}:{}", config.port);
+    let quoted_ae = posix_single_quote(&config.ae_title);
     let mut commands = vec![
         if config.tls_enabled {
             format!(
-                "echoscu +tla -ic -cf shared/tls/lab.crt -aet LAB_SCU -aec {} {host} {}",
-                config.ae_title, config.port
+                "echoscu +tla -rc +cf shared/tls/lab.crt -aet LAB_SCU -aec {quoted_ae} {host} {}",
+                config.port
             )
         } else {
             format!(
-                "echoscu -aet LAB_SCU -aec {} {host} {}",
-                config.ae_title, config.port
+                "echoscu -aet LAB_SCU -aec {quoted_ae} {host} {}",
+                config.port
             )
         },
         "plabctl invoke dicom_scp --input request.json".into(),
@@ -229,6 +234,44 @@ mod persistence {
         assert_eq!(
             config.response_mode,
             super::config::ResponseMode::StoreOutOfResources
+        );
+    }
+
+    #[test]
+    fn connection_uses_valid_dcmtk_tls_flags_and_posix_quotes_ae_title() {
+        let cfg = super::config::DicomConfig {
+            bind_ip: "127.0.0.1".into(),
+            port: 11112,
+            ae_title: "MY 'SCP' 01".into(),
+            tls_enabled: true,
+            ..super::config::DicomConfig::default()
+        };
+        cfg.validate().unwrap();
+        let conn = super::connection(&cfg);
+        let commands = conn["commands"].as_array().unwrap();
+        let echoscu = commands[0].as_str().unwrap();
+        assert!(
+            echoscu.contains("echoscu +tla -rc +cf shared/tls/lab.crt"),
+            "unexpected TLS command: {echoscu}"
+        );
+        assert!(
+            !echoscu.contains(" -ic ") && !echoscu.contains(" -cf "),
+            "deprecated/broken DCMTK flags present: {echoscu}"
+        );
+        assert!(
+            echoscu.contains("-aec 'MY '\\''SCP'\\'' 01' 127.0.0.1 11112"),
+            "AE title not POSIX single-quoted: {echoscu}"
+        );
+
+        let plain_cfg = super::config::DicomConfig {
+            tls_enabled: false,
+            ..cfg
+        };
+        let plain_conn = super::connection(&plain_cfg);
+        let plain_cmd = plain_conn["commands"][0].as_str().unwrap();
+        assert_eq!(
+            plain_cmd,
+            "echoscu -aet LAB_SCU -aec 'MY '\\''SCP'\\'' 01' 127.0.0.1 11112"
         );
     }
 }

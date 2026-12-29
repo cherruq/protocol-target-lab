@@ -269,6 +269,51 @@ class DicomLoopbackTests(unittest.TestCase):
             finally:
                 dicom_client._release_or_abort(assoc3)
 
+    def test_wire_cap_aborts_unbounded_pdata_stream_and_recovers_slot(self) -> None:
+        from pynetdicom.sop_class import SecondaryCaptureImageStorage
+
+        cfg = base_config(
+            maximum_associations=1,
+            maximum_pdu_size=16384,
+            max_dataset_bytes=4096,
+        )
+        # Wire ceiling = 4096 + max(65536, 32768) = 69632 bytes.
+        with RunningLoopbackScp(cfg) as srv:
+            deadline = time.monotonic() + 20.0
+            # First verify moderate oversize (> max_dataset_bytes, <= wire ceiling) still gets clean 0xA700.
+            store_checks = dicom_client.check_c_store("127.0.0.1", srv.port, cfg, deadline)
+            self.assertTrue(store_checks[1]["passed"], store_checks[1])
+            self.assertEqual(store_checks[1]["response"]["status"], "0xA700")
+
+            # Now send a stream exceeding the wire P-DATA-TF ceiling (~140 KiB > 69632 B).
+            huge_ds = dicom_client.build_synthetic_sc_dataset(payload_bytes=140000)
+            assoc, _ = dicom_client.associate_with_retry(
+                "127.0.0.1",
+                srv.port,
+                "PLAB_SCP",
+                [SecondaryCaptureImageStorage],
+                False,
+                16384,
+                deadline,
+            )
+            self.assertTrue(assoc.is_established)
+            try:
+                status = assoc.send_c_store(huge_ds)
+                # Association must be aborted before completing C-STORE (empty/missing status).
+                self.assertTrue(
+                    status is None or "Status" not in status,
+                    f"expected aborted C-STORE without status, got {status!r}",
+                )
+            finally:
+                dicom_client._release_or_abort(assoc)
+
+            # Verify server remains healthy and single association slot recovers cleanly.
+            echo_after = dicom_client.check_c_echo("127.0.0.1", srv.port, cfg, deadline)
+            self.assertTrue(echo_after["passed"], echo_after)
+
+        log_output = srv.logs.getvalue()
+        self.assertIn("pdata_limit_exceeded", log_output)
+
 
 if __name__ == "__main__":
     unittest.main()

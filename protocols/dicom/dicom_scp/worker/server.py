@@ -22,6 +22,7 @@ from pydicom.uid import (
     ImplicitVRLittleEndian,
 )
 from pynetdicom import AE, evt
+from pynetdicom.pdu import P_DATA_TF
 from pynetdicom.sop_class import (
     ComputedRadiographyImageStorage,
     CTImageStorage,
@@ -233,8 +234,61 @@ def build_ae(config: dict[str, object]) -> tuple[AE, list[tuple[Any, Any]]]:
     for sop_class in FIND_SOP_CLASSES:
         ae.add_supported_context(sop_class, SUPPORTED_TRANSFER_SYNTAXES)
 
+    # Hard wire ceiling safely above max_dataset_bytes so moderately oversized datasets
+    # (e.g. max_dataset_bytes + 2048) still reach handle_store and receive DICOM 0xA700,
+    # while unbounded P-DATA-TF streams are aborted before exhausting container RAM.
+    wire_pdata_limit = max_dataset_bytes + max(65536, maximum_pdu_size * 2)
+    pdata_lock = threading.Lock()
+    inflight_pdata_bytes: dict[int, int] = {}
+    aborted_assocs: set[int] = set()
+
+    def _reset_pdata(assoc: Any) -> None:
+        with pdata_lock:
+            inflight_pdata_bytes[id(assoc)] = 0
+
+    def _clear_assoc_state(assoc: Any) -> None:
+        assoc_id = id(assoc)
+        with pdata_lock:
+            inflight_pdata_bytes.pop(assoc_id, None)
+            aborted_assocs.discard(assoc_id)
+
+    def handle_pdu_recv(event: Any) -> None:
+        pdu = getattr(event, "pdu", None)
+        if not isinstance(pdu, P_DATA_TF):
+            return
+        assoc = event.assoc
+        assoc_id = id(assoc)
+        should_abort = False
+        total = 0
+        with pdata_lock:
+            if assoc_id in aborted_assocs:
+                return
+            total = inflight_pdata_bytes.get(assoc_id, 0) + int(pdu.pdu_length)
+            inflight_pdata_bytes[assoc_id] = total
+            if total > wire_pdata_limit:
+                aborted_assocs.add(assoc_id)
+                should_abort = True
+        if should_abort:
+            emit(
+                "pdata_limit_exceeded",
+                peer=peer_info(assoc),
+                calling_ae=ae_title_str(getattr(assoc.requestor, "ae_title", "")),
+                bytes=total,
+                wire_limit=wire_pdata_limit,
+                max_dataset_bytes=max_dataset_bytes,
+                action="abort",
+            )
+            try:
+                assoc.abort(block=False)
+            except Exception:
+                pass
+
+    def handle_dimse_recv(event: Any) -> None:
+        _reset_pdata(event.assoc)
+
     def handle_accepted(event: Any) -> None:
         assoc = event.assoc
+        _reset_pdata(assoc)
         req = assoc.requestor
         called = getattr(getattr(req, "primitive", None), "called_ae_title", ae_title)
         emit(
@@ -247,6 +301,7 @@ def build_ae(config: dict[str, object]) -> tuple[AE, list[tuple[Any, Any]]]:
 
     def handle_rejected(event: Any) -> None:
         assoc = event.assoc
+        _clear_assoc_state(assoc)
         req = assoc.requestor
         called = getattr(getattr(req, "primitive", None), "called_ae_title", "")
         emit(
@@ -259,6 +314,7 @@ def build_ae(config: dict[str, object]) -> tuple[AE, list[tuple[Any, Any]]]:
 
     def handle_released(event: Any) -> None:
         assoc = event.assoc
+        _clear_assoc_state(assoc)
         emit(
             "association_released",
             peer=peer_info(assoc),
@@ -267,13 +323,18 @@ def build_ae(config: dict[str, object]) -> tuple[AE, list[tuple[Any, Any]]]:
 
     def handle_aborted(event: Any) -> None:
         assoc = event.assoc
+        _clear_assoc_state(assoc)
         emit(
             "association_aborted",
             peer=peer_info(assoc),
             calling_ae=ae_title_str(getattr(assoc.requestor, "ae_title", "")),
         )
 
+    def handle_conn_close(event: Any) -> None:
+        _clear_assoc_state(event.assoc)
+
     def handle_echo(event: Any) -> int:
+        _reset_pdata(event.assoc)
         status = 0xC000 if response_mode == "echo_error" else 0x0000
         emit(
             "c_echo",
@@ -285,29 +346,28 @@ def build_ae(config: dict[str, object]) -> tuple[AE, list[tuple[Any, Any]]]:
         return status
 
     def handle_store(event: Any) -> int:
+        _reset_pdata(event.assoc)
         req = event.request
         sop_class_uid = bounded(getattr(req, "AffectedSOPClassUID", ""), 64)
         sop_instance_uid = bounded(getattr(req, "AffectedSOPInstanceUID", ""), 64)
         calling_ae = ae_title_str(getattr(event.assoc.requestor, "ae_title", ""))
         peer = peer_info(event.assoc)
 
-        # Measure raw encoded dataset bytes BEFORE decoding so oversized payloads are
-        # rejected immediately with 0xA700 without decoding or touching disk.
+        # Measure and hash raw encoded dataset bytes zero-copy BEFORE decoding so oversized
+        # payloads are rejected immediately with 0xA700 without extra buffer copies or disk writes.
         raw_stream = getattr(req, "DataSet", None)
         if raw_stream is not None:
-            raw_bytes = raw_stream.getvalue()
-        else:
-            raw_bytes = b""
-        dataset_bytes = len(raw_bytes)
-        digest = hashlib.sha256(raw_bytes).hexdigest()
-        # Discard payload bytes immediately — bounded in-memory sink with zero persistence.
-        raw_bytes = b""
-        if raw_stream is not None:
+            with raw_stream.getbuffer() as view:
+                dataset_bytes = view.nbytes
+                digest = hashlib.sha256(view).hexdigest()
             try:
                 raw_stream.truncate(0)
                 raw_stream.seek(0)
             except Exception:
                 pass
+        else:
+            dataset_bytes = 0
+            digest = hashlib.sha256(b"").hexdigest()
 
         if dataset_bytes > max_dataset_bytes:
             emit(
@@ -351,6 +411,7 @@ def build_ae(config: dict[str, object]) -> tuple[AE, list[tuple[Any, Any]]]:
         return 0x0000
 
     def handle_find(event: Any):
+        _reset_pdata(event.assoc)
         identifier = event.identifier
         query_level = bounded(getattr(identifier, "QueryRetrieveLevel", "STUDY") or "STUDY", 32)
         matches = match_synthetic_studies(identifier)
@@ -368,10 +429,13 @@ def build_ae(config: dict[str, object]) -> tuple[AE, list[tuple[Any, Any]]]:
             yield (0xFF00, match_ds)
 
     handlers: list[tuple[Any, Any]] = [
+        (evt.EVT_PDU_RECV, handle_pdu_recv),
+        (evt.EVT_DIMSE_RECV, handle_dimse_recv),
         (evt.EVT_ACCEPTED, handle_accepted),
         (evt.EVT_REJECTED, handle_rejected),
         (evt.EVT_RELEASED, handle_released),
         (evt.EVT_ABORTED, handle_aborted),
+        (evt.EVT_CONN_CLOSE, handle_conn_close),
         (evt.EVT_C_ECHO, handle_echo),
         (evt.EVT_C_STORE, handle_store),
         (evt.EVT_C_FIND, handle_find),
@@ -440,13 +504,13 @@ def serve(
         if signal_state["num"] is not None:
             emit("shutdown_requested", signal=signal_state["num"])
     finally:
-        # Abort any remaining active associations and cleanly shut down the server from main thread.
+        # Stop accepting new associations first, then abort any remaining active associations.
+        server.shutdown()
         for assoc in list(ae.active_associations):
             try:
                 assoc.abort()
             except Exception:
                 pass
-        server.shutdown()
         emit("dicom_scp_stopped", active=len(ae.active_associations))
 
 

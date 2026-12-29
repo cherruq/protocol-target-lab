@@ -428,6 +428,8 @@ def check_c_find(
             for status, identifier in assoc.send_c_find(
                 query_one, StudyRootQueryRetrieveInformationModelFind
             ):
+                if status is None or "Status" not in status:
+                    raise ValueError("C-FIND filtered query returned empty status")
                 code = int(status.Status)
                 if code in (0xFF00, 0xFF01) and identifier is not None:
                     filtered_ids.append(str(getattr(identifier, "PatientID", "")))

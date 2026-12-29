@@ -293,7 +293,7 @@ pub fn schema() -> Value {
                 "type": "string",
                 "minLength": 1,
                 "maxLength": MAX_AE_TITLE_LEN,
-                "pattern": "^(?:[!-[\\]-~]|[!-[\\]-~][ -[\\]-~]{0,14}[!-[\\]-~])$"
+                "pattern": "^(?:[!-\\[\\]-~]|[!-\\[\\]-~][ -\\[\\]-~]{0,14}[!-\\[\\]-~])$"
             },
             "require_called_ae": {"type": "boolean"},
             "tls_enabled": {"type": "boolean"},
