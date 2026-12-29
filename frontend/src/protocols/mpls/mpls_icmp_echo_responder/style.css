@@ -6,7 +6,7 @@
   min-width: 0;
 }
 
-.mpls-workspace > .panel,
+.mpls-workspace .panel,
 .mpls-workspace select {
   min-width: 0;
   max-width: 100%;

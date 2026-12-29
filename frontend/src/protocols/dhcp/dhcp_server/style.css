@@ -6,7 +6,7 @@
   min-width: 0;
 }
 
-.dhcp-workspace > .panel,
+.dhcp-workspace .panel,
 .dhcp-workspace select,
 .dhcp-workspace fieldset {
   min-width: 0;

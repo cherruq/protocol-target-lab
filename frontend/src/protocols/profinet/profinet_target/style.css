@@ -6,7 +6,7 @@
   min-width: 0;
 }
 
-.profinet-workspace > .panel,
+.profinet-workspace .panel,
 .profinet-workspace select,
 .profinet-workspace fieldset {
   min-width: 0;

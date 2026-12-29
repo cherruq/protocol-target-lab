@@ -6,7 +6,7 @@
   min-width: 0;
 }
 
-.rip-workspace > .panel,
+.rip-workspace .panel,
 .rip-workspace select,
 .rip-workspace textarea,
 .rip-workspace fieldset {
