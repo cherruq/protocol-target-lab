@@ -69,14 +69,32 @@ export function roleStatusDisplay(
   }
 }
 
-export function roleNavigationItems<T extends { role_id: string; name: string }>(
-  protocols: readonly T[],
-  search: string,
-): T[] {
+export function roleNavigationItems<
+  T extends {
+    role_id: string;
+    name: string;
+    protocol?: string;
+    implementation?: string | null;
+  },
+>(protocols: readonly T[], search: string): T[] {
   const query = search.trim().toLocaleLowerCase();
   return protocols
-    .filter((protocol) =>
-      !query || [protocol.name, protocol.role_id].some((value) => value.toLocaleLowerCase().includes(query)),
+    .filter(
+      (protocol) =>
+        !query ||
+        [
+          protocol.name,
+          protocol.role_id,
+          protocol.protocol,
+          protocol.implementation,
+        ].some(
+          (value) =>
+            typeof value === "string" &&
+            value.toLocaleLowerCase().includes(query),
+        ),
     )
-    .sort((a, b) => names.compare(a.name, b.name) || names.compare(a.role_id, b.role_id));
+    .sort(
+      (a, b) =>
+        names.compare(a.name, b.name) || names.compare(a.role_id, b.role_id),
+    );
 }

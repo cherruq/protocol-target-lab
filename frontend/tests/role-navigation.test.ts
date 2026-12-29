@@ -65,6 +65,70 @@ test("protocol search keeps independent roles and accepts their public IDs", () 
   assert.deepEqual(roleNavigationItems(items, "HTTP Client"), [items[1]]);
 });
 
+test("protocol search filters by protocol and implementation, handles null, and preserves deterministic order", () => {
+  const items = [
+    {
+      role_id: "pop_server",
+      name: "POP3 Server",
+      protocol: "mail",
+      implementation: "Dovecot 2.3.21.1",
+    },
+    {
+      role_id: "imap_server",
+      name: "IMAP Server",
+      protocol: "mail",
+      implementation: "Dovecot 2.3.21.1",
+    },
+    {
+      role_id: "bfd_peer",
+      name: "BFD Peer",
+      protocol: "bfd",
+      implementation: "BIRD 2.16.1",
+    },
+    {
+      role_id: "modbus_server",
+      name: "Modbus Server",
+      protocol: "modbus",
+      implementation: "pymodbus 3.13.1",
+    },
+    {
+      role_id: "test_counter",
+      name: "Counter",
+      protocol: "counter",
+      implementation: null,
+    },
+  ];
+  assert.deepEqual(
+    roleNavigationItems(items, "mail").map((item) => item.role_id),
+    ["imap_server", "pop_server"],
+  );
+  assert.deepEqual(
+    roleNavigationItems(items, "MODBUS").map((item) => item.role_id),
+    ["modbus_server"],
+  );
+  assert.deepEqual(
+    roleNavigationItems(items, "dovecot").map((item) => item.role_id),
+    ["imap_server", "pop_server"],
+  );
+  assert.deepEqual(
+    roleNavigationItems(items, "BIRD").map((item) => item.role_id),
+    ["bfd_peer"],
+  );
+  assert.deepEqual(
+    roleNavigationItems(items, "pymodbus").map((item) => item.role_id),
+    ["modbus_server"],
+  );
+  assert.deepEqual(
+    roleNavigationItems(items, "counter").map((item) => item.role_id),
+    ["test_counter"],
+  );
+  assert.deepEqual(roleNavigationItems(items, "null"), []);
+  assert.deepEqual(
+    roleNavigationItems(items, "").map((item) => item.role_id),
+    ["bfd_peer", "test_counter", "imap_server", "modbus_server", "pop_server"],
+  );
+});
+
 test("role status and kind labels distinguish running services from ready clients and stopped targets", () => {
   assert.deepEqual(roleStatusDisplay("running"), { tone: "running", label: "运行中" });
   assert.deepEqual(roleStatusDisplay("sending"), { tone: "running", label: "发送中" });
