@@ -1,0 +1,14 @@
+[
+  {
+    "id": "modbus_ascii.overview",
+    "section": "overview",
+    "topic": "ASCII 串口帧格式（TCP/PTY）",
+    "text": "Modbus ASCII Server 在 TCP 串口字节流上承载以冒号 ':' 开头、十六进制编码、带 LRC 校验并以 CRLF 结尾的帧（默认端口 5021），并附带宿主机本地 PTY 桥接脚本 modbus_ascii_serial.py（暴露 /run/protocol-target-lab/serial/modbus-ascii）。"
+  },
+  {
+    "id": "modbus_ascii.connection",
+    "section": "connection",
+    "topic": "本地 PTY 串口桥接",
+    "text": "除直连 TCP 端口外，可在宿主机以 root 运行 /usr/libexec/protocol-target-lab/modbus_ascii_serial.py start --host <IP> --port <PORT>，供需要本地串口设备路径的 ASCII 主站接入。"
+  }
+]

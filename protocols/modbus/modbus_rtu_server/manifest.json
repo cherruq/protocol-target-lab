@@ -1,0 +1,23 @@
+{
+  "role_id": "modbus_rtu_server",
+  "implementation": "pymodbus 3.17.0",
+  "image_id": "modbus_runtime",
+  "docs": [
+    "docs/modbus_rtu.md"
+  ],
+  "tests": [
+    "tests/cases.py"
+  ],
+  "unit_tests": [
+    "worker/test_modbus_rtu.py",
+    "worker/test_modbus_rtu_serial.py"
+  ],
+  "worker": [
+    "worker/modbus_rtu_serial.py",
+    "worker/rtu_server.py"
+  ],
+  "helpers": [
+    "worker/modbus_rtu_serial.py"
+  ],
+  "matrix": "tests/cases.py"
+}

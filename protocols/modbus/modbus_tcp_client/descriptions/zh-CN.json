@@ -1,0 +1,26 @@
+[
+  {
+    "id": "modbus_tcp_client.overview",
+    "section": "overview",
+    "topic": "主动请求客户端",
+    "text": "Modbus TCP Client 在一次性临时容器中使用 pymodbus 3.17.0 向指定 Modbus TCP 目标发送单次或有限次（1–100）读写请求。"
+  },
+  {
+    "id": "modbus_tcp_client.configuration",
+    "section": "configuration",
+    "topic": "支持的功能码与参数范围",
+    "text": "支持 FC01 读线圈、FC02 读离散量输入、FC03 读保持寄存器、FC04 读输入寄存器、FC05 写单个线圈、FC06 写单个寄存器；站号 1–247，地址 0–65535，读取数量 1–125，超时 200–15000 ms，间隔 0–5000 ms。"
+  },
+  {
+    "id": "modbus_tcp_client.verification",
+    "section": "verification",
+    "topic": "发送与结果",
+    "text": "支持单次发送与有限次数重复发送（1–100）；逐轮记录耗时、返回寄存器/线圈值及 Modbus 异常码，停止后不继续后续轮次。"
+  },
+  {
+    "id": "modbus_tcp_client.runtime",
+    "section": "runtime",
+    "topic": "执行生命周期",
+    "text": "每次提交启动一个无特权只读容器（65532:65532，--cap-drop ALL），逐轮回传结果；支持中途停止，最近一次表单参数持久化到私有状态文件。"
+  }
+]

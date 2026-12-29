@@ -1,0 +1,23 @@
+{
+  "role_id": "modbus_ascii_server",
+  "implementation": "pymodbus 3.17.0",
+  "image_id": "modbus_runtime",
+  "docs": [
+    "docs/modbus_ascii.md"
+  ],
+  "tests": [
+    "tests/cases.py"
+  ],
+  "unit_tests": [
+    "worker/test_modbus_ascii.py",
+    "worker/test_modbus_ascii_serial.py"
+  ],
+  "worker": [
+    "worker/ascii_server.py",
+    "worker/modbus_ascii_serial.py"
+  ],
+  "helpers": [
+    "worker/modbus_ascii_serial.py"
+  ],
+  "matrix": "tests/cases.py"
+}

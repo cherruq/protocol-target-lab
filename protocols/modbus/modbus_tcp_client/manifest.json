@@ -1,0 +1,20 @@
+{
+  "role_id": "modbus_tcp_client",
+  "implementation": "pymodbus 3.17.0",
+  "image_id": "modbus_runtime",
+  "docs": [
+    "docs/modbus_tcp_client.md"
+  ],
+  "tests": [
+    "tests/cases.py"
+  ],
+  "unit_tests": [
+    "worker/test_modbus_tcp_client.py"
+  ],
+  "worker": [
+    "worker/tcp_client.py"
+  ],
+  "state_files": {
+    "last_form": "modbus_tcp_client.json"
+  }
+}

@@ -1,0 +1,14 @@
+[
+  {
+    "id": "modbus_rtu_over_tcp.overview",
+    "section": "overview",
+    "topic": "RTU + CRC-16 over TCP",
+    "text": "Modbus RTU over TCP Server 在原始 TCP 字节流上直接承载带 CRC-16 校验的 RTU 帧（无 MBAP 头），标准默认端口为 502（1–65535）。"
+  },
+  {
+    "id": "modbus_rtu_over_tcp.connection",
+    "section": "connection",
+    "topic": "透明串口服务器模式",
+    "text": "适用于测试 Modbus RTU-over-TCP 网关或串口服务器场景；客户端需选择 RTU-over-TCP（encapsulated RTU）成帧而非 MBAP。"
+  }
+]

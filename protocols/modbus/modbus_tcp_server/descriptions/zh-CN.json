@@ -1,0 +1,14 @@
+[
+  {
+    "id": "modbus_tcp.overview",
+    "section": "overview",
+    "topic": "MBAP / TCP 帧格式",
+    "text": "Modbus TCP Server 使用 MBAP 报文头在 TCP 上承载 Modbus PDU，标准默认端口为 502（1–65535）。"
+  },
+  {
+    "id": "modbus_tcp.connection",
+    "section": "connection",
+    "topic": "接入示例",
+    "text": "可使用外部 Modbus TCP 客户端（如 modpoll、mbpoll 或 pymodbus）直接连接目标地址与端口，并指定配置的站号 unit_id。"
+  }
+]

@@ -11,6 +11,7 @@ pub mod http;
 pub mod iec101;
 pub mod iec104;
 pub mod igmp;
+pub mod modbus;
 pub mod mpls;
 pub mod mqtt;
 pub mod mqtt_sn;
@@ -48,6 +49,11 @@ pub const MODULES: &[ProtocolRoleModule] = &[
     smtp::smtp_server::MODULE,
     ftp::ftp_server::MODULE,
     dicom::dicom_scp::MODULE,
+    modbus::modbus_tcp_server::MODULE,
+    modbus::modbus_rtu_over_tcp_server::MODULE,
+    modbus::modbus_rtu_server::MODULE,
+    modbus::modbus_ascii_server::MODULE,
+    modbus::modbus_tcp_client::MODULE,
     #[cfg(feature = "test-role")]
     counter::test_counter::MODULE,
     #[cfg(feature = "test-pair")]

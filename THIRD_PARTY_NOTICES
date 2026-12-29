@@ -1,6 +1,6 @@
 Protocol Target Lab third-party source notes — protocol workers
 
-The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, DNS, MQTT, IEC 104, VXLAN, ARP Client, IGMP Member, MPLS ICMP Echo Responder, PROFINET DCP/PTCP Target, SOAP Server, SMTP Server, FTP Server, and DICOM SCP Python workers,
+The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, DNS, MQTT, IEC 104, VXLAN, ARP Client, IGMP Member, MPLS ICMP Echo Responder, PROFINET DCP/PTCP Target, SOAP Server, SMTP Server, FTP Server, DICOM SCP, and Modbus Python workers,
 and integration scripts are distributed under the accompanying MIT LICENSE.
 The IEC 101 native C wrapper (`protocols/iec101/iec101_slave/worker/native_slave.c`) is GPL-3.0-or-later as identified in its source; its Python supervisor, verification client, and optional local serial helper use MIT.
 The PROFINET native C thin application (`protocols/profinet/profinet_target/image/native/main.c`) is GPL-3.0-only as identified in its source; its Python supervisor, software PTCP implementation, verification client, and kernel identity probe use MIT.
@@ -326,3 +326,20 @@ DICOM runtime image:
   packages retain their own notices. These Python components run in the separate
   worker image, not in the native manager binary; the Rust/Web license bundle
   index describes its own closure.
+
+Modbus shared runtime image:
+  pymodbus 3.17.0 is BSD-3-Clause licensed (pure Python, zero mandatory runtime
+  dependencies). Complete original upstream source distribution (sdist),
+  hash-locked wheel, license text, and exact dependency hashes/URLs are
+  preserved under protocols/modbus/common/image/third-party/ and inside the
+  shared runtime image under /usr/share/doc/protocol-target-lab-modbus/.
+  protocols/modbus/common/image/ provides the offline multi-stage Dockerfile,
+  base-image.lock, requirements.lock, and dependencies.lock.json shared by all
+  five Modbus roles (modbus_tcp_server, modbus_rtu_over_tcp_server,
+  modbus_rtu_server, modbus_ascii_server, and modbus_tcp_client). The original
+  Python server/client wrappers, verification client, and optional local PTY
+  serial bridge helpers (modbus_rtu_serial.py and modbus_ascii_serial.py) use
+  MIT; base CPython and Debian OS packages retain their own notices. These
+  Python components run in the separate shared worker image (and optional host
+  helpers), not in the native manager binary; the Rust/Web license bundle index
+  describes its own closure.
