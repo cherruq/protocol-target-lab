@@ -1,0 +1,20 @@
+[
+  {
+    "id": "pop_server.overview",
+    "section": "overview",
+    "topic": "RFC 1939 POP3 服务端",
+    "text": "POP3 Server 运行离线编译的 Dovecot 2.3.21.1（protocols = pop3），默认监听 RFC 1939 标准端口 TCP 110，开启 TLS 后同时支持端口 port 上的显式 STLS 与 tls_port（默认 995）上的隐式 POP3S。"
+  },
+  {
+    "id": "pop_server.connection",
+    "section": "connection",
+    "topic": "外部 POP3 客户端接入",
+    "text": "可使用 Python poplib、openssl s_client、curl 或任意 RFC 1939 POP3 客户端连接目标地址与端口，使用配置的测试凭据登录后执行 STAT/LIST/UIDL/TOP/RETR 等命令。"
+  },
+  {
+    "id": "pop_server.verification",
+    "section": "verification",
+    "topic": "内置 POP3 验证套件",
+    "text": "内置验证客户端基于 Python 标准库 poplib 提供 BANNER_LOGIN、LIST_RETR、AUTH_REJECT（含只读模式 DELE 拦截校验）、TLS（STLS + POP3S，需开启 tls_enabled）、WRITE_ROUNDTRIP（DELE/RSET 往返，需开启 allow_mailbox_write）与 ALL 只读全量套件。"
+  }
+]

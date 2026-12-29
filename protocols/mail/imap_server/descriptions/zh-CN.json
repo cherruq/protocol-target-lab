@@ -1,0 +1,20 @@
+[
+  {
+    "id": "imap_server.overview",
+    "section": "overview",
+    "topic": "RFC 3501 IMAP4rev1 服务端",
+    "text": "IMAP Server 运行离线编译的 Dovecot 2.3.21.1（protocols = imap），默认监听 RFC 3501 标准端口 TCP 143，开启 TLS 后同时支持端口 port 上的显式 STARTTLS 与 tls_port（默认 993）上的隐式 IMAPS。"
+  },
+  {
+    "id": "imap_server.connection",
+    "section": "connection",
+    "topic": "外部 IMAP 客户端接入",
+    "text": "可使用 Python imaplib、openssl s_client、curl 或任意 RFC 3501 IMAP 客户端连接目标地址与端口，登录查看预置的 INBOX 与 Archive 文件夹。"
+  },
+  {
+    "id": "imap_server.verification",
+    "section": "verification",
+    "topic": "内置 IMAP 验证套件",
+    "text": "内置验证客户端基于 Python 标准库 imaplib 提供 BANNER_LOGIN、LIST_FETCH、AUTH_REJECT（含只读模式 APPEND 拦截校验）、TLS（STARTTLS + IMAPS，需开启 tls_enabled）、WRITE_ROUNDTRIP（APPEND/SEARCH/FETCH/EXPUNGE 往返，需开启 allow_mailbox_write）与 ALL 只读全量套件。"
+  }
+]

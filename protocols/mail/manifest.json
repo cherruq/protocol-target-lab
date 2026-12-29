@@ -1,0 +1,49 @@
+{
+  "protocol": "mail",
+  "images": [
+    {
+      "image_id": "mail_runtime",
+      "key": "PLAB_MAIL_IMAGE",
+      "reference": "protocol-target-lab/mail:0.1.0",
+      "dockerfile": "common/image/Dockerfile",
+      "build_image": {
+        "reference": "protocol-target-lab/mail-build:2.3.21.1",
+        "dockerfile": "image/build.Dockerfile"
+      },
+      "labels": {
+        "mail-response-schema": "1",
+        "mail-client-schema": "1",
+        "dovecot-version": "2.3.21.1",
+        "tls-scenarios": "1"
+      },
+      "context": [
+        "image/base-image.lock",
+        "image/build.Dockerfile",
+        "image/dependencies.lock.json",
+        "image/third-party/dovecot/COPYING",
+        "image/third-party/dovecot/COPYING.LGPL",
+        "image/third-party/dovecot/COPYING.MIT",
+        "image/third-party/dovecot/README.md",
+        "image/third-party/dovecot/dovecot-2.3.21.1.tar.gz",
+        "lib/mail_config.py",
+        "lib/mail_server_core.py",
+        "lib/mail_verify.py"
+      ],
+      "shared": [
+        "LICENSE",
+        "shared/tls/lab.crt",
+        "shared/tls/lab.key"
+      ]
+    }
+  ],
+  "libraries": [
+    "common/lib/mail_config.py",
+    "common/lib/mail_server_core.py",
+    "common/lib/mail_verify.py"
+  ],
+  "docs": [
+    "common/docs/mail_common.md"
+  ],
+  "guidance": "common/descriptions/zh-CN.json",
+  "tests": []
+}

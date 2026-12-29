@@ -10,6 +10,7 @@ use super::{
     iec104::iec104_server::config::Iec104Config,
     igmp::igmp_member::config::IgmpConfig,
     lldp::lldp_agent::config::LldpConfig,
+    mail::{imap_server::ImapConfig, pop_server::PopConfig},
     modbus::{
         modbus_ascii_server::ModbusAsciiConfig, modbus_rtu_over_tcp_server::ModbusRtuOverTcpConfig,
         modbus_rtu_server::ModbusRtuConfig, modbus_tcp_server::ModbusTcpConfig,
@@ -235,4 +236,6 @@ managed_configs! {
     Dhcp => DhcpConfig,
     RipV1 => RipV1Config,
     RipV2 => RipV2Config,
+    Pop => PopConfig,
+    Imap => ImapConfig,
 }

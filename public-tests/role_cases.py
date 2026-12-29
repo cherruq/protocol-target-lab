@@ -19,6 +19,8 @@ from protocols.iec101.iec101_slave.tests import cases as iec101
 from protocols.iec104.iec104_server.tests import cases as iec104
 from protocols.igmp.igmp_member.tests import cases as igmp
 from protocols.lldp.lldp_agent.tests import cases as lldp
+from protocols.mail.imap_server.tests import cases as imap_server
+from protocols.mail.pop_server.tests import cases as pop_server
 from protocols.modbus.modbus_ascii_server.tests import cases as modbus_ascii
 from protocols.modbus.modbus_rtu_over_tcp_server.tests import cases as modbus_rtu_over_tcp
 from protocols.modbus.modbus_rtu_server.tests import cases as modbus_rtu
@@ -48,7 +50,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def registered_matrices():
     modules = {
         Path(module.__file__).resolve(): module
-        for module in (server, peer, dlt645, rtp, rtcp, telnet, mqtt_sn, dns, mqtt, iec104, iec101, vxlan, igmp, mpls, profinet, soap, smtp, ftp, dicom, modbus_tcp, modbus_rtu_over_tcp, modbus_rtu, modbus_ascii, ntp_server, sntp_server, lldp, dhcp, rip_v1, rip_v2)
+        for module in (server, peer, dlt645, rtp, rtcp, telnet, mqtt_sn, dns, mqtt, iec104, iec101, vxlan, igmp, mpls, profinet, soap, smtp, ftp, dicom, modbus_tcp, modbus_rtu_over_tcp, modbus_rtu, modbus_ascii, ntp_server, sntp_server, lldp, dhcp, rip_v1, rip_v2, pop_server, imap_server)
     }
     result = {}
     for row in json.loads((ROOT / "product.json").read_text())["roles"]:

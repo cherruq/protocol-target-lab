@@ -8,7 +8,7 @@ The CLI uses the same management HTTP endpoint as the Web workbench. Set
 ## Protocol role module calls
 
 Use the exact `role_id` from the catalog. The release contains `http_server`,
-`http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway`, `dns_server`, `mqtt_broker`, `iec104_server`, `iec101_slave`, `vxlan_arp_responder`, `arp_client`, `igmp_member`, `mpls_icmp_echo_responder`, `profinet_target`, `soap_server`, `smtp_server`, `ftp_server`, `dicom_scp`, `modbus_tcp_server`, `modbus_rtu_over_tcp_server`, `modbus_rtu_server`, `modbus_ascii_server`, `modbus_tcp_client`, `ntp_server`, `sntp_server`, `ntp_client`, `sntp_client`, `lldp_agent`, `dhcp_server`, `rip_v1_router` and `rip_v2_router`. For example, `plabctl describe http_client`
+`http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway`, `dns_server`, `mqtt_broker`, `iec104_server`, `iec101_slave`, `vxlan_arp_responder`, `arp_client`, `igmp_member`, `mpls_icmp_echo_responder`, `profinet_target`, `soap_server`, `smtp_server`, `ftp_server`, `dicom_scp`, `modbus_tcp_server`, `modbus_rtu_over_tcp_server`, `modbus_rtu_server`, `modbus_ascii_server`, `modbus_tcp_client`, `ntp_server`, `sntp_server`, `ntp_client`, `sntp_client`, `lldp_agent`, `dhcp_server`, `rip_v1_router`, `rip_v2_router`, `pop_server` and `imap_server`. For example, `plabctl describe http_client`
 reads the same information as `GET /api/protocols/http_client/description`.
 The role category `role`, protocol name `protocol` and instance `id` are
 separate fields. Use `POST /api/roles/{role_id}/invoke` for direct JSON calls.
@@ -91,5 +91,7 @@ See [HTTP Server](../protocols/http/http_server/docs/http.md),
 [SNTP Client](../protocols/ntp/sntp_client/docs/sntp_client.md),
 [LLDP Agent](../protocols/lldp/lldp_agent/docs/lldp.md),
 [DHCP Server](../protocols/dhcp/dhcp_server/docs/dhcp.md),
-[RIPv1 Router](../protocols/rip/rip_v1_router/docs/rip_v1_router.md) and
-[RIPv2 Router](../protocols/rip/rip_v2_router/docs/rip_v2_router.md) for examples.
+[RIPv1 Router](../protocols/rip/rip_v1_router/docs/rip_v1_router.md),
+[RIPv2 Router](../protocols/rip/rip_v2_router/docs/rip_v2_router.md),
+[POP3 Server](../protocols/mail/pop_server/docs/pop_server.md) and
+[IMAP Server](../protocols/mail/imap_server/docs/imap_server.md) for examples.

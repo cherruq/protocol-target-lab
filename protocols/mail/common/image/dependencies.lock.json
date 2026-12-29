@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "base_image": "python:3.12-slim-bookworm@sha256:e697c81897302a4c4333bade000d98038fbb21eb064f8ee1fd42d02ebcd9d337",
+  "build_image": "protocol-target-lab/mail-build:2.3.21.1",
+  "image": "protocol-target-lab/mail:0.1.0",
+  "dovecot": {
+    "version": "2.3.21.1",
+    "url": "https://dovecot.org/releases/2.3/dovecot-2.3.21.1.tar.gz",
+    "file": "protocols/mail/common/image/third-party/dovecot/dovecot-2.3.21.1.tar.gz",
+    "sha256": "2d90a178c4297611088bf7daae5492a3bc3d5ab6328c3a032eb425d2c249097e",
+    "license": "LGPL-2.1-only AND MIT",
+    "configure_flags": "--prefix=/usr/local --sysconfdir=/etc --localstatedir=/var --disable-static --without-pam --without-shadow --without-bsdauth --without-gssapi --without-ldap --without-sql --without-lua --without-solr --without-sodium --without-icu --without-lz4 --without-zstd --without-bzlib --without-libcap --without-systemd --without-textcat --without-stemmer --with-ssl=openssl"
+  },
+  "packages": []
+}

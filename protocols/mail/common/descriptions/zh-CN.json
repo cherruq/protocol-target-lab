@@ -1,0 +1,42 @@
+[
+  {
+    "id": "mail.common.overview",
+    "section": "overview",
+    "topic": "Dovecot 2.3.21.1 离线邮件靶标",
+    "text": "POP3 Server 与 IMAP Server 共用离线源码编译的 Dovecot 2.3.21.1（protocol-target-lab/mail:0.1.0），使用容器内临时 Maildir 预置 2 封确定性 RFC 5322 合成测试邮件（IMAP 额外包含 Archive 文件夹），每次重启自动重置，不落盘宿主机、不收发外部邮件。",
+    "role_ids": [
+      "pop_server",
+      "imap_server"
+    ]
+  },
+  {
+    "id": "mail.common.configuration",
+    "section": "configuration",
+    "topic": "监听端口、TLS 与读写边界",
+    "text": "支持配置监听地址 bind_ip、明文端口 port（1–65535，绑定 < 1024 自动附加最小 NET_BIND_SERVICE 能力）、可选 TLS 开关 tls_enabled 与隐式 TLS 端口 tls_port（开启时同时提供显式 STLS/STARTTLS 与隐式 POP3S/IMAPS，复用共享实验证书 protocol-target-lab.test）、测试账号 username/password（passwd-file 隔离，口令全链路脱敏）、allow_mailbox_write（默认只读，启用后允许临时写操作）及最大并发连接 max_connections（1–128）。",
+    "role_ids": [
+      "pop_server",
+      "imap_server"
+    ]
+  },
+  {
+    "id": "mail.common.runtime",
+    "section": "runtime",
+    "topic": "安全边界与最小能力集",
+    "text": "Dovecot 在容器内禁用 login chroot，以 --cap-drop ALL 配合精确最小能力集运行，绝不使用 --privileged；明文口令不写入服务日志、接入说明、健康探针或导出报告。",
+    "role_ids": [
+      "pop_server",
+      "imap_server"
+    ]
+  },
+  {
+    "id": "mail.common.shared_image",
+    "section": "connection",
+    "topic": "共享离线镜像交付",
+    "text": "mail 协议下 pop_server 与 imap_server 共享同一离线镜像 protocol-target-lab/mail:0.1.0（环境变量 PLAB_MAIL_IMAGE），导出与导入仅需单份镜像归档。",
+    "role_ids": [
+      "pop_server",
+      "imap_server"
+    ]
+  }
+]

@@ -11,6 +11,7 @@ use super::{
     iec104::iec104_server::verification::Iec104Verification,
     igmp::igmp_member::verification::IgmpVerification,
     lldp::lldp_agent::verification::LldpVerification,
+    mail::{imap_server::ImapVerification, pop_server::PopVerification},
     modbus::{
         modbus_ascii_server::ModbusAsciiVerification,
         modbus_rtu_over_tcp_server::ModbusRtuOverTcpVerification,
@@ -154,4 +155,6 @@ managed_verifications! {
     Dhcp => DhcpVerification,
     RipV1 => RipV1Verification,
     RipV2 => RipV2Verification,
+    Pop => PopVerification,
+    Imap => ImapVerification,
 }

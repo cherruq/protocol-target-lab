@@ -1,0 +1,18 @@
+{
+  "role_id": "imap_server",
+  "implementation": "Dovecot 2.3.21.1",
+  "image_id": "mail_runtime",
+  "docs": [
+    "docs/imap_server.md"
+  ],
+  "tests": [
+    "tests/cases.py"
+  ],
+  "unit_tests": [
+    "worker/test_imap_server.py"
+  ],
+  "worker": [
+    "worker/run_imap_server.py"
+  ],
+  "matrix": "tests/cases.py"
+}
