@@ -39,28 +39,56 @@ export default function RoleGuidance({ role }: { role: string }) {
   }, [role]);
 
   return (
-    <section className="panel" aria-labelledby={`${role}-guidance`}>
+    <section className="panel guidance-panel" aria-labelledby={`${role}-guidance`}>
       <div className="panel-heading">
         <h2 id={`${role}-guidance`}>协议说明</h2>
       </div>
-      {error && <p className="inline-error" role="alert">无法读取协议说明：{error}</p>}
+      {error && (
+        <p className="inline-error" role="alert">
+          无法读取协议说明：{error}
+        </p>
+      )}
       {!description && !error && <p className="muted">正在读取统一协议说明…</p>}
       {description?.sections.map((section) =>
         section.items.length ? (
-          <details className="connection-help" key={section.id} open={section.id === "overview"}>
-            <summary>{section.title}</summary>
-            <dl className="detail-columns">
-              {section.items.map((item) => (
-                <div key={item.id}>
-                  <dt>{item.topic}</dt>
-                  <dd>{item.text}</dd>
-                </div>
-              ))}
+          <details
+            className="guidance-section"
+            key={section.id}
+            open={section.id === "overview"}
+          >
+            <summary className="guidance-summary">
+              <span>{section.title}</span>
+              <span className="guidance-count">{section.items.length} 项</span>
+            </summary>
+            <dl
+              className={`guidance-list ${section.items.length === 1 ? "is-single" : ""}`}
+            >
+              {section.items.map((item) => {
+                const duplicateHeading =
+                  section.items.length === 1 &&
+                  item.topic.trim() === section.title.trim();
+                return (
+                  <div className="guidance-item" key={item.id}>
+                    <dt className={duplicateHeading ? "sr-only" : undefined}>
+                      {item.topic}
+                    </dt>
+                    <dd>{item.text}</dd>
+                  </div>
+                );
+              })}
             </dl>
           </details>
         ) : null,
       )}
-      {description?.notes?.map((note) => <p className="field-help" key={note}>{note}</p>)}
+      {description?.notes && description.notes.length > 0 && (
+        <div className="guidance-notes">
+          {description.notes.map((note) => (
+            <p className="field-help" key={note}>
+              {note}
+            </p>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

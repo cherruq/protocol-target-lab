@@ -140,7 +140,10 @@ export default function App() {
       <a className="skip-workspace" href="#workspace">
         跳到工作区
       </a>
-      <aside className="sidebar" aria-label="协议角色">
+      <aside
+        className={`sidebar ${mobileNavOpen ? "is-drawer-open" : ""}`}
+        aria-label="协议角色"
+      >
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">PTL</span>
           <div className="brand-text">
@@ -282,7 +285,7 @@ export default function App() {
             <header className="page-header">
               <div>
                 <span className="eyebrow">
-                  {selected.protocol} · {selected.role}
+                  {selected.protocol.toUpperCase()} · {roleKindLabel(selected.role)}
                 </span>
                 <h1>{selected.name}</h1>
                 {selected.implementation && (

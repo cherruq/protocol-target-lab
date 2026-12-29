@@ -1,9 +1,15 @@
 .mqtt-sn-workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  align-items: start;
   gap: 16px;
   margin-bottom: 16px;
   min-width: 0;
+}
+
+.mqtt-sn-workspace > :first-child {
+  position: sticky;
+  top: 20px;
 }
 
 .mqtt-sn-workspace > :nth-child(n + 3) {
@@ -177,6 +183,11 @@
 @media (max-width: 1050px) {
   .mqtt-sn-workspace {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mqtt-sn-workspace > :first-child {
+    position: static;
+    top: auto;
   }
 }
 
