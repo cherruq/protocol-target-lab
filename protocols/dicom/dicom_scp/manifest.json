@@ -1,0 +1,48 @@
+{
+  "role_id": "dicom_scp",
+  "implementation": "pynetdicom 3.0.4 + pydicom 3.0.2",
+  "docs": [
+    "docs/dicom.md"
+  ],
+  "tests": [
+    "tests/cases.py"
+  ],
+  "unit_tests": [
+    "worker/test_dicom.py"
+  ],
+  "worker": [
+    "worker/client.py",
+    "worker/dicom_config.py",
+    "worker/server.py"
+  ],
+  "image": {
+    "key": "PLAB_DICOM_IMAGE",
+    "reference": "protocol-target-lab/dicom:0.1.0",
+    "labels": {
+      "dicom-response-schema": "1",
+      "dicom-client-schema": "1",
+      "pynetdicom-version": "3.0.4",
+      "pydicom-version": "3.0.2",
+      "tls-scenarios": "1"
+    },
+    "context": [
+      "image/base-image.lock",
+      "image/dependencies.lock.json",
+      "image/requirements.lock",
+      "image/third-party/README.md",
+      "image/third-party/pydicom-3.0.2-py3-none-any.whl",
+      "image/third-party/pydicom-3.0.2.tar.gz",
+      "image/third-party/pydicom/licenses/LICENSE",
+      "image/third-party/pynetdicom-3.0.4-py3-none-any.whl",
+      "image/third-party/pynetdicom-3.0.4.tar.gz",
+      "image/third-party/pynetdicom/licenses/LICENCE"
+    ],
+    "shared": [
+      "LICENSE",
+      "shared/tls/lab.crt",
+      "shared/tls/lab.key"
+    ],
+    "image_id": "dicom_scp_runtime"
+  },
+  "matrix": "tests/cases.py"
+}

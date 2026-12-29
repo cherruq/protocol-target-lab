@@ -3,6 +3,7 @@ pub mod bfd;
 pub mod config;
 #[cfg(feature = "test-role")]
 pub mod counter;
+pub mod dicom;
 pub mod dlt645;
 pub mod dns;
 pub mod ftp;
@@ -46,6 +47,7 @@ pub const MODULES: &[ProtocolRoleModule] = &[
     soap::soap_server::MODULE,
     smtp::smtp_server::MODULE,
     ftp::ftp_server::MODULE,
+    dicom::dicom_scp::MODULE,
     #[cfg(feature = "test-role")]
     counter::test_counter::MODULE,
     #[cfg(feature = "test-pair")]

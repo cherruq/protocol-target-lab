@@ -1,5 +1,6 @@
 use super::{
     bfd::bfd_peer::verification::BfdVerification, config::ProtocolConfig,
+    dicom::dicom_scp::verification::DicomVerification,
     dlt645::dlt645_meter::verification::Dlt645Verification,
     dns::dns_server::verification::DnsVerification, ftp::ftp_server::verification::FtpVerification,
     http::http_server::verification::HttpVerification,
@@ -131,4 +132,5 @@ managed_verifications! {
     Soap => SoapVerification,
     Smtp => SmtpVerification,
     Ftp => FtpVerification,
+    Dicom => DicomVerification,
 }
