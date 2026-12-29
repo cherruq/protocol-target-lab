@@ -1,9 +1,15 @@
 .profinet-workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  align-items: start;
   gap: 16px;
   margin-bottom: 16px;
   min-width: 0;
+}
+
+.profinet-workspace > :first-child {
+  position: sticky;
+  top: 20px;
 }
 
 .profinet-workspace > :nth-child(n + 3) {
@@ -249,6 +255,11 @@
 @media (max-width: 1050px) {
   .profinet-workspace {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .profinet-workspace > :first-child {
+    position: static;
+    top: auto;
   }
 }
 

@@ -1,9 +1,15 @@
 .igmp-workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  align-items: start;
   gap: 16px;
   margin-bottom: 16px;
   min-width: 0;
+}
+
+.igmp-workspace > :first-child {
+  position: sticky;
+  top: 20px;
 }
 
 .igmp-workspace > :nth-child(n + 3) {
@@ -239,6 +245,11 @@
 @media (max-width: 1050px) {
   .igmp-workspace {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .igmp-workspace > :first-child {
+    position: static;
+    top: auto;
   }
 }
 

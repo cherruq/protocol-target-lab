@@ -58,7 +58,11 @@ export function managedPage<C>(
       !valid(workspace.config) ||
       (workspace.applied_config !== null && !valid(workspace.applied_config))
     )
-      return <p role="alert">工作区不可用或配置无效。</p>;
+      return (
+        <p className="banner error" role="alert">
+          工作区不可用或配置无效。
+        </p>
+      );
     return (
       <Managed
         key={workspace.id}

@@ -1,9 +1,15 @@
 .soap-workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  align-items: start;
   gap: 16px;
   margin-bottom: 16px;
   min-width: 0;
+}
+
+.soap-workspace > :first-child {
+  position: sticky;
+  top: 20px;
 }
 
 .soap-workspace > :nth-child(n + 3) {
@@ -129,6 +135,11 @@
 @media (max-width: 1050px) {
   .soap-workspace {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .soap-workspace > :first-child {
+    position: static;
+    top: auto;
   }
 }
 

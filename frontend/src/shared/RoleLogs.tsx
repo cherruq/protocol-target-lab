@@ -89,8 +89,13 @@ export default function RoleLogs({
       ? `已清屏 · 新产生 ${visibleLines.length} 行（窗口缓存 ${lines.length} / ${MAX_LOG_LINES} 行）· ${LOG_ROTATION_SUMMARY}`
       : `显示 ${visibleLines.length} / ${MAX_LOG_LINES} 行 · ${LOG_ROTATION_SUMMARY}`;
 
+  const isEmpty = visibleLines.length === 0;
+
   return (
-    <section className="panel log-panel" aria-labelledby={`${role}-logs`}>
+    <section
+      className={`panel log-panel ${isEmpty ? "is-empty" : ""}`}
+      aria-labelledby={`${role}-logs`}
+    >
       <div className="panel-heading">
         <div className="log-title">
           <h2 id={`${role}-logs`}>日志</h2>
@@ -99,7 +104,7 @@ export default function RoleLogs({
           </span>
         </div>
         <div className="log-tools">
-          {!following && visibleLines.length > 0 && (
+          {!following && !isEmpty && (
             <button
               type="button"
               className={`button log-action ${hasNew ? "highlight" : ""}`}
@@ -120,7 +125,7 @@ export default function RoleLogs({
           <button
             type="button"
             className="button log-action"
-            disabled={visibleLines.length === 0}
+            disabled={isEmpty}
             onClick={clearView}
           >
             清空显示
@@ -134,7 +139,7 @@ export default function RoleLogs({
       )}
       <pre
         ref={containerRef}
-        className="log-content"
+        className={`log-content ${isEmpty ? "is-empty" : ""}`}
         onScroll={onScroll}
       >
         {visibleText
