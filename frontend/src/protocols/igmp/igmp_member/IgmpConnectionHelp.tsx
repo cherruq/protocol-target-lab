@@ -39,16 +39,29 @@ export default function IgmpConnectionHelp({
   connection: IgmpConnectionInfo | null;
   error: string;
 }) {
-  const commandBlock = (argv: unknown, label: string) => {
-    const text = quoteShellCommand(argv);
-    if (!text) {
-      return (
-        <p className="muted" key={label}>
-          {label}：当前命令模板不可用。
-        </p>
-      );
+  const renderCommandGroup = (
+    entries: Array<{ label: string; argv: unknown }>,
+  ) => {
+    const valid: Array<{ label: string; command: string }> = [];
+    const missing: string[] = [];
+    for (const entry of entries) {
+      const text = quoteShellCommand(entry.argv);
+      if (text) {
+        valid.push({ label: entry.label, command: text });
+      } else {
+        missing.push(entry.label);
+      }
     }
-    return <CommandList key={label} commands={[{ label, command: text }]} />;
+    return (
+      <>
+        {valid.length > 0 && <CommandList commands={valid} />}
+        {missing.map((label) => (
+          <p className="muted" key={label}>
+            {label}：当前命令模板不可用。
+          </p>
+        ))}
+      </>
+    );
   };
 
   const external = connection?.external_peer;
@@ -126,9 +139,11 @@ export default function IgmpConnectionHelp({
                     {boundedPreview(helper.spec).text}
                   </pre>
                 </details>
-                {commandBlock(helper.start_argv, "Helper 启动命令")}
-                {commandBlock(helper.status_argv, "Helper 状态命令")}
-                {commandBlock(helper.stop_argv, "Helper 停止命令")}
+                {renderCommandGroup([
+                  { label: "Helper 启动命令", argv: helper.start_argv },
+                  { label: "Helper 状态命令", argv: helper.status_argv },
+                  { label: "Helper 停止命令", argv: helper.stop_argv },
+                ])}
                 {helper.notes?.length ? (
                   <ul className="igmp-notes">
                     {helper.notes.map((n, i) => (
@@ -154,8 +169,10 @@ export default function IgmpConnectionHelp({
                     ))}
                   </ul>
                 ) : null}
-                {commandBlock(external.observer_forward, "观察器转发命令")}
-                {commandBlock(external.argv, "外部查询命令")}
+                {renderCommandGroup([
+                  { label: "观察器转发命令", argv: external.observer_forward },
+                  { label: "外部查询命令", argv: external.argv },
+                ])}
                 {external.notes?.length ? (
                   <ul className="igmp-notes">
                     {external.notes.map((n, i) => (

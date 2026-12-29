@@ -29,16 +29,29 @@ export default function MplsConnectionHelp({
   connection: MplsConnectionInfo | null;
   error: string;
 }) {
-  const commandBlock = (argv: unknown, label: string) => {
-    const text = quoteShellCommand(argv);
-    if (!text) {
-      return (
-        <p className="muted" key={label}>
-          {label}：当前命令模板不可用。
-        </p>
-      );
+  const renderCommandGroup = (
+    entries: Array<{ label: string; argv: unknown }>,
+  ) => {
+    const valid: Array<{ label: string; command: string }> = [];
+    const missing: string[] = [];
+    for (const entry of entries) {
+      const text = quoteShellCommand(entry.argv);
+      if (text) {
+        valid.push({ label: entry.label, command: text });
+      } else {
+        missing.push(entry.label);
+      }
     }
-    return <CommandList key={label} commands={[{ label, command: text }]} />;
+    return (
+      <>
+        {valid.length > 0 && <CommandList commands={valid} />}
+        {missing.map((label) => (
+          <p className="muted" key={label}>
+            {label}：当前命令模板不可用。
+          </p>
+        ))}
+      </>
+    );
   };
 
   const external = connection?.external_peer;
@@ -108,8 +121,10 @@ export default function MplsConnectionHelp({
                     ))}
                   </ul>
                 ) : null}
-                {commandBlock(external.observer_forward, "观察器转发命令")}
-                {commandBlock(external.argv, "外部客户端命令")}
+                {renderCommandGroup([
+                  { label: "观察器转发命令", argv: external.observer_forward },
+                  { label: "外部客户端命令", argv: external.argv },
+                ])}
                 {external.notes?.length ? (
                   <ul className="mpls-notes">
                     {external.notes.map((n, i) => (

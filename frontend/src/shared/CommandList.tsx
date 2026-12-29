@@ -10,7 +10,7 @@ export type CommandItem =
     };
 
 type CopyFeedback =
-  | { key: string; state: "copied" }
+  | { key: string; state: "copied"; announcement: string }
   | { key: string; state: "failed"; message: string }
   | null;
 
@@ -23,30 +23,76 @@ export default function CommandList({
 }) {
   const [feedback, setFeedback] = useState<CopyFeedback>(null);
   const timerRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
+  const seqRef = useRef(0);
+
+  const items = commands.map((entry, index) => {
+    const item =
+      typeof entry === "string"
+        ? { label: undefined, command: entry, buttonLabel: "复制" }
+        : {
+            label: entry.label,
+            command: entry.command,
+            buttonLabel: entry.buttonLabel ?? "复制",
+          };
+    return {
+      ...item,
+      key: `${index}:${item.label ?? ""}:${item.command}`,
+    };
+  });
+  const activeKeys = new Set(items.map((item) => item.key));
+  const feedbackStillActive =
+    feedback !== null && activeKeys.has(feedback.key);
+  const visibleFeedback = feedbackStillActive ? feedback : null;
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       if (timerRef.current !== null) {
         window.clearTimeout(timerRef.current);
+        timerRef.current = null;
       }
     };
   }, []);
 
-  if (commands.length === 0) return null;
+  useEffect(() => {
+    if (feedback !== null && !feedbackStillActive) {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      setFeedback(null);
+    }
+  }, [feedback, feedbackStillActive]);
 
-  async function handleCopy(key: string, text: string) {
+  if (items.length === 0) return null;
+
+  async function handleCopy(key: string, text: string, label?: string) {
+    const seq = ++seqRef.current;
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
     }
     try {
       await copyTextToClipboard(text);
-      setFeedback({ key, state: "copied" });
+      if (!mountedRef.current || seq !== seqRef.current) return;
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      setFeedback({
+        key,
+        state: "copied",
+        announcement: label ? `已复制${label}` : "已复制命令",
+      });
       timerRef.current = window.setTimeout(() => {
+        if (!mountedRef.current || seq !== seqRef.current) return;
         setFeedback((current) => (current?.key === key ? null : current));
         timerRef.current = null;
       }, 1800);
     } catch (cause) {
+      if (!mountedRef.current || seq !== seqRef.current) return;
       const message =
         cause instanceof Error && cause.message
           ? cause.message
@@ -62,22 +108,15 @@ export default function CommandList({
       }
     >
       <ul className="shared-command-list">
-        {commands.map((entry, index) => {
-          const item =
-            typeof entry === "string"
-              ? { label: undefined, command: entry, buttonLabel: "复制" }
-              : {
-                  label: entry.label,
-                  command: entry.command,
-                  buttonLabel: entry.buttonLabel ?? "复制",
-                };
-          const key = `${index}:${item.label ?? ""}:${item.command}`;
+        {items.map((item) => {
           const copied =
-            feedback?.key === key && feedback.state === "copied";
+            visibleFeedback?.key === item.key &&
+            visibleFeedback.state === "copied";
           const failed =
-            feedback?.key === key && feedback.state === "failed";
+            visibleFeedback?.key === item.key &&
+            visibleFeedback.state === "failed";
           return (
-            <li key={key} className="shared-command-item">
+            <li key={item.key} className="shared-command-item">
               {item.label && (
                 <span className="shared-command-label">{item.label}</span>
               )}
@@ -86,7 +125,12 @@ export default function CommandList({
                 <button
                   type="button"
                   className={`button shared-command-copy${copied ? " is-copied" : failed ? " is-failed" : ""}`}
-                  onClick={() => void handleCopy(key, item.command)}
+                  aria-label={
+                    item.label
+                      ? `复制${item.label}`
+                      : `复制命令：${item.command}`
+                  }
+                  onClick={() => void handleCopy(item.key, item.command, item.label)}
                 >
                   {copied ? "已复制" : failed ? "复制失败" : item.buttonLabel}
                 </button>
@@ -95,9 +139,14 @@ export default function CommandList({
           );
         })}
       </ul>
-      {feedback?.state === "failed" && (
+      <span className="sr-only" role="status" aria-live="polite">
+        {visibleFeedback?.state === "copied"
+          ? visibleFeedback.announcement
+          : ""}
+      </span>
+      {visibleFeedback?.state === "failed" && (
         <p className="inline-error shared-command-error" role="alert">
-          {feedback.message}
+          {visibleFeedback.message}
         </p>
       )}
     </div>

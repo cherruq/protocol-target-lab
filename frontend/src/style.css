@@ -1232,13 +1232,15 @@ input[aria-invalid="true"] {
   white-space: normal;
 }
 
-.shared-command-copy.is-copied {
+.button.shared-command-copy.is-copied,
+.button.shared-command-copy.is-copied:hover:not(:disabled) {
   background: var(--success-surface);
   border-color: var(--success-line);
   color: var(--success-text);
 }
 
-.shared-command-copy.is-failed {
+.button.shared-command-copy.is-failed,
+.button.shared-command-copy.is-failed:hover:not(:disabled) {
   background: var(--error-surface);
   border-color: var(--error-line);
   color: var(--error-text);

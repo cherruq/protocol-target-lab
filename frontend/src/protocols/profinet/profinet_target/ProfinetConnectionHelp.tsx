@@ -32,16 +32,29 @@ export default function ProfinetConnectionHelp({
   connection: ProfinetConnectionInfo | null;
   error: string;
 }) {
-  const commandBlock = (argv: unknown, label: string, key: string) => {
-    const quoted = quoteShellCommand(argv);
-    if (!quoted) {
-      return (
-        <p key={key} className="field-help">
-          {label}：命令参数暂不可用，请核对管理服务状态。
-        </p>
-      );
+  const renderCommandGroup = (
+    entries: Array<{ label: string; argv: unknown }>,
+  ) => {
+    const valid: Array<{ label: string; command: string }> = [];
+    const missing: string[] = [];
+    for (const entry of entries) {
+      const quoted = quoteShellCommand(entry.argv);
+      if (quoted) {
+        valid.push({ label: entry.label, command: quoted });
+      } else {
+        missing.push(entry.label);
+      }
     }
-    return <CommandList key={key} commands={[{ label, command: quoted }]} />;
+    return (
+      <>
+        {valid.length > 0 && <CommandList commands={valid} />}
+        {missing.map((label) => (
+          <p key={label} className="field-help">
+            {label}：命令参数暂不可用，请核对管理服务状态。
+          </p>
+        ))}
+      </>
+    );
   };
 
   const external = connection?.external_peer ?? null;
@@ -88,7 +101,9 @@ export default function ProfinetConnectionHelp({
                 ))}
               </ul>
             ) : null}
-            {commandBlock(external.argv, "外部验证命令", "external-peer")}
+            {renderCommandGroup([
+              { label: "外部验证命令", argv: external.argv },
+            ])}
             {external.notes?.length ? (
               <ul className="profinet-notes">
                 {external.notes.map((item, idx) => (
@@ -102,9 +117,7 @@ export default function ProfinetConnectionHelp({
         {connection?.tool_commands?.length ? (
           <>
             <h3 className="profinet-section-subtitle">接入数据网段的外部协议工具模板</h3>
-            {connection.tool_commands.map((item, idx) =>
-              commandBlock(item.argv, item.label, `tool-${idx}`),
-            )}
+            {renderCommandGroup(connection.tool_commands)}
           </>
         ) : null}
 

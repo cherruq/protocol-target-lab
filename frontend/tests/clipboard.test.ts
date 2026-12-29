@@ -5,25 +5,35 @@ import {
   copyTextToClipboard,
 } from "../src/shared/clipboard.ts";
 
+type FocusOptionsArg = { preventScroll?: boolean } | undefined;
+
 type FakeTextarea = {
   value: string;
   attributes: Record<string, string>;
   style: Record<string, string>;
-  focused: boolean;
+  focusCalls: FocusOptionsArg[];
   selected: boolean;
   selectionRange: [number, number] | null;
   removed: boolean;
   setAttribute: (name: string, value: string) => void;
-  focus: () => void;
+  focus: (options?: FocusOptionsArg) => void;
   select: () => void;
   setSelectionRange: (start: number, end: number) => void;
   remove: () => void;
 };
 
+class FakeHTMLElement {
+  focusCalls: FocusOptionsArg[] = [];
+  focus(options?: FocusOptionsArg) {
+    this.focusCalls.push(options);
+  }
+}
+
 function withStubbedGlobals<T>(
   stubs: {
     navigator?: unknown;
     document?: unknown;
+    HTMLElement?: unknown;
   },
   run: () => Promise<T>,
 ): Promise<T> {
@@ -35,6 +45,10 @@ function withStubbedGlobals<T>(
     globalThis,
     "document",
   );
+  const originalHTMLElement = Object.getOwnPropertyDescriptor(
+    globalThis,
+    "HTMLElement",
+  );
   Object.defineProperty(globalThis, "navigator", {
     value: stubs.navigator,
     configurable: true,
@@ -45,6 +59,13 @@ function withStubbedGlobals<T>(
     configurable: true,
     writable: true,
   });
+  if ("HTMLElement" in stubs) {
+    Object.defineProperty(globalThis, "HTMLElement", {
+      value: stubs.HTMLElement,
+      configurable: true,
+      writable: true,
+    });
+  }
   return run().finally(() => {
     if (originalNavigator) {
       Object.defineProperty(globalThis, "navigator", originalNavigator);
@@ -56,14 +77,24 @@ function withStubbedGlobals<T>(
     } else {
       delete (globalThis as Record<string, unknown>).document;
     }
+    if ("HTMLElement" in stubs) {
+      if (originalHTMLElement) {
+        Object.defineProperty(globalThis, "HTMLElement", originalHTMLElement);
+      } else {
+        delete (globalThis as Record<string, unknown>).HTMLElement;
+      }
+    }
   });
 }
 
-function makeFakeDocument(execResult: boolean | Error) {
+function makeFakeDocument(
+  execResult: boolean | Error,
+  activeElement: unknown = null,
+) {
   const created: FakeTextarea[] = [];
   const appended: FakeTextarea[] = [];
   const doc = {
-    activeElement: null,
+    activeElement,
     body: {
       appendChild(el: FakeTextarea) {
         appended.push(el);
@@ -76,15 +107,15 @@ function makeFakeDocument(execResult: boolean | Error) {
         value: "",
         attributes: {},
         style: {},
-        focused: false,
+        focusCalls: [],
         selected: false,
         selectionRange: null,
         removed: false,
         setAttribute(name: string, value: string) {
           this.attributes[name] = value;
         },
-        focus() {
-          this.focused = true;
+        focus(options?: FocusOptionsArg) {
+          this.focusCalls.push(options);
         },
         select() {
           this.selected = true;
@@ -145,12 +176,56 @@ test("copyTextToClipboard falls back to readonly textarea + execCommand on non-H
   assert.equal(appended.length, 1);
   assert.equal(created[0].value, "plabctl describe http_server");
   assert.equal(created[0].attributes.readonly, "");
+  assert.deepEqual(created[0].focusCalls, [{ preventScroll: true }]);
   assert.equal(created[0].selected, true);
   assert.deepEqual(created[0].selectionRange, [
     0,
     "plabctl describe http_server".length,
   ]);
   assert.equal(created[0].removed, true);
+});
+
+test("copyTextToClipboard restores previously focused element with preventScroll on success and failure", async () => {
+  const prevSuccess = new FakeHTMLElement();
+  const { doc: docOk, created: createdOk } = makeFakeDocument(
+    true,
+    prevSuccess,
+  );
+  await withStubbedGlobals(
+    {
+      navigator: {},
+      document: docOk,
+      HTMLElement: FakeHTMLElement,
+    },
+    async () => {
+      await copyTextToClipboard("plabctl invoke dns_server");
+    },
+  );
+  assert.deepEqual(createdOk[0].focusCalls, [{ preventScroll: true }]);
+  assert.deepEqual(prevSuccess.focusCalls, [{ preventScroll: true }]);
+  assert.equal(createdOk[0].removed, true);
+
+  const prevFail = new FakeHTMLElement();
+  const { doc: docFail, created: createdFail } = makeFakeDocument(
+    false,
+    prevFail,
+  );
+  await withStubbedGlobals(
+    {
+      navigator: {},
+      document: docFail,
+      HTMLElement: FakeHTMLElement,
+    },
+    async () => {
+      await assert.rejects(
+        () => copyTextToClipboard("plabctl invoke dns_server"),
+        new Error(CLIPBOARD_COPY_ERROR),
+      );
+    },
+  );
+  assert.deepEqual(createdFail[0].focusCalls, [{ preventScroll: true }]);
+  assert.deepEqual(prevFail.focusCalls, [{ preventScroll: true }]);
+  assert.equal(createdFail[0].removed, true);
 });
 
 test("copyTextToClipboard falls back when navigator.clipboard.writeText rejects", async () => {

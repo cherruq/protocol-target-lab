@@ -176,6 +176,7 @@
 }
 
 @media (max-width: 360px) {
+  .arp-client-workspace .panel-heading,
   .arp-request-fields,
   .arp-send-area,
   .arp-details-body {

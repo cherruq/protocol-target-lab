@@ -159,7 +159,7 @@ export default function ModbusServerWorkspace({
           <div className="instance-actions">
             <button
               type="button"
-              className={running ? "button" : "button primary"}
+              className={!running && !dirty ? "button primary" : "button"}
               disabled={locked || running}
               onClick={() => onOperate("start")}
             >
