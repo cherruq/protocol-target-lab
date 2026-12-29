@@ -1,6 +1,6 @@
 # Protocol Target Lab
 
-A local protocol workbench for **HTTP Server**, **HTTP Client**, **BFD Peer**, **DL/T645 Meter**, **RTP Receiver**, **RTCP Receiver**, **Telnet Server**, **MQTT-SN Gateway**, **DNS Server**, **MQTT Broker**, **IEC 104 Server**, **IEC 101 Slave**, **VXLAN ARP Responder**, **ARP Client**, **IGMP Member**, **MPLS ICMP Echo Responder**, **PROFINET DCP/PTCP Target**, **SOAP Server**, **SMTP Server**, **FTP Server**, **DICOM SCP**, **Modbus TCP Server**, **Modbus RTU over TCP Server**, **Modbus RTU Server**, **Modbus ASCII Server**, and **Modbus TCP Client**.
+A local protocol workbench for **HTTP Server**, **HTTP Client**, **BFD Peer**, **DL/T645 Meter**, **RTP Receiver**, **RTCP Receiver**, **Telnet Server**, **MQTT-SN Gateway**, **DNS Server**, **MQTT Broker**, **IEC 104 Server**, **IEC 101 Slave**, **VXLAN ARP Responder**, **ARP Client**, **IGMP Member**, **MPLS ICMP Echo Responder**, **PROFINET DCP/PTCP Target**, **SOAP Server**, **SMTP Server**, **FTP Server**, **DICOM SCP**, **Modbus TCP Server**, **Modbus RTU over TCP Server**, **Modbus RTU Server**, **Modbus ASCII Server**, **Modbus TCP Client**, **NTP Server**, **SNTP Server**, **NTP Client**, **SNTP Client**, and **LLDP Agent**.
 The Rust manager serves a Web UI and the same JSON operations through `plabctl`.
 Each published protocol role is compiled in; a deployment cannot load plugins.
 Run the management endpoint on a controlled test network.
@@ -37,8 +37,9 @@ Run the management endpoint on a controlled test network.
 | [SNTP Server](protocols/ntp/sntp_server/docs/sntp_server.md) | Run offline-compiled `chrony 4.9` (`chronyd -4 -d -x -U`, `cmdport 0`) stateless RFC 4330 SNTPv4 UDP target on port 123 with RFC 4330 verification checks. |
 | [NTP Client](protocols/ntp/ntp_client/docs/ntp_client.md) | Send single or finite batches (1–100) of NTP v2/v3/v4 UDP queries from a disposable unprivileged `ntplib 0.4.0` container. |
 | [SNTP Client](protocols/ntp/sntp_client/docs/sntp_client.md) | Send single or finite batches (1–100) of RFC 4330 SNTP v3/v4 unicast UDP queries from a disposable unprivileged `ntplib 0.4.0` container. |
+| [LLDP Agent](protocols/lldp/lldp_agent/docs/lldp.md) | Run offline-compiled `lldpd 1.0.23` IEEE 802.1AB LLDP agent (`0x88CC` → `01:80:c2:00:00:0e`) on an isolated dual-bridge `owned-data-l2` network (`group_fwd_mask=0x4000`) with private TCP 18090 neighbor/counter observation and independent L2 verification. |
 
-The published IDs are `http_server`, `http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway`, `dns_server`, `mqtt_broker`, `iec104_server`, `iec101_slave`, `vxlan_arp_responder`, `arp_client`, `igmp_member`, `mpls_icmp_echo_responder`, `profinet_target`, `soap_server`, `smtp_server`, `ftp_server`, `dicom_scp`, `modbus_tcp_server`, `modbus_rtu_over_tcp_server`, `modbus_rtu_server`, `modbus_ascii_server`, `modbus_tcp_client`, `ntp_server`, `sntp_server`, `ntp_client` and `sntp_client`.
+The published IDs are `http_server`, `http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway`, `dns_server`, `mqtt_broker`, `iec104_server`, `iec101_slave`, `vxlan_arp_responder`, `arp_client`, `igmp_member`, `mpls_icmp_echo_responder`, `profinet_target`, `soap_server`, `smtp_server`, `ftp_server`, `dicom_scp`, `modbus_tcp_server`, `modbus_rtu_over_tcp_server`, `modbus_rtu_server`, `modbus_ascii_server`, `modbus_tcp_client`, `ntp_server`, `sntp_server`, `ntp_client`, `sntp_client` and `lldp_agent`.
 The Web link `/?role_id=bfd_peer` selects the same role as
 `plabctl describe bfd_peer`. See the [release inventory](product.json)
 and [role development guide](docs/role-development.md). The three source

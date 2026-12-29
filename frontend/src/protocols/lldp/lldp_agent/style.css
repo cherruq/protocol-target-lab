@@ -1,0 +1,298 @@
+.lldp-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 16px;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+
+.lldp-workspace > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+
+.lldp-workspace > .panel,
+.lldp-workspace select,
+.lldp-workspace fieldset {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.lldp-panel-body,
+.lldp-connection-body,
+.lldp-runtime-body,
+.lldp-tests-body {
+  padding: 18px 20px 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lldp-form-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lldp-endpoint {
+  margin-bottom: 10px;
+}
+
+.lldp-endpoint > code {
+  display: block;
+  font-size: 15px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.lldp-endpoint > span {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.lldp-fieldset {
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 12px 14px 14px;
+  margin: 12px 0 0;
+  background: var(--surface-subtle);
+}
+
+.lldp-fieldset legend {
+  padding: 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.lldp-fieldset .field {
+  min-width: 0;
+}
+
+.lldp-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.lldp-checkbox input {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  margin: 3px 0 0;
+  flex: 0 0 auto;
+}
+
+.lldp-checkbox span {
+  min-width: 0;
+}
+
+.lldp-binding-note {
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 11px 12px;
+  margin: 10px 0 14px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.75;
+}
+
+.lldp-binding-note strong {
+  display: block;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.lldp-section-subtitle {
+  margin: 14px 0 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.lldp-command-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 8px 10px;
+  margin: 8px 0;
+}
+
+.lldp-command-row code {
+  flex: 1 1 200px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.lldp-runtime-empty {
+  margin-top: 10px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.lldp-runtime-details {
+  margin-top: 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 12px 14px;
+}
+
+.lldp-runtime-details h3 {
+  margin: 14px 0 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.lldp-runtime-details dl {
+  margin: 0;
+  font-size: 12px;
+}
+
+.lldp-runtime-details dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 7px 0;
+}
+
+.lldp-runtime-details dt {
+  flex: 0 0 13em;
+  color: var(--text-muted);
+}
+
+.lldp-runtime-details dd {
+  margin: 0;
+  color: var(--text-secondary);
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.lldp-counter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.lldp-counter-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 8px 10px;
+}
+
+.lldp-counter-card span {
+  display: block;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.lldp-counter-card strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 16px;
+  font-family: ui-monospace, monospace;
+  color: var(--text-secondary);
+}
+
+.lldp-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin-bottom: 12px;
+}
+
+.lldp-neighbor-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.lldp-neighbor-table th,
+.lldp-neighbor-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.lldp-neighbor-table th {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.lldp-case-group {
+  margin: 12px 0;
+}
+
+.lldp-case-group-title {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.lldp-case-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lldp-case-buttons .button {
+  min-height: 32px;
+  padding: 7px 10px;
+  font-size: 12px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.lldp-test-counts {
+  margin: 14px 0 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.lldp-wire {
+  margin: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1050px) {
+  .lldp-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 650px) {
+  .lldp-panel-body,
+  .lldp-connection-body,
+  .lldp-runtime-body,
+  .lldp-tests-body {
+    padding: 15px 16px;
+  }
+
+  .lldp-runtime-details dt {
+    flex-basis: 100%;
+  }
+
+  .lldp-workspace .field-row,
+  .lldp-workspace .test-wire-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

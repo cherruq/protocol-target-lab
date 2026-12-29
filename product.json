@@ -119,6 +119,10 @@
     {
       "protocol": "ntp",
       "role_id": "sntp_client"
+    },
+    {
+      "protocol": "lldp",
+      "role_id": "lldp_agent"
     }
   ],
   "test_roles": [

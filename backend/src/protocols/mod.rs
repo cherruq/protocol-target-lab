@@ -11,6 +11,7 @@ pub mod http;
 pub mod iec101;
 pub mod iec104;
 pub mod igmp;
+pub mod lldp;
 pub mod modbus;
 pub mod mpls;
 pub mod mqtt;
@@ -59,6 +60,7 @@ pub const MODULES: &[ProtocolRoleModule] = &[
     ntp::sntp_server::MODULE,
     ntp::ntp_client::MODULE,
     ntp::sntp_client::MODULE,
+    lldp::lldp_agent::MODULE,
     #[cfg(feature = "test-role")]
     counter::test_counter::MODULE,
     #[cfg(feature = "test-pair")]

@@ -1,6 +1,6 @@
 Protocol Target Lab third-party source notes — protocol workers
 
-The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, DNS, MQTT, IEC 104, VXLAN, ARP Client, IGMP Member, MPLS ICMP Echo Responder, PROFINET DCP/PTCP Target, SOAP Server, SMTP Server, FTP Server, DICOM SCP, Modbus, and NTP/SNTP Python workers,
+The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, DNS, MQTT, IEC 104, VXLAN, ARP Client, IGMP Member, MPLS ICMP Echo Responder, PROFINET DCP/PTCP Target, SOAP Server, SMTP Server, FTP Server, DICOM SCP, Modbus, NTP/SNTP, and LLDP Agent Python workers,
 and integration scripts are distributed under the accompanying MIT LICENSE.
 The IEC 101 native C wrapper (`protocols/iec101/iec101_slave/worker/native_slave.c`) is GPL-3.0-or-later as identified in its source; its Python supervisor, verification client, and optional local serial helper use MIT.
 The PROFINET native C thin application (`protocols/profinet/profinet_target/image/native/main.c`) is GPL-3.0-only as identified in its source; its Python supervisor, software PTCP implementation, verification client, and kernel identity probe use MIT.
@@ -367,3 +367,20 @@ NTP/SNTP shared runtime image:
   relicense chrony or base-image Debian/CPython packages. These components run
   in the separately imported worker image, not in the native manager binary;
   the Rust/Web license bundle index describes its own closure.
+
+LLDP runtime image:
+  lldpd 1.0.23, copyright Vincent Bernat and lldpd contributors, is distributed
+  under the ISC license (`LICENSE`). The official release archive
+  (`lldpd-1.0.23.tar.gz`) bundles libevent under the 3-clause BSD license
+  (`LIBEVENT-LICENSE`). Complete unmodified upstream source, both license texts,
+  exact offline configure/build flags, and source SHA-256 are preserved under
+  protocols/lldp/lldp_agent/image/third-party/lldpd/ and inside the runtime
+  image under /usr/share/doc/protocol-target-lab-lldp/. No lldpd source patches
+  are applied; lldpd and lldpcli are compiled offline via the declared
+  build_image (`protocol-target-lab/lldp-build:1.0.23`) with `--disable-privsep`
+  and `--with-embedded-libevent`. The original Python supervisor, IEEE 802.1AB
+  wire codec, private read-only observer (TCP 18090), and independent
+  verification peer use MIT; base CPython and Debian OS packages retain their
+  own notices. These components run in the separately imported worker image,
+  not in the native manager binary; the Rust/Web license bundle index describes
+  its own closure.

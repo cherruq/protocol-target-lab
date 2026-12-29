@@ -1,0 +1,76 @@
+[
+  {
+    "id": "lldp.overview.summary",
+    "section": "overview",
+    "topic": "协议能力与范围",
+    "text": "受管容器内运行开源守护进程 lldpd 1.0.23（离线静态构建，仅启用 IEEE 802.1AB LLDP 协议，禁用 CDP/FDP/EDP/SONMP 与特权分离），在隔离的私有二层数据网桥上按配置的周期与保持倍数向链路本地组播地址 01:80:c2:00:00:0e（EtherType 0x88CC）收发 LLDPDU，并实时维护本机 Chassis 与邻居发现表。支持只接收模式（receive_only），不触及宿主机物理局域网。"
+  },
+  {
+    "id": "lldp.configuration.schema",
+    "section": "configuration",
+    "topic": "必填参数与真实生效边界",
+    "text": "全部 8 个配置项均直接作用于 lldpd 运行实例并体现在真实线缆 TLV 与行为中，拒绝未知字段、null 与非法类型：system_name（1～64 字节字母/数字/._-）写入 System Name TLV=5；system_description（1～128 可打印 ASCII，禁止引号、问号 ? 与 Shell 元字符）写入 System Description TLV=6；port_description（1～64 可打印 ASCII，禁止引号、问号 ? 与 Shell 元字符）写入 Port Description TLV=4；tx_interval（1～300 秒）与 tx_hold（2～10 倍）决定发包周期与 TTL（tx_interval × tx_hold，写入 TTL TLV=3）；receive_only 为 true 时切换 lldpd 至 rx-only 模式，仅学习邻居而不发送 LLDPDU；agent_mac 与 test_peer_mac 须为互异非零单播 MAC。"
+  },
+  {
+    "id": "lldp.connection.access",
+    "section": "connection",
+    "topic": "隔离双网桥架构与只读管理观察器",
+    "text": "管理端自动创建一对隔离的内部 Docker Bridge 网络：management（承载私有只读观察器 TCP 18090，不发布宿主机端口）与 data（开启宿主机网桥 group_fwd_mask=0x4000 以转发 IEEE 802.1AB 链路本地组播 01:80:c2:00:00:0e）。容器采用只读根文件系统、私有 tmpfs（/run/protocol-target-lab）及最小能力集（CapDrop=ALL、Privileged=false、IpcMode=private）。外部协议工具可接入 data 网桥与 LLDP Agent 互通；停止时若 data 网桥仍挂载外部容器，将保留该网桥并提示延迟清理，不会终止外部容器。"
+  },
+  {
+    "id": "lldp.verification.scope",
+    "section": "verification",
+    "topic": "内置一次性对端验证用例",
+    "text": "内置同镜像一次性验证对端以 test_peer_mac 接入 data 与 management 网桥，基于当前生效配置快照执行三项二层验证：RX_ADVERTISEMENT（正常模式下抓取 agent_mac 发往 01:80:c2:00:00:0e 的真实 0x88CC LLDPDU 并逐项核验 Chassis ID、Port ID、TTL、System Name、System Description 与 Port Description；receive_only=true 模式下核验静默窗口内零发送）、TX_NEIGHBOR_DISCOVERY（发送合成邻居 LLDPDU 并通过观察器核验 lldpd 真实解析并学习邻居，随后发送 TTL=0 关闭帧清理临时邻居）与 MALFORMED_RESILIENCE（发送截断异常 0x88CC 帧后验证 lldpd 进程存活且仍可继续解析合法邻居帧）。ALL 按顺序执行上述全部三项检查。"
+  },
+  {
+    "id": "lldp.runtime.bounds",
+    "section": "runtime",
+    "topic": "只读运行态与邻居遥测",
+    "text": "管理端通过 management 私有观察器（TCP 18090）实时采集 lldpd 存活状态、lldpcli 解析的本机 Chassis 与邻居发现表，以及数据接口上被动 AF_PACKET（0x88CC）监听的 TX/RX/异常/关闭帧计数与有界最近事件环。所有观察样本在 3 秒截止时间内完成容器身份、双网桥端点与心跳新鲜度核验，单次响应不超过 64 KiB。"
+  },
+  {
+    "id": "lldp.verification.case.all",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "完整验证套件（ALL · 3 项检查）",
+    "choice": {
+      "group": "case_labels",
+      "value": "ALL"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "lldp.verification.case.rx_advertisement",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "通告 TLV / 静默验证（RX_ADVERTISEMENT）",
+    "choice": {
+      "group": "case_labels",
+      "value": "RX_ADVERTISEMENT"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "lldp.verification.case.tx_neighbor_discovery",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "邻居发现与 TTL=0 清理（TX_NEIGHBOR_DISCOVERY）",
+    "choice": {
+      "group": "case_labels",
+      "value": "TX_NEIGHBOR_DISCOVERY"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "lldp.verification.case.malformed_resilience",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "异常帧健壮性验证（MALFORMED_RESILIENCE）",
+    "choice": {
+      "group": "case_labels",
+      "value": "MALFORMED_RESILIENCE"
+    },
+    "ui_only": true
+  }
+]
