@@ -127,6 +127,14 @@
     {
       "protocol": "dhcp",
       "role_id": "dhcp_server"
+    },
+    {
+      "protocol": "rip",
+      "role_id": "rip_v1_router"
+    },
+    {
+      "protocol": "rip",
+      "role_id": "rip_v2_router"
     }
   ],
   "test_roles": [

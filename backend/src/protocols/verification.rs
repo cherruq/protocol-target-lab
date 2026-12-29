@@ -21,6 +21,7 @@ use super::{
     mqtt_sn::mqtt_sn_gateway::verification::MqttSnVerification,
     ntp::{ntp_server::NtpVerification, sntp_server::SntpVerification},
     profinet::profinet_target::verification::ProfinetVerification,
+    rip::{rip_v1_router::RipV1Verification, rip_v2_router::RipV2Verification},
     rtcp::rtcp_receiver::verification::RtcpVerification,
     rtp::rtp_receiver::verification::RtpVerification,
     smtp::smtp_server::verification::SmtpVerification,
@@ -151,4 +152,6 @@ managed_verifications! {
     Sntp => SntpVerification,
     Lldp => LldpVerification,
     Dhcp => DhcpVerification,
+    RipV1 => RipV1Verification,
+    RipV2 => RipV2Verification,
 }

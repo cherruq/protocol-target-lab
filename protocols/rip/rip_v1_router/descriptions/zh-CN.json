@@ -1,0 +1,20 @@
+[
+  {
+    "id": "rip_v1_router.overview",
+    "section": "overview",
+    "topic": "RFC 1058 RIPv1 广播有类路由器",
+    "text": "RIPv1 Router 在隔离网桥（默认 10.240.51.0/24，router_ip=10.240.51.2，peer_ip=10.240.51.3）上运行真实离线编译的 BIRD 2.20.1，配置为 version 1、version only on、mode broadcast，严格遵循 RFC 1058 有类路由语义（Class A /8、Class B /16、Class C /24）且不含认证字段。"
+  },
+  {
+    "id": "rip_v1_router.configuration",
+    "section": "configuration",
+    "topic": "有类路由通告与定时器配置",
+    "text": "支持配置 RFC 1918 /24～/28 隔离网段 subnet_cidr、路由器 IP（router_ip）、内置验证对端 IP（peer_ip）、router_id、更新周期 update_time（2–60 秒，默认 5 秒）、路由超时 timeout_time（10–300 秒且不少于 update_time 的 3 倍，默认 30 秒）以及 1–8 条有类通告前缀 advertised_routes（默认 192.168.101.0/24、192.168.102.0/24）。"
+  },
+  {
+    "id": "rip_v1_router.verification",
+    "section": "verification",
+    "topic": "内置 RFC 1058 验证套件",
+    "text": "一次性验证对端以 peer_ip 绑定 UDP 520 接入 data 与 management 网桥，执行 REQUEST_TABLE（核验 RIPv1 Response 通告全部有类路由且线缆掩码归零）、ROUTE_LEARN_WITHDRAW（注入合成路由核验 BIRD 路由表学习到 next_hop=peer_ip 且 metric=3，再发送 metric 16 毒性撤销核验干净移除）及 VERSION_AND_MALFORMED（发送 RIPv2 报文验证 version only 忽略不学习，并发送截断畸形 UDP 520 报文验证 BIRD 进程 PID 不变且服务可用）。"
+  }
+]

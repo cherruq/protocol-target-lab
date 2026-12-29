@@ -1,6 +1,6 @@
 Protocol Target Lab third-party source notes — protocol workers
 
-The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, DNS, MQTT, IEC 104, VXLAN, ARP Client, IGMP Member, MPLS ICMP Echo Responder, PROFINET DCP/PTCP Target, SOAP Server, SMTP Server, FTP Server, DICOM SCP, Modbus, NTP/SNTP, LLDP Agent, and DHCP Server Python workers,
+The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, DNS, MQTT, IEC 104, VXLAN, ARP Client, IGMP Member, MPLS ICMP Echo Responder, PROFINET DCP/PTCP Target, SOAP Server, SMTP Server, FTP Server, DICOM SCP, Modbus, NTP/SNTP, LLDP Agent, DHCP Server, and RIPv1/RIPv2 Router Python workers,
 and integration scripts are distributed under the accompanying MIT LICENSE.
 The IEC 101 native C wrapper (`protocols/iec101/iec101_slave/worker/native_slave.c`) is GPL-3.0-or-later as identified in its source; its Python supervisor, verification client, and optional local serial helper use MIT.
 The PROFINET native C thin application (`protocols/profinet/profinet_target/image/native/main.c`) is GPL-3.0-only as identified in its source; its Python supervisor, software PTCP implementation, verification client, and kernel identity probe use MIT.
@@ -400,5 +400,24 @@ DHCP runtime image:
   `owned-data-l2` bridge. The original Python supervisor, RFC 2131 wire codec,
   private read-only observer (TCP 18091), and independent verification peer use
   MIT; base CPython and Debian OS packages retain their own notices. These
+  components run in the separately imported worker image, not in the native
+  manager binary; the Rust/Web license bundle index describes its own closure.
+
+RIP shared runtime image:
+  BIRD 2.20.1, copyright Martin Mares, Pavel Machek, Ondrej Filip, Ondrej
+  Zajicek, CZ.NIC z.s.p.o., and upstream contributors, is distributed under GNU
+  GPL version 2 or later (GPL-2.0-or-later). Complete unmodified upstream source
+  (`bird-2.20.1.tar.gz`), full license text (`COPYING`), exact offline configure
+  and build flags (`--prefix=/usr/local --with-protocols=rip,static
+  --disable-client`), and source SHA-256 are preserved under
+  protocols/rip/common/image/third-party/bird/ and inside the shared runtime
+  image under /usr/share/doc/protocol-target-lab-rip/. No BIRD source patches
+  are applied; `bird` is compiled offline via the declared build_image
+  (`protocol-target-lab/rip-build:2.20.1`) and runs without `protocol kernel` on
+  an isolated `owned-data-l2` dual-bridge network so container and host kernel
+  routing tables are never modified. The original Python supervisor, RFC
+  1058/2453 wire codec, private read-only observers (TCP 18092 / 18093), and
+  independent verification peers shared by `rip_v1_router` and `rip_v2_router`
+  use MIT; base CPython and Debian OS packages retain their own notices. These
   components run in the separately imported worker image, not in the native
   manager binary; the Rust/Web license bundle index describes its own closure.
