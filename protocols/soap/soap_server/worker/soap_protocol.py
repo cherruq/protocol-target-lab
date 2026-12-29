@@ -32,6 +32,13 @@ INT64_MAX = (1 << 63) - 1
 VALID_SOAP_VERSIONS = ("1.1", "1.2", "both")
 VALID_RESPONSE_MODES = ("normal", "soap_fault", "http_error", "malformed_xml")
 SERVICE_PATH_RE = re.compile(r"^/(?:[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*)?$")
+_XML10_ILLEGAL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+_IPV4_HOST_RE = re.compile(r"^(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{1,5}))?$")
+_IPV6_HOST_RE = re.compile(r"^\[([0-9A-Fa-f:.]+)\](?::(\d{1,5}))?$")
+_REGNAME_HOST_RE = re.compile(
+    r"^([A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.?)(?::(\d{1,5}))?$"
+)
 
 CONFIG_FIELDS = frozenset({
     "bind_ip",
@@ -62,6 +69,58 @@ class SoapHttpResponse:
     soap_version: str | None = None
     operation: str | None = None
     fault_code: str | None = None
+
+
+def _xml_escape_safe(text: str, entities: dict[str, str] | None = None) -> str:
+    """Strip XML 1.0 illegal control characters before XML escaping."""
+    cleaned = _XML10_ILLEGAL_RE.sub("", text)
+    return xml_escape(cleaned, entities or {})
+
+
+def validate_host_header(host_header: str | None) -> str | None:
+    """Validate an HTTP Host header against RFC 9110 host[:port] authority syntax."""
+    if not host_header:
+        return None
+    stripped = host_header.strip()
+    if not stripped or len(stripped) > 255 or not stripped.isascii():
+        return None
+    if any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in stripped):
+        return None
+
+    def _valid_port(port_str: str | None) -> bool:
+        if port_str is None:
+            return True
+        if len(port_str) > 1 and port_str.startswith("0"):
+            return False
+        port = int(port_str)
+        return 1 <= port <= 65535
+
+    match = _IPV4_HOST_RE.fullmatch(stripped)
+    if match:
+        host, port_str = match.group(1), match.group(2)
+        try:
+            ipaddress.IPv4Address(host)
+        except ValueError:
+            return None
+        return stripped if _valid_port(port_str) else None
+
+    match = _IPV6_HOST_RE.fullmatch(stripped)
+    if match:
+        host, port_str = match.group(1), match.group(2)
+        try:
+            ipaddress.IPv6Address(host)
+        except ValueError:
+            return None
+        return stripped if _valid_port(port_str) else None
+
+    match = _REGNAME_HOST_RE.fullmatch(stripped)
+    if match:
+        host, port_str = match.group(1), match.group(2)
+        if len(host.rstrip(".")) > 253:
+            return None
+        return stripped if _valid_port(port_str) else None
+
+    return None
 
 
 def tls_file(name: str) -> Path:
@@ -259,8 +318,8 @@ def build_fault(
 
     fault_kind: 'client' | 'server' | 'version_mismatch'
     """
-    safe_reason = xml_escape(reason)
-    safe_detail = xml_escape(detail) if detail else None
+    safe_reason = _xml_escape_safe(reason)
+    safe_detail = _xml_escape_safe(detail) if detail else None
     if version == "1.2":
         code_map = {
             "client": "env:Sender",
@@ -269,7 +328,7 @@ def build_fault(
         }
         code_value = code_map.get(fault_kind, "env:Receiver")
         subcode_xml = (
-            f'<env:Subcode><env:Value xmlns:lab="{LAB_NS}">lab:{xml_escape(subcode)}</env:Value></env:Subcode>'
+            f'<env:Subcode><env:Value xmlns:lab="{LAB_NS}">lab:{_xml_escape_safe(subcode)}</env:Value></env:Subcode>'
             if subcode
             else ""
         )
@@ -331,8 +390,10 @@ def default_fault_version(configured_version: str, content_type_media: str) -> s
 
 def render_wsdl(endpoint_url: str, soap_version: str = "both") -> bytes:
     """Render a deterministic WSDL 1.1 document describing Ping, Echo, and Add."""
-    escaped_url = xml_escape(endpoint_url, {'"': "&quot;"})
-    note = xml_escape(f"Protocol Target Lab SOAP Service (configured soap_version={soap_version})")
+    escaped_url = _xml_escape_safe(endpoint_url, {'"': "&quot;"})
+    note = _xml_escape_safe(
+        f"Protocol Target Lab SOAP Service (configured soap_version={soap_version})"
+    )
     doc = f"""<?xml version="1.0" encoding="utf-8"?>
 <wsdl:definitions
     xmlns:wsdl="{WSDL_NS}"
@@ -649,7 +710,9 @@ def handle_soap_post(
                 subcode="InvalidParameter",
             )
         now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        nonce_xml = f"<lab:nonce>{xml_escape(nonce)}</lab:nonce>" if nonce is not None else ""
+        nonce_xml = (
+            f"<lab:nonce>{_xml_escape_safe(nonce)}</lab:nonce>" if nonce is not None else ""
+        )
         inner = (
             f'<lab:PingResponse xmlns:lab="{LAB_NS}">'
             "<lab:status>pong</lab:status>"
@@ -685,7 +748,7 @@ def handle_soap_post(
             )
         inner = (
             f'<lab:EchoResponse xmlns:lab="{LAB_NS}">'
-            f"<lab:message>{xml_escape(message)}</lab:message>"
+            f"<lab:message>{_xml_escape_safe(message)}</lab:message>"
             f"<lab:length>{len(message)}</lab:length>"
             "</lab:EchoResponse>"
         )

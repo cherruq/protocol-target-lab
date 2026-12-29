@@ -266,6 +266,7 @@ def check_soap_ops(
     version: str,
     deadline: float,
     use_tls: bool = False,
+    ping_only: bool = False,
 ) -> list[dict[str, object]]:
     service_path = str(config["service_path"])
     mode = str(config["response_mode"])
@@ -326,7 +327,7 @@ def check_soap_ops(
             _ping,
         )
     )
-    if use_tls:
+    if use_tls or ping_only:
         return checks
 
     def _echo() -> dict[str, object]:
@@ -514,10 +515,30 @@ def main() -> int:
         if args.health:
             checks.append(check_wsdl(args.host, args.port, config, deadline, use_tls=False))
             active = "1.2" if soap_version == "1.2" else "1.1"
-            checks.extend(check_soap_ops(args.host, args.port, config, active, deadline, use_tls=False)[:1])
+            checks.extend(
+                check_soap_ops(
+                    args.host,
+                    args.port,
+                    config,
+                    active,
+                    deadline,
+                    use_tls=False,
+                    ping_only=True,
+                )
+            )
             if tls_enabled:
                 checks.append(check_wsdl(args.host, tls_port, config, deadline, use_tls=True))
-                checks.extend(check_soap_ops(args.host, tls_port, config, active, deadline, use_tls=True))
+                checks.extend(
+                    check_soap_ops(
+                        args.host,
+                        tls_port,
+                        config,
+                        active,
+                        deadline,
+                        use_tls=True,
+                        ping_only=True,
+                    )
+                )
         else:
             method = args.method
             if method == "SOAP11" and soap_version == "1.2":

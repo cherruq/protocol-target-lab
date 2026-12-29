@@ -86,6 +86,14 @@ export default function SoapConfigForm({
         />
         启用 HTTPS / TLS 监听（共享实验证书 protocol-target-lab.test）
       </label>
+      {config.tls_enabled && (
+        <p className="field-help">
+          客户端校验服务端证书可使用共享实验 CA：{" "}
+          <a href="/api/tls/lab.crt" download="lab.crt">
+            下载实验 CA 证书（lab.crt）
+          </a>
+        </p>
+      )}
       <div className="field-row">
         <label htmlFor="soap-tls-port">
           HTTPS 端口
@@ -103,7 +111,7 @@ export default function SoapConfigForm({
               })
             }
             disabled={disabled || !config.tls_enabled}
-            required
+            required={config.tls_enabled}
           />
           <span className="field-help">
             范围 1～65535（默认 8443）；启用 HTTPS 时须与 HTTP 端口不同。

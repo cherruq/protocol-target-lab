@@ -1,6 +1,7 @@
 """Unit and live-loopback tests for SOAP 1.1/1.2 + WSDL 1.1 worker."""
 from __future__ import annotations
 
+import http.client
 import json
 import socket
 import subprocess
@@ -22,6 +23,7 @@ from soap_protocol import (
     parse_xml_safe,
     render_wsdl,
     validate_config,
+    validate_host_header,
 )
 from server import SoapHttpServer, make_tls_context
 
@@ -265,6 +267,141 @@ class SoapProtocolUnitTests(unittest.TestCase):
             https_srv.server_close()
             t1.join(timeout=2)
             t2.join(timeout=2)
+
+    def test_host_header_validation_and_control_char_sanitization(self) -> None:
+        for valid in (
+            "127.0.0.1:8080",
+            "127.0.0.1",
+            "protocol-target-lab.test:8443",
+            "example.com",
+            "[::1]:8080",
+            "[2001:db8::1]",
+        ):
+            self.assertEqual(validate_host_header(valid), valid)
+
+        for invalid in (
+            "",
+            "   ",
+            "evil.test:0",
+            "evil.test:70000",
+            "evil.test/inject",
+            "evil.test?a=1",
+            "evil.test#frag",
+            'evil.test"><x/>',
+            "evil.test\x07:8080",
+            "user@evil.test",
+            "evil host",
+            "999.999.999.999:8080",
+        ):
+            self.assertIsNone(validate_host_header(invalid), msg=f"should reject {invalid!r}")
+
+        # Control characters in Content-Type must be stripped so SOAP Fault stays valid XML 1.0.
+        cfg = base_config()
+        res = handle_soap_post(
+            wrap_soap("1.1", f'<lab:Ping xmlns:lab="{LAB_NS}"/>'),
+            "application/octet\x00\x07\x1b-stream",
+            None,
+            cfg,
+        )
+        self.assertEqual(res.status, 500)
+        parsed = parse_xml_safe(res.body, 65536)
+        self.assertTrue(parsed.tag.endswith("Envelope"))
+
+        # Live WSDL request with malicious Host headers must fall back to configured authority.
+        port = free_port()
+        live_cfg = base_config(port=port)
+        srv = SoapHttpServer(("127.0.0.1", port), live_cfg, threading.BoundedSemaphore(8))
+        thread = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.1}, daemon=True)
+        thread.start()
+        try:
+            for bad_host in ('evil.test"><injected/>', "evil.test/path?q=1", "evil.test\x07:8080"):
+                with socket.create_connection(("127.0.0.1", port), timeout=3) as sock:
+                    req = f"GET /soap?wsdl HTTP/1.1\r\nHost: {bad_host}\r\nConnection: close\r\n\r\n".encode("latin1")
+                    sock.sendall(req)
+                    raw = b""
+                    while chunk := sock.recv(4096):
+                        raw += chunk
+                _, _, body = raw.partition(b"\r\n\r\n")
+                root = parse_xml_safe(body, 65536)
+                addr = root.find(f".//{{{WSDL_SOAP_NS}}}address")
+                assert addr is not None
+                self.assertEqual(addr.attrib["location"], f"http://127.0.0.1:{port}/soap")
+        finally:
+            srv.shutdown()
+            srv.close_connections()
+            srv.server_close()
+            thread.join(timeout=2)
+
+    def test_expect_100_methods_and_max_connections_one_sequential_race(self) -> None:
+        port = free_port()
+        cfg = base_config(port=port, max_connections=1, max_body_bytes=1024)
+        srv = SoapHttpServer(("127.0.0.1", port), cfg, threading.BoundedSemaphore(1))
+        thread = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.1}, daemon=True)
+        thread.start()
+        try:
+            # 1. Rapid sequential GET ?wsdl + POST /soap with max_connections=1 must never race into 503.
+            ping_body = wrap_soap("1.1", f'<lab:Ping xmlns:lab="{LAB_NS}"/>')
+            for _ in range(5):
+                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+                conn.request("GET", "/soap?wsdl", headers={"Connection": "close"})
+                resp = conn.getresponse()
+                body = resp.read()
+                conn.close()
+                self.assertEqual(resp.status, 200)
+                self.assertIn(b"LabSoapService", body)
+
+                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+                conn.request(
+                    "POST",
+                    "/soap",
+                    body=ping_body,
+                    headers={"Content-Type": SOAP11_CONTENT_TYPE, "Connection": "close"},
+                )
+                resp = conn.getresponse()
+                body = resp.read()
+                conn.close()
+                self.assertEqual(resp.status, 200)
+                self.assertIn(b"pong", body)
+
+            # 2. Unsupported and unknown HTTP methods consistently return 405 with Allow: GET, POST, OPTIONS.
+            for method in ("HEAD", "PUT", "DELETE", "PATCH", "TRACE"):
+                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+                conn.request(method, "/soap", headers={"Connection": "close"})
+                resp = conn.getresponse()
+                resp.read()
+                conn.close()
+                self.assertEqual(resp.status, 405, msg=f"method={method}")
+                self.assertEqual(resp.getheader("Allow"), "GET, POST, OPTIONS", msg=f"method={method}")
+
+            # 3. Expect: 100-continue rejects oversized Content-Length and chunked Transfer-Encoding early.
+            for raw_req, expected_status in (
+                (
+                    b"POST /soap HTTP/1.1\r\nHost: 127.0.0.1\r\nExpect: 100-continue\r\nContent-Length: 2048\r\n\r\n",
+                    b"HTTP/1.1 413 ",
+                ),
+                (
+                    b"POST /soap HTTP/1.1\r\nHost: 127.0.0.1\r\nExpect: 100-continue\r\nTransfer-Encoding: chunked\r\n\r\n",
+                    b"HTTP/1.1 501 ",
+                ),
+            ):
+                with socket.create_connection(("127.0.0.1", port), timeout=3) as sock:
+                    sock.sendall(raw_req)
+                    reply = sock.recv(4096)
+                self.assertTrue(reply.startswith(expected_status), msg=f"got {reply!r}")
+                self.assertNotIn(b"100 Continue", reply)
+
+            # 4. True concurrent saturation when max_connections=1 still rejects with 503.
+            with socket.create_connection(("127.0.0.1", port), timeout=3) as held:
+                held.sendall(b"POST /soap HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 100\r\n\r\n")
+                with socket.create_connection(("127.0.0.1", port), timeout=3) as second:
+                    second.sendall(b"GET /soap?wsdl HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+                    reply = second.recv(4096)
+                self.assertTrue(reply.startswith(b"HTTP/1.1 503 "), msg=f"got {reply!r}")
+        finally:
+            srv.shutdown()
+            srv.close_connections()
+            srv.server_close()
+            thread.join(timeout=2)
 
 
 if __name__ == "__main__":

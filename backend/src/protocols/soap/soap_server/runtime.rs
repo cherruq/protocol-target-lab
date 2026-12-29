@@ -296,6 +296,32 @@ print(json.dumps(sorted(out)))"#;
     Ok(sockets)
 }
 
+fn classify_bind_result(
+    endpoint: Endpoint,
+    result: std::io::Result<std::net::TcpListener>,
+) -> Result<()> {
+    match result {
+        Ok(socket) => {
+            drop(socket);
+            Ok(())
+        }
+        // Workaround: the manager process may run without root/CAP_NET_BIND_SERVICE while
+        // the managed SOAP container receives `--cap-add NET_BIND_SERVICE` for privileged
+        // ports (< 1024). Host IP ownership is already verified by binding `(bind_ip, 0)`
+        // in `preflight`, and foreign listeners were already checked via `/proc/net/tcp{,6}`.
+        // Do NOT remove this branch or privileged-port preflight will fail for non-root managers.
+        Err(err) if err.kind() == std::io::ErrorKind::PermissionDenied && endpoint.port < 1024 => {
+            Ok(())
+        }
+        Err(err) => Err(err).with_context(|| {
+            format!(
+                "config.{}: TCP {}:{} is unavailable",
+                endpoint.role, endpoint.ip, endpoint.port
+            )
+        }),
+    }
+}
+
 fn check_endpoint(endpoint: Endpoint, own_sockets: &HashSet<u64>) -> Result<()> {
     let listeners = listener_inodes(endpoint)?;
     let foreign = listeners.difference(own_sockets).next().is_some();
@@ -311,15 +337,10 @@ fn check_endpoint(endpoint: Endpoint, own_sockets: &HashSet<u64>) -> Result<()> 
     if has_owned {
         return Ok(());
     }
-    std::net::TcpListener::bind((endpoint.ip, endpoint.port))
-        .map(drop)
-        .with_context(|| {
-            format!(
-                "config.{}: TCP {}:{} is unavailable",
-                endpoint.role, endpoint.ip, endpoint.port
-            )
-        })?;
-    Ok(())
+    classify_bind_result(
+        endpoint,
+        std::net::TcpListener::bind((endpoint.ip, endpoint.port)),
+    )
 }
 
 pub async fn preflight(
@@ -412,5 +433,59 @@ mod tests {
         assert_eq!(inodes.len(), 1);
         check_endpoint(endpoint, &inodes).unwrap();
         assert!(check_endpoint(endpoint, &HashSet::new()).is_err());
+    }
+
+    #[test]
+    fn privileged_port_permission_denied_is_allowed_but_addr_in_use_and_high_ports_fail() {
+        let low = Endpoint {
+            role: "port",
+            ip: Ipv4Addr::LOCALHOST,
+            port: 80,
+        };
+        let high = Endpoint {
+            role: "port",
+            ip: Ipv4Addr::LOCALHOST,
+            port: 8080,
+        };
+        assert!(
+            classify_bind_result(
+                low,
+                Err(std::io::Error::new(
+                    std::io::ErrorKind::PermissionDenied,
+                    "permission denied"
+                ))
+            )
+            .is_ok()
+        );
+        assert!(
+            classify_bind_result(
+                high,
+                Err(std::io::Error::new(
+                    std::io::ErrorKind::PermissionDenied,
+                    "permission denied"
+                ))
+            )
+            .is_err()
+        );
+        assert!(
+            classify_bind_result(
+                low,
+                Err(std::io::Error::new(
+                    std::io::ErrorKind::AddrInUse,
+                    "address in use"
+                ))
+            )
+            .is_err()
+        );
+        assert!(
+            classify_bind_result(
+                high,
+                Err(std::io::Error::new(
+                    std::io::ErrorKind::AddrInUse,
+                    "address in use"
+                ))
+            )
+            .is_err()
+        );
     }
 }

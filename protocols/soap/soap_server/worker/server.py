@@ -18,9 +18,12 @@ from soap_protocol import (
     render_wsdl,
     tls_file,
     validate_config,
+    validate_host_header,
 )
 
 PREVIEW_BYTES = 256
+ALLOWED_METHODS = ("GET", "POST", "OPTIONS")
+ALLOW_HEADER = ", ".join(ALLOWED_METHODS)
 PRINT_LOCK = threading.Lock()
 
 
@@ -75,7 +78,10 @@ class SoapHttpServer(ThreadingHTTPServer):
         return connection, peer
 
     def process_request(self, request: socket.socket, client_address: tuple[str, int]) -> None:
-        if not self.slots.acquire(blocking=False):
+        # Brief bounded wait (50ms) absorbs the finish_request/release window on rapid
+        # sequential requests when max_connections=1 without blocking under real floods.
+        if not self.slots.acquire(timeout=0.05):
+            emit("connection_rejected", reason="connection_limit", peer=client_address)
             try:
                 if self.tls is None:
                     request.sendall(
@@ -87,7 +93,6 @@ class SoapHttpServer(ThreadingHTTPServer):
                     )
             finally:
                 self.shutdown_request(request)
-            emit("connection_rejected", reason="connection_limit", peer=client_address)
             return
         try:
             super().process_request(request, client_address)
@@ -164,49 +169,98 @@ class SoapRequestHandler(BaseHTTPRequestHandler):
             for key, value in extra_headers.items():
                 self.send_header(key, value)
         self.end_headers()
-        if self.command != "HEAD":
+        if getattr(self, "command", "") != "HEAD":
             self.wfile.write(body)
 
-    def _read_body(self, max_body_bytes: int) -> bytes | None:
+    def _send_method_not_allowed(self) -> None:
+        method = getattr(self, "command", "")
+        emit(
+            "request_rejected",
+            status=405,
+            reason="method_not_allowed",
+            method=method[:64],
+            path=getattr(self, "path", "")[:2048],
+            peer=self.client_address,
+        )
+        self._send_bytes(
+            405,
+            "text/plain; charset=utf-8",
+            b"Method not allowed; use GET ?wsdl, POST, or OPTIONS\n",
+            extra_headers={"Allow": ALLOW_HEADER},
+        )
+
+    def send_error(self, code: int, message: str | None = None, explain: str | None = None) -> None:
+        if code == 501 and (message or "").startswith("Unsupported method"):
+            self._send_method_not_allowed()
+            return
+        reason = (message or self.responses.get(code, ("Error",))[0])[:256]
+        emit(
+            "request_rejected",
+            status=code,
+            reason=reason,
+            method=getattr(self, "command", "")[:64],
+            peer=self.client_address,
+        )
+        self._send_bytes(code, "text/plain; charset=utf-8", (reason + "\n").encode("utf-8"))
+
+    def _validate_post_length(self, max_body_bytes: int) -> int | None:
         if self.headers.get("Transfer-Encoding") is not None:
+            emit("request_rejected", status=501, reason="chunked_unsupported", peer=self.client_address)
             self._send_bytes(
                 501,
                 "text/plain; charset=utf-8",
                 b"Chunked request bodies are not supported\n",
             )
-            emit("request_rejected", status=501, reason="chunked_unsupported", peer=self.client_address)
             return None
         lengths = self.headers.get_all("Content-Length", [])
         if len(lengths) > 1 or (lengths and (not lengths[0].isascii() or not lengths[0].isdigit())):
-            self._send_bytes(400, "text/plain; charset=utf-8", b"Invalid Content-Length\n")
             emit("request_rejected", status=400, reason="invalid_content_length", peer=self.client_address)
+            self._send_bytes(400, "text/plain; charset=utf-8", b"Invalid Content-Length\n")
             return None
         if lengths and len(lengths[0]) > 10:
+            emit("request_rejected", status=413, reason="body_too_large", peer=self.client_address)
             self._send_bytes(
                 413,
                 "text/plain; charset=utf-8",
                 f"Request body exceeds {max_body_bytes} bytes\n".encode("utf-8"),
             )
-            emit("request_rejected", status=413, reason="body_too_large", peer=self.client_address)
             return None
         size = int(lengths[0]) if lengths else 0
         if size > max_body_bytes:
+            emit("request_rejected", status=413, reason="body_too_large", peer=self.client_address)
             self._send_bytes(
                 413,
                 "text/plain; charset=utf-8",
                 f"Request body exceeds {max_body_bytes} bytes\n".encode("utf-8"),
             )
-            emit("request_rejected", status=413, reason="body_too_large", peer=self.client_address)
+            return None
+        return size
+
+    def handle_expect_100(self) -> bool:
+        if self.command not in ALLOWED_METHODS:
+            self._send_method_not_allowed()
+            return False
+        server: SoapHttpServer = self.server  # type: ignore[assignment]
+        max_body_bytes = int(server.soap_config["max_body_bytes"])  # type: ignore[arg-type]
+        if self._validate_post_length(max_body_bytes) is None:
+            return False
+        self.send_response_only(100)
+        self.end_headers()
+        return True
+
+    def _read_body(self, max_body_bytes: int) -> bytes | None:
+        size = self._validate_post_length(max_body_bytes)
+        if size is None:
             return None
         try:
             body = self.rfile.read(size)
         except (TimeoutError, OSError):
-            self._send_bytes(408, "text/plain; charset=utf-8", b"Request body timed out\n")
             emit("request_rejected", status=408, reason="body_timeout", peer=self.client_address)
+            self._send_bytes(408, "text/plain; charset=utf-8", b"Request body timed out\n")
             return None
         if len(body) != size:
-            self._send_bytes(400, "text/plain; charset=utf-8", b"Incomplete request body\n")
             emit("request_rejected", status=400, reason="incomplete_body", peer=self.client_address)
+            self._send_bytes(400, "text/plain; charset=utf-8", b"Incomplete request body\n")
             return None
         return body
 
@@ -214,9 +268,9 @@ class SoapRequestHandler(BaseHTTPRequestHandler):
         server: SoapHttpServer = self.server  # type: ignore[assignment]
         config = server.soap_config
         scheme = "https" if server.tls is not None else "http"
-        host_header = self.headers.get("Host", "").strip()
-        if host_header and "\r" not in host_header and "\n" not in host_header and len(host_header) <= 255:
-            authority = host_header
+        validated_host = validate_host_header(self.headers.get("Host"))
+        if validated_host is not None:
+            authority = validated_host
         else:
             host = "127.0.0.1" if config["bind_ip"] == "0.0.0.0" else str(config["bind_ip"])
             port = int(config["tls_port"]) if server.tls is not None else int(config["port"])  # type: ignore[arg-type]
@@ -230,6 +284,7 @@ class SoapRequestHandler(BaseHTTPRequestHandler):
         try:
             parsed = urlsplit(self.path)
         except ValueError:
+            emit("request_rejected", status=400, reason="invalid_target", peer=self.client_address)
             self._send_bytes(400, "text/plain; charset=utf-8", b"Invalid request target\n")
             return
         query_keys = {k.lower() for k in parse_qs(parsed.query, keep_blank_values=True)}
@@ -239,7 +294,6 @@ class SoapRequestHandler(BaseHTTPRequestHandler):
         )
         if is_wsdl:
             wsdl_bytes = render_wsdl(self._endpoint_url(), str(config["soap_version"]))
-            self._send_bytes(200, "text/xml; charset=utf-8", wsdl_bytes)
             emit(
                 "wsdl_served",
                 peer=self.client_address,
@@ -247,13 +301,14 @@ class SoapRequestHandler(BaseHTTPRequestHandler):
                 path=self.path[:2048],
                 bytes=len(wsdl_bytes),
             )
+            self._send_bytes(200, "text/xml; charset=utf-8", wsdl_bytes)
             return
+        emit("request_rejected", status=404, reason="not_found", path=self.path[:2048], peer=self.client_address)
         self._send_bytes(
             404,
             "text/plain; charset=utf-8",
             f"Not found. Use GET {service_path}?wsdl or POST {service_path}\n".encode("utf-8"),
         )
-        emit("request_rejected", status=404, reason="not_found", path=self.path[:2048], peer=self.client_address)
 
     def do_POST(self) -> None:
         server: SoapHttpServer = self.server  # type: ignore[assignment]
@@ -266,15 +321,16 @@ class SoapRequestHandler(BaseHTTPRequestHandler):
         try:
             path = urlsplit(self.path).path
         except ValueError:
+            emit("request_rejected", status=400, reason="invalid_target", peer=self.client_address)
             self._send_bytes(400, "text/plain; charset=utf-8", b"Invalid request target\n")
             return
         if path != service_path:
+            emit("request_rejected", status=404, reason="wrong_service_path", path=self.path[:2048], peer=self.client_address)
             self._send_bytes(
                 404,
                 "text/plain; charset=utf-8",
                 f"SOAP endpoint is {service_path}\n".encode("utf-8"),
             )
-            emit("request_rejected", status=404, reason="wrong_service_path", path=self.path[:2048], peer=self.client_address)
             return
 
         result = handle_soap_post(
@@ -283,7 +339,6 @@ class SoapRequestHandler(BaseHTTPRequestHandler):
             self.headers.get("SOAPAction"),
             config,
         )
-        self._send_bytes(result.status, result.content_type, result.body)
         emit(
             "soap_request",
             peer=self.client_address,
@@ -296,26 +351,22 @@ class SoapRequestHandler(BaseHTTPRequestHandler):
             response_mode=config["response_mode"],
             **body_fields(body),
         )
+        self._send_bytes(result.status, result.content_type, result.body)
 
     def do_HEAD(self) -> None:
-        self._send_bytes(
-            405,
-            "text/plain; charset=utf-8",
-            b"Method not allowed; use GET ?wsdl or POST\n",
-            extra_headers={"Allow": "GET, POST"},
-        )
+        self._send_method_not_allowed()
 
     def do_PUT(self) -> None:
-        self.do_HEAD()
+        self._send_method_not_allowed()
 
     def do_DELETE(self) -> None:
-        self.do_HEAD()
+        self._send_method_not_allowed()
 
     def do_PATCH(self) -> None:
-        self.do_HEAD()
+        self._send_method_not_allowed()
 
     def do_OPTIONS(self) -> None:
-        self._send_bytes(204, "text/plain; charset=utf-8", b"", extra_headers={"Allow": "GET, POST, OPTIONS"})
+        self._send_bytes(204, "text/plain; charset=utf-8", b"", extra_headers={"Allow": ALLOW_HEADER})
 
 
 def run_servers(config: dict[str, object]) -> None:
@@ -337,12 +388,12 @@ def run_servers(config: dict[str, object]) -> None:
             raise
 
     stop_event = threading.Event()
+    received_signal: dict[str, int | None] = {"num": None}
 
     def handle_signal(signum: int, _frame: object) -> None:
-        emit("shutdown_requested", signal=signum)
+        # Keep POSIX signal handler async-safe: never acquire PRINT_LOCK or spawn threads here.
+        received_signal["num"] = signum
         stop_event.set()
-        for srv in servers:
-            threading.Thread(target=srv.shutdown, daemon=True).start()
 
     signal.signal(signal.SIGTERM, handle_signal)
     signal.signal(signal.SIGINT, handle_signal)
@@ -369,6 +420,8 @@ def run_servers(config: dict[str, object]) -> None:
     try:
         while not stop_event.is_set() and any(thread.is_alive() for thread in threads):
             stop_event.wait(0.25)
+        if received_signal["num"] is not None:
+            emit("shutdown_requested", signal=received_signal["num"])
     finally:
         for srv in servers:
             srv.shutdown()
