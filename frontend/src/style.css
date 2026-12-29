@@ -1732,6 +1732,8 @@ input[aria-invalid="true"] {
 
 .sidebar .sidebar-search-input {
   display: block;
+  appearance: none;
+  -webkit-appearance: none;
   width: 100%;
   height: 32px;
   margin-top: 0;
@@ -1952,7 +1954,6 @@ input[aria-invalid="true"] {
   .sidebar {
     display: flex;
     position: sticky;
-    top: 0;
     inset: 0 auto auto;
     z-index: 2;
     width: 100%;

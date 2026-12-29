@@ -82,7 +82,7 @@ try {
     `${expectedProtocolCount} 类协议 · ${roles.length} 个角色`,
   );
   const brandSubBox = await brandSub.boundingBox();
-  assert.ok(brandSubBox && brandSubBox.height <= 36, `brand-sub height ${brandSubBox?.height}`);
+  assert.ok(brandSubBox && brandSubBox.height <= 24, `brand-sub height ${brandSubBox?.height}`);
   assert.equal(await page.locator("button.mobile-nav-toggle").isVisible(), false);
 
   await server.editDraft(page, cli);
@@ -109,6 +109,13 @@ try {
   );
   await page.getByRole("button", { name: "清空筛选" }).click();
   assert.equal(await searchInput.inputValue(), "");
+  assert.equal(
+    await page.evaluate(() =>
+      document.activeElement?.getAttribute("aria-label"),
+    ),
+    "筛选协议角色",
+    "clear search should refocus search input",
+  );
   assert.equal(await navNames.count(), roles.length);
 
   // Verify collapsible mobile drawer activates at the 900px breakpoint with zero overflow.
@@ -165,24 +172,66 @@ try {
       );
       if (role.role_id === "bfd_peer") await checkPeerLayout(page, width);
     }
-    if (width === 390) {
-      // Also verify expanded mobile drawer + search has zero horizontal overflow.
+    if (width === 390 || width === 320) {
+      // Verify expanded mobile drawer + search has zero horizontal overflow and keyboard Escape works.
       await mobileToggle.click();
       assert.equal(await mobileToggle.getAttribute("aria-expanded"), "true");
       assert.equal(await navDrawer.isVisible(), true);
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth),
         width,
-        "390px expanded drawer",
+        `${width}px expanded drawer`,
       );
       await searchInput.fill("dovecot");
       assert.deepEqual(
         await navNames.allInnerTexts(),
         ["IMAP Server", "POP3 Server"],
       );
-      await page.getByRole("button", { name: "清空筛选" }).click();
-      await mobileToggle.click();
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        width,
+        `${width}px expanded drawer with search`,
+      );
+      if (width === 390) {
+        // First Escape clears active search query while keeping the drawer open.
+        await page.keyboard.press("Escape");
+        assert.equal(await searchInput.inputValue(), "");
+        assert.equal(await mobileToggle.getAttribute("aria-expanded"), "true");
+        assert.equal(await navDrawer.isVisible(), true);
+      } else {
+        await page.getByRole("button", { name: "清空筛选" }).click();
+        assert.equal(await searchInput.inputValue(), "");
+        assert.equal(
+          await page.evaluate(() =>
+            document.activeElement?.getAttribute("aria-label"),
+          ),
+          "筛选协议角色",
+          "clear search at 320px should refocus search input",
+        );
+      }
+      // Escape when search is empty closes the drawer and restores focus to the mobile toggle.
+      await page.keyboard.press("Escape");
       assert.equal(await mobileToggle.getAttribute("aria-expanded"), "false");
+      assert.equal(await navDrawer.isVisible(), false);
+      assert.equal(
+        await page.evaluate(() =>
+          document.activeElement?.classList.contains("mobile-nav-toggle"),
+        ),
+        true,
+        `Escape at ${width}px should refocus mobile-nav-toggle`,
+      );
+      if (width === 390) {
+        // Opening drawer on mobile -> resizing to desktop -> resizing back to mobile must collapse drawer.
+        await mobileToggle.click();
+        assert.equal(await mobileToggle.getAttribute("aria-expanded"), "true");
+        await page.setViewportSize({ width: 1440, height: 900 });
+        assert.equal(await navDrawer.isVisible(), true);
+        assert.equal(await mobileToggle.isVisible(), false);
+        await page.setViewportSize({ width: 390, height: 900 });
+        await mobileToggle.waitFor({ state: "visible" });
+        assert.equal(await mobileToggle.getAttribute("aria-expanded"), "false");
+        assert.equal(await navDrawer.isVisible(), false);
+      }
     }
   }
   await open(registered["http_server"]);

@@ -35,6 +35,8 @@ export default function App() {
 
   const sequence = useRef(0);
   const loading = useRef(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const mobileToggleRef = useRef<HTMLButtonElement>(null);
   const refresh = useCallback(async (force = true) => {
     if (loading.current && !force) return;
     loading.current = true;
@@ -80,13 +82,29 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const media = window.matchMedia("(min-width: 901px)");
+    const onChange = (event: MediaQueryListEvent) => {
+      if (event.matches) setMobileNavOpen(false);
+    };
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, []);
+
+  useEffect(() => {
     if (!mobileNavOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMobileNavOpen(false);
+      if (event.key !== "Escape" || event.isComposing) return;
+      if (event.target === searchInputRef.current && navQuery) {
+        event.preventDefault();
+        setNavQuery("");
+        return;
+      }
+      setMobileNavOpen(false);
+      mobileToggleRef.current?.focus();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [mobileNavOpen]);
+  }, [mobileNavOpen, navQuery]);
 
   const allNavigation = useMemo(
     () => roleNavigationItems(protocols, ""),
@@ -135,6 +153,7 @@ export default function App() {
           </div>
         </div>
         <button
+          ref={mobileToggleRef}
           type="button"
           className="mobile-nav-toggle"
           aria-expanded={mobileNavOpen}
@@ -182,6 +201,7 @@ export default function App() {
         >
           <div className="sidebar-search">
             <input
+              ref={searchInputRef}
               type="search"
               className="sidebar-search-input"
               aria-label="筛选协议角色"
@@ -194,7 +214,10 @@ export default function App() {
                 type="button"
                 className="sidebar-search-clear"
                 aria-label="清空筛选"
-                onClick={() => setNavQuery("")}
+                onClick={() => {
+                  setNavQuery("");
+                  searchInputRef.current?.focus();
+                }}
               >
                 ×
               </button>
@@ -229,9 +252,9 @@ export default function App() {
                   </button>
                 );
               })
-            ) : (
+            ) : isFiltering ? (
               <p className="sidebar-empty">未找到匹配角色</p>
-            )}
+            ) : null}
           </nav>
         </div>
         <div className="sidebar-footer">
