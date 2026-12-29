@@ -1,6 +1,6 @@
 Protocol Target Lab third-party source notes — protocol workers
 
-The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, DNS, MQTT, IEC 104, VXLAN, ARP Client, IGMP Member, MPLS ICMP Echo Responder, PROFINET DCP/PTCP Target, SOAP Server, SMTP Server, FTP Server, DICOM SCP, Modbus, NTP/SNTP, and LLDP Agent Python workers,
+The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, DNS, MQTT, IEC 104, VXLAN, ARP Client, IGMP Member, MPLS ICMP Echo Responder, PROFINET DCP/PTCP Target, SOAP Server, SMTP Server, FTP Server, DICOM SCP, Modbus, NTP/SNTP, LLDP Agent, and DHCP Server Python workers,
 and integration scripts are distributed under the accompanying MIT LICENSE.
 The IEC 101 native C wrapper (`protocols/iec101/iec101_slave/worker/native_slave.c`) is GPL-3.0-or-later as identified in its source; its Python supervisor, verification client, and optional local serial helper use MIT.
 The PROFINET native C thin application (`protocols/profinet/profinet_target/image/native/main.c`) is GPL-3.0-only as identified in its source; its Python supervisor, software PTCP implementation, verification client, and kernel identity probe use MIT.
@@ -384,3 +384,21 @@ LLDP runtime image:
   own notices. These components run in the separately imported worker image,
   not in the native manager binary; the Rust/Web license bundle index describes
   its own closure.
+
+DHCP runtime image:
+  dnsmasq 2.90, copyright Simon Kelley and upstream contributors, is distributed
+  under GNU GPL version 2 or, at your option, version 3 (GPL-2.0-only OR
+  GPL-3.0-only). Complete unmodified upstream source (`dnsmasq-2.90.tar.xz`),
+  both full license texts (`COPYING` and `COPYING-v3`), exact offline build
+  flags (`-DNO_DHCP6 -DNO_TFTP -DNO_SCRIPT -DNO_AUTH -DNO_IPSET -DNO_LOOP
+  -DNO_DUMPFILE -DNO_INOTIFY`), and source SHA-256 are preserved under
+  protocols/dhcp/dhcp_server/image/third-party/dnsmasq/ and inside the runtime
+  image under /usr/share/doc/protocol-target-lab-dhcp/. No dnsmasq source
+  patches are applied; dnsmasq is compiled offline via the declared build_image
+  (`protocol-target-lab/dhcp-build:2.90`) and run with `port=0` so DNS is
+  disabled and it serves pure RFC 2131 / RFC 2132 DHCPv4 on an isolated
+  `owned-data-l2` bridge. The original Python supervisor, RFC 2131 wire codec,
+  private read-only observer (TCP 18091), and independent verification peer use
+  MIT; base CPython and Debian OS packages retain their own notices. These
+  components run in the separately imported worker image, not in the native
+  manager binary; the Rust/Web license bundle index describes its own closure.

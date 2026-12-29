@@ -1,5 +1,6 @@
 use super::{
     bfd::bfd_peer::config::BfdConfig,
+    dhcp::dhcp_server::config::DhcpConfig,
     dicom::dicom_scp::config::DicomConfig,
     dlt645::dlt645_meter::config::Dlt645Config,
     dns::dns_server::config::DnsConfig,
@@ -230,4 +231,5 @@ managed_configs! {
     Ntp => NtpConfig,
     Sntp => SntpConfig,
     Lldp => LldpConfig,
+    Dhcp => DhcpConfig,
 }

@@ -1,6 +1,7 @@
 use super::{
     bfd::bfd_peer::verification::BfdVerification,
     config::ProtocolConfig,
+    dhcp::dhcp_server::verification::DhcpVerification,
     dicom::dicom_scp::verification::DicomVerification,
     dlt645::dlt645_meter::verification::Dlt645Verification,
     dns::dns_server::verification::DnsVerification,
@@ -149,4 +150,5 @@ managed_verifications! {
     Ntp => NtpVerification,
     Sntp => SntpVerification,
     Lldp => LldpVerification,
+    Dhcp => DhcpVerification,
 }

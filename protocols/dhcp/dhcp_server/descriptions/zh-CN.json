@@ -1,0 +1,76 @@
+[
+  {
+    "id": "dhcp.overview.summary",
+    "section": "overview",
+    "topic": "协议能力与范围",
+    "text": "受管容器内运行开源守护进程 dnsmasq 2.90（离线源码编译，启用 RFC 2131 / RFC 2132 DHCPv4 服务端并以 port=0 完全关闭 DNS，同时禁用 DHCPv6/TFTP/Script 等非必需特性），在隔离的私有二层数据网桥上响应 DHCPDISCOVER、DHCPREQUEST、DHCPRELEASE 等报文并维护活动租约表。绝不绑定宿主机物理网卡，避免向宿主机局域网下发地址。"
+  },
+  {
+    "id": "dhcp.configuration.schema",
+    "section": "configuration",
+    "topic": "必填参数与真实生效边界",
+    "text": "全部 10 项配置均直接写入 dnsmasq.conf 并在真实线缆报文与租约中生效，拒绝未知字段、null 与非法类型：subnet_cidr 须为 RFC 1918 私有 /24～/28 网段（首主机位 .1 保留为隔离网桥网关）；server_ip 为网段内可用主机且不同于网关；pool_start 与 pool_end 位于网段内、不包含网关与 server_ip 且池大小不超过 200；lease_seconds 为 120～86400 秒（dnsmasq 最小租期 120 秒）；router_ip（Option 3）、dns_server_ip（Option 6）与 domain_name（Option 15）留空时显式省略对应 DHCP 选项；authoritative 控制 dhcp-authoritative（决定越界请求是否回复 DHCPNAK）；test_peer_mac 为内置一次性验证对端的非零单播 MAC。"
+  },
+  {
+    "id": "dhcp.connection.access",
+    "section": "connection",
+    "topic": "隔离双网桥架构与只读管理观察器",
+    "text": "管理端自动创建一对隔离的内部 Docker Bridge 网络：management（仅承载私有只读观察器 TCP 18091，不发布宿主机端口）与 data（按配置的 subnet_cidr 与首主机网关创建内部二层网桥，并将服务端固定接入 server_ip）。容器采用只读根文件系统、私有 tmpfs（/run/protocol-target-lab）及最小能力集（CapDrop=ALL + NET_BIND_SERVICE + NET_RAW + NET_ADMIN、Privileged=false、IpcMode=private）。外部 DHCP 客户端或模糊测试工具可接入 data 网桥；停止时若 data 网桥仍挂载外部容器，将保留该网桥并提示延迟清理。"
+  },
+  {
+    "id": "dhcp.verification.scope",
+    "section": "verification",
+    "topic": "内置一次性对端验证用例",
+    "text": "内置同镜像一次性验证对端以 test_peer_mac 接入 data 与 management 网桥，通过原始 AF_PACKET 套接字执行 RFC 2131 交互（不修改容器或宿主机路由），包含三项验证：DORA_LEASE（完整执行 DISCOVER → OFFER → REQUEST → ACK，核验 yiaddr 落入地址池、Option 54/1/51/3/6/15 与配置一致、观察器租约表可见，再发送 DHCPRELEASE 核验租约干净清除）、RENEW_NAK（针对越界地址 192.0.2.99 发送 INIT-REBOOT 请求，authoritative=true 时核验返回 DHCPNAK，authoritative=false 时核验静默不 ACK 且服务保持可用）与 MALFORMED_RESILIENCE（发送截断且魔数错误的 UDP 67 报文，核验 dnsmasq 进程 PID 不变且仍正常响应后续 DISCOVER）。ALL 顺序执行全部三项检查。"
+  },
+  {
+    "id": "dhcp.runtime.bounds",
+    "section": "runtime",
+    "topic": "只读运行态、活动租约与报文计数",
+    "text": "管理端通过 management 私有观察器（TCP 18091）实时采集 dnsmasq 进程存活、UDP 67 绑定状态、/run/protocol-target-lab/dnsmasq.leases 实时活动租约表，以及数据接口上被动 AF_PACKET（UDP 67/68）抓包统计的 DISCOVER/OFFER/REQUEST/ACK/NAK/RELEASE/DECLINE/INFORM/异常报文计数与最近事件环。观察样本在 3 秒截止时间内完成身份与新鲜度核验，单次响应不超过 64 KiB。"
+  },
+  {
+    "id": "dhcp.verification.case.all",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "完整验证套件（ALL · 3 项检查）",
+    "choice": {
+      "group": "case_labels",
+      "value": "ALL"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "dhcp.verification.case.dora_lease",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "完整 DORA 租约与释放（DORA_LEASE）",
+    "choice": {
+      "group": "case_labels",
+      "value": "DORA_LEASE"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "dhcp.verification.case.renew_nak",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "越界请求与权威 NAK 验证（RENEW_NAK）",
+    "choice": {
+      "group": "case_labels",
+      "value": "RENEW_NAK"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "dhcp.verification.case.malformed_resilience",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "畸形报文健壮性验证（MALFORMED_RESILIENCE）",
+    "choice": {
+      "group": "case_labels",
+      "value": "MALFORMED_RESILIENCE"
+    },
+    "ui_only": true
+  }
+]
