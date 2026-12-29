@@ -3,6 +3,7 @@ pub mod bfd;
 pub mod config;
 #[cfg(feature = "test-role")]
 pub mod counter;
+pub mod dhcp;
 pub mod dicom;
 pub mod dlt645;
 pub mod dns;
@@ -61,6 +62,7 @@ pub const MODULES: &[ProtocolRoleModule] = &[
     ntp::ntp_client::MODULE,
     ntp::sntp_client::MODULE,
     lldp::lldp_agent::MODULE,
+    dhcp::dhcp_server::MODULE,
     #[cfg(feature = "test-role")]
     counter::test_counter::MODULE,
     #[cfg(feature = "test-pair")]

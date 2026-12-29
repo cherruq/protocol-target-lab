@@ -123,6 +123,10 @@
     {
       "protocol": "lldp",
       "role_id": "lldp_agent"
+    },
+    {
+      "protocol": "dhcp",
+      "role_id": "dhcp_server"
     }
   ],
   "test_roles": [
