@@ -818,12 +818,6 @@ h1 {
   overflow-wrap: anywhere;
 }
 
-.detail-columns {
-  display: grid;
-  grid-template-columns: minmax(300px, 0.95fr) minmax(300px, 1.05fr);
-  gap: 17px;
-}
-
 .config-panel form {
   padding: 19px 20px 17px;
 }
@@ -878,7 +872,10 @@ label {
   margin-bottom: 6px;
 }
 
-input:not([type="checkbox"]):not([type="radio"]),
+/* Wrap attribute exclusions in :where() so base control rules keep low
+   element specificity and do not override themed inputs like sidebar search
+   or aria-invalid borders. */
+input:where(:not([type="checkbox"], [type="radio"])),
 textarea,
 select {
   display: block;
@@ -894,11 +891,11 @@ select {
   transition: border-color 0.15s;
 }
 
-input:not([type="checkbox"]):not([type="radio"]) {
+input:where(:not([type="checkbox"], [type="radio"])) {
   height: 36px;
 }
 
-input[type="checkbox"] {
+input:where([type="checkbox"]) {
   width: 16px;
   height: 16px;
   padding: 0;
@@ -908,7 +905,7 @@ input[type="checkbox"] {
   cursor: pointer;
 }
 
-.field > input:not([type="checkbox"]):not([type="radio"]),
+.field > input:where(:not([type="checkbox"], [type="radio"])),
 .field > select,
 .field > textarea {
   margin-top: 0;
@@ -935,7 +932,7 @@ select::picker-icon {
   display: none;
 }
 
-input:not([type="checkbox"]):not([type="radio"]):disabled,
+input:where(:not([type="checkbox"], [type="radio"])):disabled,
 textarea:disabled,
 select:disabled {
   background-color: var(--disabled-surface);
@@ -945,14 +942,16 @@ select:disabled {
   opacity: 1;
 }
 
-input[type="checkbox"]:disabled {
+input:where([type="checkbox"]):disabled {
   cursor: not-allowed;
   opacity: 0.65;
 }
 
-input:not([type="checkbox"]):not([type="radio"]):hover:not(:disabled),
-textarea:hover:not(:disabled),
-select:hover:not(:disabled) {
+input:where(:not([type="checkbox"], [type="radio"])):hover:where(
+    :not(:disabled)
+  ),
+textarea:hover:where(:not(:disabled)),
+select:hover:where(:not(:disabled)) {
   border-color: var(--primary);
 }
 
@@ -1237,10 +1236,6 @@ input[aria-invalid="true"] {
     display: block;
   }
 
-  .detail-columns {
-    grid-template-columns: minmax(350px, 0.95fr) minmax(350px, 1.05fr);
-  }
-
   .log-content:not(.is-empty) {
     min-height: 330px;
   }
@@ -1253,10 +1248,6 @@ input[aria-invalid="true"] {
 
   .workspace {
     display: block;
-  }
-
-  .detail-columns {
-    grid-template-columns: 1fr;
   }
 
   .log-panel:not(.is-empty) {
@@ -1402,10 +1393,6 @@ input[aria-invalid="true"] {
 
   .instance-actions .button svg {
     width: 15px;
-  }
-
-  .config-panel form {
-    padding: 17px 16px;
   }
 
   .empty-state {
@@ -1740,9 +1727,7 @@ input[aria-invalid="true"] {
 
 :where(
   .panel
-    details:not(.guidance-section):not(.connection-help):not(.test-check):not(
-      .wire-headers
-    )
+    details:not(.guidance-section):not(.test-check):not(.wire-headers)
     > summary
 ) {
   cursor: pointer;
@@ -1759,9 +1744,7 @@ input[aria-invalid="true"] {
 
 :where(
   .panel
-    details:not(.guidance-section):not(.connection-help):not(.test-check):not(
-      .wire-headers
-    )
+    details:not(.guidance-section):not(.test-check):not(.wire-headers)
     > summary:hover
 ) {
   background: var(--surface-subtle);
@@ -1847,6 +1830,10 @@ input[aria-invalid="true"] {
   border-bottom: 1px solid var(--line);
 }
 
+.guidance-section:last-child:not([open]) > .guidance-summary {
+  border-radius: 0 0 6px 6px;
+}
+
 .guidance-count {
   flex-shrink: 0;
   font-size: 12px;
@@ -1891,27 +1878,15 @@ input[aria-invalid="true"] {
   overflow-wrap: anywhere;
 }
 
-.connection-help {
-  border-top: 1px solid var(--line);
-}
-
-.connection-help > summary {
-  padding: 15px 20px;
-  color: var(--text-muted);
-  font-size: 12px;
-  cursor: pointer;
-  background: var(--surface-subtle);
-}
-
-.connection-help[open] > summary {
-  border-bottom: 1px solid var(--line);
-}
-
 @media (max-width: 650px) {
   .panel-heading {
     padding: 15px 16px;
     flex-wrap: wrap;
     gap: 8px 12px;
+  }
+
+  .config-panel form {
+    padding: 17px 16px;
   }
 
   .test-wire-grid {
@@ -1939,10 +1914,6 @@ input[aria-invalid="true"] {
   }
 
   .guidance-list {
-    padding: 14px 16px;
-  }
-
-  .connection-help > summary {
     padding: 14px 16px;
   }
 }
