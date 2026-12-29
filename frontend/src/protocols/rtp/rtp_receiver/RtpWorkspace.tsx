@@ -111,109 +111,111 @@ export default function RtpWorkspace({
 
   return (
     <div className="rtp-workspace">
-      <section className="panel" aria-labelledby="rtp-receiver-operations">
-        <div className="panel-heading">
-          <h2 id="rtp-receiver-operations" tabIndex={-1}>
-            运行操作
-          </h2>
-          {status}
-        </div>
-        <div className="rtp-panel-body">
-          <p className="rtp-endpoint">
-            {endpoint ? (
-              <>
-                <code>
-                  udp://{endpoint.bind_ip}:{endpoint.port}
-                </code>
-                <span>
-                  RTPv2 · UDP 单向接收 ·{" "}
-                  {running ? "当前生效配置" : "下次启动配置"}
-                </span>
-              </>
-            ) : (
-              "接入地址待确认"
+      <div className="workspace-primary-row">
+        <section className="panel" aria-labelledby="rtp-receiver-operations">
+          <div className="panel-heading">
+            <h2 id="rtp-receiver-operations" tabIndex={-1}>
+              运行操作
+            </h2>
+            {status}
+          </div>
+          <div className="rtp-panel-body">
+            <p className="rtp-endpoint">
+              {endpoint ? (
+                <>
+                  <code>
+                    udp://{endpoint.bind_ip}:{endpoint.port}
+                  </code>
+                  <span>
+                    RTPv2 · UDP 单向接收 ·{" "}
+                    {running ? "当前生效配置" : "下次启动配置"}
+                  </span>
+                </>
+              ) : (
+                "接入地址待确认"
+              )}
+            </p>
+            {endpoint && (
+              <p className="field-help">{rtpDescription(endpoint)}</p>
             )}
-          </p>
-          {endpoint && (
-            <p className="field-help">{rtpDescription(endpoint)}</p>
-          )}
-          <div className="instance-actions">
-            <button
-              type="button"
-              className={!running && !dirty ? "button primary" : "button"}
-              disabled={locked || running}
-              onClick={() => onOperate("start")}
-            >
-              {busy === "start" ? "正在启动…" : "启动"}
-            </button>
-            <button
-              type="button"
-              className="button"
-              disabled={locked || instance.status === "stopped"}
-              onClick={() => onOperate("stop")}
-            >
-              {busy === "stop" ? "正在停止…" : "停止"}
-            </button>
-            <button
-              type="button"
-              className={
-                running && pending && !dirty ? "button primary" : "button"
-              }
-              disabled={locked}
-              onClick={() => onOperate("restart")}
-            >
-              {busy === "restart" ? "正在重启…" : "重启并应用"}
-            </button>
+            <div className="instance-actions">
+              <button
+                type="button"
+                className={!running && !dirty ? "button primary" : "button"}
+                disabled={locked || running}
+                onClick={() => onOperate("start")}
+              >
+                {busy === "start" ? "正在启动…" : "启动"}
+              </button>
+              <button
+                type="button"
+                className="button"
+                disabled={locked || instance.status === "stopped"}
+                onClick={() => onOperate("stop")}
+              >
+                {busy === "stop" ? "正在停止…" : "停止"}
+              </button>
+              <button
+                type="button"
+                className={
+                  running && pending && !dirty ? "button primary" : "button"
+                }
+                disabled={locked}
+                onClick={() => onOperate("restart")}
+              >
+                {busy === "restart" ? "正在重启…" : "重启并应用"}
+              </button>
+            </div>
+            {dirty && (
+              <p className="field-help">启动和重启使用上次保存的配置。</p>
+            )}
+            {instance.error && (
+              <p className="inline-error" role="alert">
+                {instance.error}
+              </p>
+            )}
           </div>
-          {dirty && (
-            <p className="field-help">启动和重启使用上次保存的配置。</p>
-          )}
-          {instance.error && (
-            <p className="inline-error" role="alert">
-              {instance.error}
-            </p>
-          )}
-        </div>
-      </section>
+        </section>
 
-      <section
-        className="panel config-panel"
-        aria-labelledby="rtp-receiver-configuration"
-      >
-        <div className="panel-heading">
-          <h2 id="rtp-receiver-configuration" tabIndex={-1}>
-            RTP 接收端配置
-          </h2>
-          <span className={`draft-label ${dirty ? "dirty" : ""}`}>
-            {configLabel}
-          </span>
-        </div>
-        <form onSubmit={onSave} noValidate>
-          <RtpConfigForm
-            config={draft}
-            onChange={onEdit}
-            disabled={locked}
-          />
-          {feedback && (
-            <p
-              className={`action-feedback ${feedback.kind}`}
-              role={feedback.kind === "error" ? "alert" : "status"}
-            >
-              {feedback.message}
-            </p>
-          )}
-          <div className="form-footer">
-            <p>保存不会改变运行中的服务；重启后生效。</p>
-            <button
-              type="submit"
-              className={dirty ? "button primary" : "button"}
-              disabled={locked}
-            >
-              {busy === "save" ? "正在保存…" : "保存配置"}
-            </button>
+        <section
+          className="panel config-panel"
+          aria-labelledby="rtp-receiver-configuration"
+        >
+          <div className="panel-heading">
+            <h2 id="rtp-receiver-configuration" tabIndex={-1}>
+              RTP 接收端配置
+            </h2>
+            <span className={`draft-label ${dirty ? "dirty" : ""}`}>
+              {configLabel}
+            </span>
           </div>
-        </form>
-      </section>
+          <form onSubmit={onSave} noValidate>
+            <RtpConfigForm
+              config={draft}
+              onChange={onEdit}
+              disabled={locked}
+            />
+            {feedback && (
+              <p
+                className={`action-feedback ${feedback.kind}`}
+                role={feedback.kind === "error" ? "alert" : "status"}
+              >
+                {feedback.message}
+              </p>
+            )}
+            <div className="form-footer">
+              <p>保存不会改变运行中的服务；重启后生效。</p>
+              <button
+                type="submit"
+                className={dirty ? "button primary" : "button"}
+                disabled={locked}
+              >
+                {busy === "save" ? "正在保存…" : "保存配置"}
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
 
       <section className="panel" aria-labelledby="rtp-receiver-connection">
         <div className="panel-heading">

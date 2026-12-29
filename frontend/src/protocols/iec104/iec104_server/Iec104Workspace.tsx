@@ -112,111 +112,113 @@ export default function Iec104Workspace({
 
   return (
     <div className="iec104-workspace">
-      <section className="panel" aria-labelledby="iec104-server-operations">
-        <div className="panel-heading">
-          <h2 id="iec104-server-operations" tabIndex={-1}>
-            运行操作
-          </h2>
-          {status}
-        </div>
-        <div className="iec104-panel-body">
-          <p className="iec104-endpoint">
-            {endpoint ? (
-              <>
-                <code>
-                  iec104://{endpoint.bind_ip}:{endpoint.port}
-                </code>
-                <span>
-                  c104 2.2.1 + incremental-v1 · 明文 TCP ·{" "}
-                  {running ? "当前生效启动参数（非实时点值）" : "下次启动参数"}
-                </span>
-              </>
-            ) : (
-              "接入地址待确认"
+      <div className="workspace-primary-row is-wide">
+        <section className="panel" aria-labelledby="iec104-server-operations">
+          <div className="panel-heading">
+            <h2 id="iec104-server-operations" tabIndex={-1}>
+              运行操作
+            </h2>
+            {status}
+          </div>
+          <div className="iec104-panel-body">
+            <p className="iec104-endpoint">
+              {endpoint ? (
+                <>
+                  <code>
+                    iec104://{endpoint.bind_ip}:{endpoint.port}
+                  </code>
+                  <span>
+                    c104 2.2.1 + incremental-v1 · 明文 TCP ·{" "}
+                    {running ? "当前生效启动参数（非实时点值）" : "下次启动参数"}
+                  </span>
+                </>
+              ) : (
+                "接入地址待确认"
+              )}
+            </p>
+            {endpoint && (
+              <p className="field-help">{iec104StartupDescription(endpoint)}</p>
             )}
-          </p>
-          {endpoint && (
-            <p className="field-help">{iec104StartupDescription(endpoint)}</p>
-          )}
-          <div className="instance-actions">
-            <button
-              type="button"
-              className={!running && !dirty ? "button primary" : "button"}
-              disabled={locked || running}
-              onClick={() => onOperate("start")}
-            >
-              {busy === "start" ? "正在启动…" : "启动"}
-            </button>
-            <button
-              type="button"
-              className="button"
-              disabled={locked || instance.status === "stopped"}
-              onClick={() => onOperate("stop")}
-            >
-              {busy === "stop" ? "正在停止…" : "停止"}
-            </button>
-            <button
-              type="button"
-              className={
-                running && pending && !dirty ? "button primary" : "button"
-              }
-              disabled={locked}
-              onClick={() => onOperate("restart")}
-            >
-              {busy === "restart" ? "正在重启…" : "重启并应用"}
-            </button>
+            <div className="instance-actions">
+              <button
+                type="button"
+                className={!running && !dirty ? "button primary" : "button"}
+                disabled={locked || running}
+                onClick={() => onOperate("start")}
+              >
+                {busy === "start" ? "正在启动…" : "启动"}
+              </button>
+              <button
+                type="button"
+                className="button"
+                disabled={locked || instance.status === "stopped"}
+                onClick={() => onOperate("stop")}
+              >
+                {busy === "stop" ? "正在停止…" : "停止"}
+              </button>
+              <button
+                type="button"
+                className={
+                  running && pending && !dirty ? "button primary" : "button"
+                }
+                disabled={locked}
+                onClick={() => onOperate("restart")}
+              >
+                {busy === "restart" ? "正在重启…" : "重启并应用"}
+              </button>
+            </div>
+            {dirty && (
+              <p className="field-help">启动和重启使用上次保存的配置。</p>
+            )}
+            {instance.error && (
+              <p className="inline-error" role="alert">
+                {instance.error}
+              </p>
+            )}
           </div>
-          {dirty && (
-            <p className="field-help">启动和重启使用上次保存的配置。</p>
-          )}
-          {instance.error && (
-            <p className="inline-error" role="alert">
-              {instance.error}
-            </p>
-          )}
-        </div>
-      </section>
+        </section>
 
-      <section
-        className="panel config-panel"
-        aria-labelledby="iec104-server-configuration"
-      >
-        <div className="panel-heading">
-          <h2 id="iec104-server-configuration" tabIndex={-1}>
-            监听与点表启动参数
-          </h2>
-          <span className={`draft-label ${dirty ? "dirty" : ""}`}>
-            {configLabel}
-          </span>
-        </div>
-        <form onSubmit={onSave} noValidate>
-          <Iec104ConfigForm
-            config={draft}
-            onChange={onEdit}
-            disabled={locked}
-          />
-          {feedback && (
-            <p
-              className={`action-feedback ${feedback.kind}`}
-              role={feedback.kind === "error" ? "alert" : "status"}
-            >
-              {feedback.message}
-            </p>
-          )}
-          <div className="form-footer">
-            <p>
-              保存只修改草稿配置；显式启动或重启后按上述初值重新初始化模拟点表。
-            </p>
-            <button
-              type="submit"
-              className={dirty ? "button primary" : "button"}
-              disabled={locked}
-            >
-              {busy === "save" ? "正在保存…" : "保存配置"}
-            </button>
+        <section
+          className="panel config-panel"
+          aria-labelledby="iec104-server-configuration"
+        >
+          <div className="panel-heading">
+            <h2 id="iec104-server-configuration" tabIndex={-1}>
+              监听与点表启动参数
+            </h2>
+            <span className={`draft-label ${dirty ? "dirty" : ""}`}>
+              {configLabel}
+            </span>
           </div>
-        </form>
-      </section>
+          <form onSubmit={onSave} noValidate>
+            <Iec104ConfigForm
+              config={draft}
+              onChange={onEdit}
+              disabled={locked}
+            />
+            {feedback && (
+              <p
+                className={`action-feedback ${feedback.kind}`}
+                role={feedback.kind === "error" ? "alert" : "status"}
+              >
+                {feedback.message}
+              </p>
+            )}
+            <div className="form-footer">
+              <p>
+                保存只修改草稿配置；显式启动或重启后按上述初值重新初始化模拟点表。
+              </p>
+              <button
+                type="submit"
+                className={dirty ? "button primary" : "button"}
+                disabled={locked}
+              >
+                {busy === "save" ? "正在保存…" : "保存配置"}
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
 
       <section className="panel" aria-labelledby="iec104-server-connection">
         <div className="panel-heading">

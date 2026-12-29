@@ -1,19 +1,9 @@
 .profinet-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   margin-bottom: 16px;
   min-width: 0;
-}
-
-.profinet-workspace > :first-child {
-  position: sticky;
-  top: 20px;
-}
-
-.profinet-workspace > :nth-child(n + 3) {
-  grid-column: 1 / -1;
 }
 
 .profinet-workspace > .panel,
@@ -223,17 +213,6 @@
   font-family: ui-monospace, monospace;
   font-size: 13px;
   color: var(--text-secondary);
-}
-
-@media (max-width: 1050px) {
-  .profinet-workspace {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .profinet-workspace > :first-child {
-    position: static;
-    top: auto;
-  }
 }
 
 @media (max-width: 650px) {

@@ -1,19 +1,15 @@
 .workspace-sections {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   margin-bottom: 16px;
 }
-.workspace-sections > :nth-child(n+3) { grid-column: 1 / -1; }
-.workspace-sections > :first-child > :not(.panel-heading) {
+.workspace-sections .workspace-primary-row > :first-child > :not(.panel-heading) {
   margin-left: 20px;
   margin-right: 20px;
 }
-.workspace-sections > :first-child {
+.workspace-sections .workspace-primary-row > :first-child {
   padding-bottom: 20px;
-  position: sticky;
-  top: 20px;
 }
 .workspace-sections .endpoint { margin-top: 18px; }
 .workspace-sections .endpoint > code { font-size: 15px; }
@@ -34,11 +30,7 @@
 }
 .workspace-sections .connection-content p { margin: 0; }
 @media (max-width: 1050px) {
-  .workspace-sections, .workspace-sections .connection-content { grid-template-columns: minmax(0, 1fr); }
-  .workspace-sections > :first-child {
-    position: static;
-    top: auto;
-  }
+  .workspace-sections .connection-content { grid-template-columns: minmax(0, 1fr); }
 }
 
 .intent-line {

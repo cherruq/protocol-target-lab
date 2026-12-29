@@ -159,110 +159,112 @@ export default function RipWorkspace({
 
   return (
     <div className="rip-workspace">
-      <section className="panel" aria-labelledby={`${idPrefix}-operations`}>
-        <div className="panel-heading">
-          <h2 id={`${idPrefix}-operations`} tabIndex={-1}>
-            运行操作
-          </h2>
-          {status}
-        </div>
-        <div className="rip-panel-body">
-          <p className="rip-endpoint">
-            {endpoint ? (
-              <>
-                <code>
-                  {endpoint.router_ip}:520 · {endpoint.subnet_cidr} · Router ID{" "}
-                  {endpoint.router_id}
-                </code>
-                <span>
-                  {running ? "当前生效配置" : "下次启动配置"} · {spec.rfcLabel}
-                  （{spec.modeLabel} · owned-data-l2 隔离网桥，不改内核路由表）
-                </span>
-              </>
-            ) : (
-              "生效配置待确认"
+      <div className="workspace-primary-row is-wide">
+        <section className="panel" aria-labelledby={`${idPrefix}-operations`}>
+          <div className="panel-heading">
+            <h2 id={`${idPrefix}-operations`} tabIndex={-1}>
+              运行操作
+            </h2>
+            {status}
+          </div>
+          <div className="rip-panel-body">
+            <p className="rip-endpoint">
+              {endpoint ? (
+                <>
+                  <code>
+                    {endpoint.router_ip}:520 · {endpoint.subnet_cidr} · Router ID{" "}
+                    {endpoint.router_id}
+                  </code>
+                  <span>
+                    {running ? "当前生效配置" : "下次启动配置"} · {spec.rfcLabel}
+                    （{spec.modeLabel} · owned-data-l2 隔离网桥，不改内核路由表）
+                  </span>
+                </>
+              ) : (
+                "生效配置待确认"
+              )}
+            </p>
+            {endpoint && (
+              <p className="field-help">{ripDescription(spec, endpoint)}</p>
             )}
-          </p>
-          {endpoint && (
-            <p className="field-help">{ripDescription(spec, endpoint)}</p>
-          )}
-          <div className="instance-actions">
-            <button
-              type="button"
-              className={!running && !dirty ? "button primary" : "button"}
-              disabled={locked || running}
-              onClick={() => onOperate("start")}
-            >
-              {busy === "start" ? "正在启动…" : "启动"}
-            </button>
-            <button
-              type="button"
-              className="button"
-              disabled={locked || instance.status === "stopped"}
-              onClick={() => onOperate("stop")}
-            >
-              {busy === "stop" ? "正在停止…" : "停止"}
-            </button>
-            <button
-              type="button"
-              className={
-                running && pending && !dirty ? "button primary" : "button"
-              }
-              disabled={locked}
-              onClick={() => onOperate("restart")}
-            >
-              {busy === "restart" ? "正在重启…" : "重启并应用"}
-            </button>
+            <div className="instance-actions">
+              <button
+                type="button"
+                className={!running && !dirty ? "button primary" : "button"}
+                disabled={locked || running}
+                onClick={() => onOperate("start")}
+              >
+                {busy === "start" ? "正在启动…" : "启动"}
+              </button>
+              <button
+                type="button"
+                className="button"
+                disabled={locked || instance.status === "stopped"}
+                onClick={() => onOperate("stop")}
+              >
+                {busy === "stop" ? "正在停止…" : "停止"}
+              </button>
+              <button
+                type="button"
+                className={
+                  running && pending && !dirty ? "button primary" : "button"
+                }
+                disabled={locked}
+                onClick={() => onOperate("restart")}
+              >
+                {busy === "restart" ? "正在重启…" : "重启并应用"}
+              </button>
+            </div>
+            {dirty && <p className="field-help">启动和重启使用上次保存的配置。</p>}
+            {instance.error && (
+              <p className="inline-error" role="alert">
+                {instance.error}
+              </p>
+            )}
           </div>
-          {dirty && <p className="field-help">启动和重启使用上次保存的配置。</p>}
-          {instance.error && (
-            <p className="inline-error" role="alert">
-              {instance.error}
-            </p>
-          )}
-        </div>
-      </section>
+        </section>
 
-      <section
-        className="panel config-panel"
-        aria-labelledby={`${idPrefix}-configuration`}
-      >
-        <div className="panel-heading">
-          <h2 id={`${idPrefix}-configuration`} tabIndex={-1}>
-            {spec.rfcLabel} 路由与网段配置
-          </h2>
-          <span className={`draft-label ${dirty ? "dirty" : ""}`}>
-            {configLabel}
-          </span>
-        </div>
-        <form onSubmit={onSave} noValidate>
-          <RipConfigForm
-            spec={spec}
-            config={draft}
-            savedAuthPassword={instance.config.auth_password}
-            onChange={onEdit}
-            disabled={locked}
-          />
-          {feedback && (
-            <p
-              className={`action-feedback ${feedback.kind}`}
-              role={feedback.kind === "error" ? "alert" : "status"}
-            >
-              {feedback.message}
-            </p>
-          )}
-          <div className="form-footer">
-            <p>保存后点击“重启并应用”使新配置生效于 BIRD 2.20.1。</p>
-            <button
-              type="submit"
-              className={dirty ? "button primary" : "button"}
-              disabled={locked}
-            >
-              {busy === "save" ? "正在保存…" : "保存配置"}
-            </button>
+        <section
+          className="panel config-panel"
+          aria-labelledby={`${idPrefix}-configuration`}
+        >
+          <div className="panel-heading">
+            <h2 id={`${idPrefix}-configuration`} tabIndex={-1}>
+              {spec.rfcLabel} 路由与网段配置
+            </h2>
+            <span className={`draft-label ${dirty ? "dirty" : ""}`}>
+              {configLabel}
+            </span>
           </div>
-        </form>
-      </section>
+          <form onSubmit={onSave} noValidate>
+            <RipConfigForm
+              spec={spec}
+              config={draft}
+              savedAuthPassword={instance.config.auth_password}
+              onChange={onEdit}
+              disabled={locked}
+            />
+            {feedback && (
+              <p
+                className={`action-feedback ${feedback.kind}`}
+                role={feedback.kind === "error" ? "alert" : "status"}
+              >
+                {feedback.message}
+              </p>
+            )}
+            <div className="form-footer">
+              <p>保存后点击“重启并应用”使新配置生效于 BIRD 2.20.1。</p>
+              <button
+                type="submit"
+                className={dirty ? "button primary" : "button"}
+                disabled={locked}
+              >
+                {busy === "save" ? "正在保存…" : "保存配置"}
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
 
       <RipConnectionHelp
         spec={spec}

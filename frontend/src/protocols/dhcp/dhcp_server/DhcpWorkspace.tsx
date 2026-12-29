@@ -135,106 +135,108 @@ export default function DhcpWorkspace({
 
   return (
     <div className="dhcp-workspace">
-      <section className="panel" aria-labelledby="dhcp-operations">
-        <div className="panel-heading">
-          <h2 id="dhcp-operations" tabIndex={-1}>
-            运行操作
-          </h2>
-          {status}
-        </div>
-        <div className="dhcp-panel-body">
-          <p className="dhcp-endpoint">
-            {endpoint ? (
-              <>
-                <code>
-                  {endpoint.server_ip}:67 · {endpoint.subnet_cidr} · 池{" "}
-                  {endpoint.pool_start}–{endpoint.pool_end}
-                </code>
-                <span>
-                  {running ? "当前生效配置" : "下次启动配置"} · RFC 2131
-                  DHCPv4（owned-data-l2 隔离网桥，port=0 关闭 DNS）
-                </span>
-              </>
-            ) : (
-              "生效配置待确认"
+      <div className="workspace-primary-row is-wide">
+        <section className="panel" aria-labelledby="dhcp-operations">
+          <div className="panel-heading">
+            <h2 id="dhcp-operations" tabIndex={-1}>
+              运行操作
+            </h2>
+            {status}
+          </div>
+          <div className="dhcp-panel-body">
+            <p className="dhcp-endpoint">
+              {endpoint ? (
+                <>
+                  <code>
+                    {endpoint.server_ip}:67 · {endpoint.subnet_cidr} · 池{" "}
+                    {endpoint.pool_start}–{endpoint.pool_end}
+                  </code>
+                  <span>
+                    {running ? "当前生效配置" : "下次启动配置"} · RFC 2131
+                    DHCPv4（owned-data-l2 隔离网桥，port=0 关闭 DNS）
+                  </span>
+                </>
+              ) : (
+                "生效配置待确认"
+              )}
+            </p>
+            {endpoint && (
+              <p className="field-help">{dhcpDescription(endpoint)}</p>
             )}
-          </p>
-          {endpoint && (
-            <p className="field-help">{dhcpDescription(endpoint)}</p>
-          )}
-          <div className="instance-actions">
-            <button
-              type="button"
-              className={!running && !dirty ? "button primary" : "button"}
-              disabled={locked || running}
-              onClick={() => onOperate("start")}
-            >
-              {busy === "start" ? "正在启动…" : "启动"}
-            </button>
-            <button
-              type="button"
-              className="button"
-              disabled={locked || instance.status === "stopped"}
-              onClick={() => onOperate("stop")}
-            >
-              {busy === "stop" ? "正在停止…" : "停止"}
-            </button>
-            <button
-              type="button"
-              className={
-                running && pending && !dirty ? "button primary" : "button"
-              }
-              disabled={locked}
-              onClick={() => onOperate("restart")}
-            >
-              {busy === "restart" ? "正在重启…" : "重启并应用"}
-            </button>
+            <div className="instance-actions">
+              <button
+                type="button"
+                className={!running && !dirty ? "button primary" : "button"}
+                disabled={locked || running}
+                onClick={() => onOperate("start")}
+              >
+                {busy === "start" ? "正在启动…" : "启动"}
+              </button>
+              <button
+                type="button"
+                className="button"
+                disabled={locked || instance.status === "stopped"}
+                onClick={() => onOperate("stop")}
+              >
+                {busy === "stop" ? "正在停止…" : "停止"}
+              </button>
+              <button
+                type="button"
+                className={
+                  running && pending && !dirty ? "button primary" : "button"
+                }
+                disabled={locked}
+                onClick={() => onOperate("restart")}
+              >
+                {busy === "restart" ? "正在重启…" : "重启并应用"}
+              </button>
+            </div>
+            {dirty && <p className="field-help">启动和重启使用上次保存的配置。</p>}
+            {instance.error && (
+              <p className="inline-error" role="alert">
+                {instance.error}
+              </p>
+            )}
           </div>
-          {dirty && <p className="field-help">启动和重启使用上次保存的配置。</p>}
-          {instance.error && (
-            <p className="inline-error" role="alert">
-              {instance.error}
-            </p>
-          )}
-        </div>
-      </section>
+        </section>
 
-      <section
-        className="panel config-panel"
-        aria-labelledby="dhcp-configuration"
-      >
-        <div className="panel-heading">
-          <h2 id="dhcp-configuration" tabIndex={-1}>
-            DHCPv4 子网、地址池与下发选项配置
-          </h2>
-          <span className={`draft-label ${dirty ? "dirty" : ""}`}>
-            {configLabel}
-          </span>
-        </div>
-        <form onSubmit={onSave} noValidate>
-          <DhcpConfigForm config={draft} onChange={onEdit} disabled={locked} />
-          {feedback && (
-            <p
-              className={`action-feedback ${feedback.kind}`}
-              role={feedback.kind === "error" ? "alert" : "status"}
-            >
-              {feedback.message}
-            </p>
-          )}
-          <div className="form-footer">
-            <p>
-              保存后点击“重启并应用”使新子网、地址池或下发选项生效于 dnsmasq。
-            </p>
-            <button
-              type="submit"
-              className={dirty ? "button primary" : "button"}
-              disabled={locked}
-            >
-              {busy === "save" ? "正在保存…" : "保存配置"}
-            </button>
+        <section
+          className="panel config-panel"
+          aria-labelledby="dhcp-configuration"
+        >
+          <div className="panel-heading">
+            <h2 id="dhcp-configuration" tabIndex={-1}>
+              DHCPv4 子网、地址池与下发选项配置
+            </h2>
+            <span className={`draft-label ${dirty ? "dirty" : ""}`}>
+              {configLabel}
+            </span>
           </div>
-        </form>
-      </section>
+          <form onSubmit={onSave} noValidate>
+            <DhcpConfigForm config={draft} onChange={onEdit} disabled={locked} />
+            {feedback && (
+              <p
+                className={`action-feedback ${feedback.kind}`}
+                role={feedback.kind === "error" ? "alert" : "status"}
+              >
+                {feedback.message}
+              </p>
+            )}
+            <div className="form-footer">
+              <p>
+                保存后点击“重启并应用”使新子网、地址池或下发选项生效于 dnsmasq。
+              </p>
+              <button
+                type="submit"
+                className={dirty ? "button primary" : "button"}
+                disabled={locked}
+              >
+                {busy === "save" ? "正在保存…" : "保存配置"}
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
 
       <DhcpConnectionHelp connection={connection} error={connectionError} />
 
