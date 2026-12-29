@@ -19,6 +19,7 @@ pub mod mqtt;
 pub mod mqtt_sn;
 pub mod ntp;
 pub mod profinet;
+pub mod rip;
 pub mod rtcp;
 pub mod rtp;
 pub mod smtp;
@@ -63,6 +64,8 @@ pub const MODULES: &[ProtocolRoleModule] = &[
     ntp::sntp_client::MODULE,
     lldp::lldp_agent::MODULE,
     dhcp::dhcp_server::MODULE,
+    rip::rip_v1_router::MODULE,
+    rip::rip_v2_router::MODULE,
     #[cfg(feature = "test-role")]
     counter::test_counter::MODULE,
     #[cfg(feature = "test-pair")]

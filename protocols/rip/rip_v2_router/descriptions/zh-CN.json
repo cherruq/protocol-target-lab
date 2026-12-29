@@ -1,0 +1,31 @@
+[
+  {
+    "id": "rip_v2_router.overview",
+    "section": "overview",
+    "topic": "RFC 2453 RIPv2 组播无类路由器与明文认证",
+    "text": "RIPv2 Router 在隔离网桥（默认 10.240.52.0/24，router_ip=10.240.52.2，peer_ip=10.240.52.3）上运行真实离线编译的 BIRD 2.20.1，配置为 version 2、version only on、mode multicast（组播地址 224.0.0.9），支持 CIDR/VLSM 子网掩码（/8～/30）、Next-Hop 以及可选 RFC 2453 明文口令认证。"
+  },
+  {
+    "id": "rip_v2_router.configuration",
+    "section": "configuration",
+    "topic": "CIDR/VLSM 路由通告与明文认证配置",
+    "text": "支持配置 RFC 1918 /24～/28 隔离网段 subnet_cidr、router_ip、peer_ip、router_id、update_time（2–60 秒，默认 5 秒）、timeout_time（10–300 秒且不少于 update_time 的 3 倍，默认 30 秒）、1–8 条 CIDR/VLSM 通告路由 advertised_routes（默认 192.168.201.0/24 与 10.99.1.0/26），以及 auth_mode（none 或 plaintext）与 auth_password（1–16 位可见 ASCII，不含空白、引号、反斜杠与分号；日志、连接说明、运行态与验证报告均自动脱敏，绝不回显明文口令）。"
+  },
+  {
+    "id": "rip_v2_router.verification",
+    "section": "verification",
+    "topic": "内置 RFC 2453 验证套件",
+    "text": "一次性验证对端以 peer_ip 绑定 UDP 520 接入 data 与 management 网桥，执行 REQUEST_TABLE（核验 RIPv2 Response 通告全部路由及精确 VLSM 子网掩码）、ROUTE_LEARN_WITHDRAW（向 224.0.0.9:520 组播通告合成 /26 路由并核验 BIRD 路由表学习到 next_hop=peer_ip、metric=3，再发送 metric 16 撤销核验干净移除）、VERSION_AND_MALFORMED（发送 RIPv1 报文验证 version only 忽略不学习，并发送畸形 UDP 520 报文验证服务健康），以及在启用 plaintext 认证时的 AUTH_REJECT（错误口令请求与更新均被 BIRD 拒绝）。"
+  },
+  {
+    "id": "rip_v2_router.verification.case.auth_reject",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "错误口令拒绝验证（AUTH_REJECT）",
+    "choice": {
+      "group": "case_labels",
+      "value": "AUTH_REJECT"
+    },
+    "ui_only": true
+  }
+]

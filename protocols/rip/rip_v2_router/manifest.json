@@ -1,0 +1,19 @@
+{
+  "role_id": "rip_v2_router",
+  "implementation": "BIRD 2.20.1",
+  "image_id": "rip_runtime",
+  "docs": [
+    "docs/rip_v2_router.md"
+  ],
+  "tests": [
+    "tests/cases.py"
+  ],
+  "unit_tests": [
+    "worker/test_rip_v2.py"
+  ],
+  "worker": [
+    "worker/run_rip_v2.py",
+    "worker/verify_rip_v2.py"
+  ],
+  "matrix": "tests/cases.py"
+}

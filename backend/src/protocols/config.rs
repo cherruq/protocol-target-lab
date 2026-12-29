@@ -19,6 +19,7 @@ use super::{
     mqtt_sn::mqtt_sn_gateway::config::MqttSnConfig,
     ntp::{ntp_server::NtpConfig, sntp_server::SntpConfig},
     profinet::profinet_target::config::ProfinetConfig,
+    rip::{rip_v1_router::RipV1Config, rip_v2_router::RipV2Config},
     rtcp::rtcp_receiver::config::RtcpConfig,
     rtp::rtp_receiver::config::RtpConfig,
     smtp::smtp_server::config::SmtpConfig,
@@ -232,4 +233,6 @@ managed_configs! {
     Sntp => SntpConfig,
     Lldp => LldpConfig,
     Dhcp => DhcpConfig,
+    RipV1 => RipV1Config,
+    RipV2 => RipV2Config,
 }

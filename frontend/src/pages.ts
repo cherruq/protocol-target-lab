@@ -32,6 +32,8 @@ import NtpClient from "./protocols/ntp/ntp_client/NtpClientPage";
 import SntpClient from "./protocols/ntp/sntp_client/SntpClientPage";
 import LldpAgent from "./protocols/lldp/lldp_agent/LldpPage";
 import DhcpServer from "./protocols/dhcp/dhcp_server/DhcpPage";
+import RipV1Router from "./protocols/rip/rip_v1_router/RipV1Page";
+import RipV2Router from "./protocols/rip/rip_v2_router/RipV2Page";
 
 export const pages: Record<string, ComponentType<PageProps>> = {
   "http_server": Server,
@@ -66,6 +68,8 @@ export const pages: Record<string, ComponentType<PageProps>> = {
   "sntp_client": SntpClient,
   "lldp_agent": LldpAgent,
   "dhcp_server": DhcpServer,
+  "rip_v1_router": RipV1Router,
+  "rip_v2_router": RipV2Router,
 };
 if (import.meta.env.MODE === "test-role") {
   const { default: Counter } = await import("./protocols/counter/test_counter/CounterPage");

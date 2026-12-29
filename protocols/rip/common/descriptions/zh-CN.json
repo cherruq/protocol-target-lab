@@ -1,0 +1,92 @@
+[
+  {
+    "id": "rip.common.overview",
+    "section": "overview",
+    "topic": "BIRD 2.20.1 路由守护进程与内核路由隔离",
+    "text": "RIPv1 Router 与 RIPv2 Router 共用离线源码编译的开源守护进程 BIRD 2.20.1（--with-protocols=rip,static --disable-client），在隔离的私有二层数据网桥（owned-data-l2）上通过 UDP 520 真实交换 RIP 路由。配置中绝不启用 protocol kernel，因此 BIRD 绝不会修改容器或宿主机的内核路由表。",
+    "role_ids": [
+      "rip_v1_router",
+      "rip_v2_router"
+    ]
+  },
+  {
+    "id": "rip.common.connection",
+    "section": "connection",
+    "topic": "双网桥隔离与共享离线镜像",
+    "text": "两个角色共享同一离线运行时镜像 protocol-target-lab/rip:0.1.0（环境变量 PLAB_RIP_IMAGE），各自维护完全独立的隔离双网桥（management + data）与可信恢复凭据。容器启用只读根文件系统、私有 tmpfs（/run/protocol-target-lab）及最小能力集（CapDrop=ALL + NET_BIND_SERVICE + NET_RAW，Privileged=false，IpcMode=private）。外部 RIP 路由器或模糊测试工具可接入对应 data 网桥并与 router_ip:520 交互。",
+    "role_ids": [
+      "rip_v1_router",
+      "rip_v2_router"
+    ]
+  },
+  {
+    "id": "rip.common.runtime",
+    "section": "runtime",
+    "topic": "实时 BIRD 路由表与被动 UDP 520 观测",
+    "text": "私有只读管理观察器仅监听 management 网桥内网 IPv4（不发布宿主机端口），通过 BIRD 原生控制套接字 /run/protocol-target-lab/bird.ctl 实时查询 static 通告路由、动态学到的 RIP 路由（含前缀、下一跳与跳数 metric）及邻居表，并配合数据口被动 AF_PACKET 抓包统计 TX/RX Request、Response 与畸形报文计数。单次快照响应严格限制在 64 KiB 以内。",
+    "role_ids": [
+      "rip_v1_router",
+      "rip_v2_router"
+    ]
+  },
+  {
+    "id": "rip.common.verification.case.all",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "完整验证套件（ALL）",
+    "choice": {
+      "group": "case_labels",
+      "value": "ALL"
+    },
+    "ui_only": true,
+    "role_ids": [
+      "rip_v1_router",
+      "rip_v2_router"
+    ]
+  },
+  {
+    "id": "rip.common.verification.case.request_table",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "路由表请求与通告核验（REQUEST_TABLE）",
+    "choice": {
+      "group": "case_labels",
+      "value": "REQUEST_TABLE"
+    },
+    "ui_only": true,
+    "role_ids": [
+      "rip_v1_router",
+      "rip_v2_router"
+    ]
+  },
+  {
+    "id": "rip.common.verification.case.route_learn_withdraw",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "动态学习与 metric 16 撤销（ROUTE_LEARN_WITHDRAW）",
+    "choice": {
+      "group": "case_labels",
+      "value": "ROUTE_LEARN_WITHDRAW"
+    },
+    "ui_only": true,
+    "role_ids": [
+      "rip_v1_router",
+      "rip_v2_router"
+    ]
+  },
+  {
+    "id": "rip.common.verification.case.version_and_malformed",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "版本隔离与畸形报文容错（VERSION_AND_MALFORMED）",
+    "choice": {
+      "group": "case_labels",
+      "value": "VERSION_AND_MALFORMED"
+    },
+    "ui_only": true,
+    "role_ids": [
+      "rip_v1_router",
+      "rip_v2_router"
+    ]
+  }
+]

@@ -1,0 +1,45 @@
+{
+  "protocol": "rip",
+  "images": [
+    {
+      "image_id": "rip_runtime",
+      "key": "PLAB_RIP_IMAGE",
+      "reference": "protocol-target-lab/rip:0.1.0",
+      "dockerfile": "common/image/Dockerfile",
+      "build_image": {
+        "reference": "protocol-target-lab/rip-build:2.20.1",
+        "dockerfile": "image/build.Dockerfile"
+      },
+      "labels": {
+        "rip-response-schema": "1",
+        "rip-client-schema": "1",
+        "rip-observer-schema": "1",
+        "bird-version": "2.20.1"
+      },
+      "context": [
+        "image/base-image.lock",
+        "image/build.Dockerfile",
+        "image/dependencies.lock.json",
+        "image/third-party/bird/COPYING",
+        "image/third-party/bird/README.md",
+        "image/third-party/bird/bird-2.20.1.tar.gz",
+        "lib/rip_server_core.py",
+        "lib/rip_verify.py",
+        "lib/rip_wire.py"
+      ],
+      "shared": [
+        "LICENSE"
+      ]
+    }
+  ],
+  "libraries": [
+    "common/lib/rip_server_core.py",
+    "common/lib/rip_verify.py",
+    "common/lib/rip_wire.py"
+  ],
+  "docs": [
+    "common/docs/rip_common.md"
+  ],
+  "guidance": "common/descriptions/zh-CN.json",
+  "tests": []
+}
