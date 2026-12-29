@@ -15,6 +15,7 @@ use super::{
     mpls::mpls_icmp_echo_responder::config::MplsConfig,
     mqtt::mqtt_broker::config::MqttConfig,
     mqtt_sn::mqtt_sn_gateway::config::MqttSnConfig,
+    ntp::{ntp_server::NtpConfig, sntp_server::SntpConfig},
     profinet::profinet_target::config::ProfinetConfig,
     rtcp::rtcp_receiver::config::RtcpConfig,
     rtp::rtp_receiver::config::RtpConfig,
@@ -225,4 +226,6 @@ managed_configs! {
     ModbusRtuOverTcp => ModbusRtuOverTcpConfig,
     ModbusRtu => ModbusRtuConfig,
     ModbusAscii => ModbusAsciiConfig,
+    Ntp => NtpConfig,
+    Sntp => SntpConfig,
 }

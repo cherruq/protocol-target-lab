@@ -1,0 +1,20 @@
+[
+  {
+    "id": "ntp_client.overview",
+    "section": "overview",
+    "topic": "主动 NTP 查询客户端",
+    "text": "NTP Client 在一次性无特权只读容器中使用 ntplib 0.4.0 向指定 NTP 服务器发送单次或有限次（1–100）UDP 时间查询，支持 NTP v2 / v3 / v4（默认 v4，默认端口 123）。"
+  },
+  {
+    "id": "ntp_client.configuration",
+    "section": "configuration",
+    "topic": "参数与边界",
+    "text": "可配置目标主机 host、UDP 端口（1–65535，默认 123）、NTP 版本（2 / 3 / 4）、超时（200–15000 ms，单次合并总预算）、发送次数（1–100）与发送间隔（0–5000 ms）。"
+  },
+  {
+    "id": "ntp_client.verification",
+    "section": "verification",
+    "topic": "逐轮时间指标展示",
+    "text": "逐轮返回 stratum、leap、mode、version、ref_id、offset_ms、delay_ms、root_delay_ms、root_dispersion_ms 与 tx_timestamp，支持粘性自动跟随最新记录与中途停止。"
+  }
+]

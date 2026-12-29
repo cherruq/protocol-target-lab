@@ -1,0 +1,18 @@
+{
+  "role_id": "ntp_server",
+  "implementation": "chrony 4.9",
+  "image_id": "ntp_runtime",
+  "docs": [
+    "docs/ntp_server.md"
+  ],
+  "tests": [
+    "tests/cases.py"
+  ],
+  "unit_tests": [
+    "worker/test_ntp_server.py"
+  ],
+  "worker": [
+    "worker/run_ntp_daemon.py"
+  ],
+  "matrix": "tests/cases.py"
+}

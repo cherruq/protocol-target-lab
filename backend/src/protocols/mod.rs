@@ -15,6 +15,7 @@ pub mod modbus;
 pub mod mpls;
 pub mod mqtt;
 pub mod mqtt_sn;
+pub mod ntp;
 pub mod profinet;
 pub mod rtcp;
 pub mod rtp;
@@ -54,6 +55,10 @@ pub const MODULES: &[ProtocolRoleModule] = &[
     modbus::modbus_rtu_server::MODULE,
     modbus::modbus_ascii_server::MODULE,
     modbus::modbus_tcp_client::MODULE,
+    ntp::ntp_server::MODULE,
+    ntp::sntp_server::MODULE,
+    ntp::ntp_client::MODULE,
+    ntp::sntp_client::MODULE,
     #[cfg(feature = "test-role")]
     counter::test_counter::MODULE,
     #[cfg(feature = "test-pair")]

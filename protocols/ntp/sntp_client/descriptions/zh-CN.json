@@ -1,0 +1,20 @@
+[
+  {
+    "id": "sntp_client.overview",
+    "section": "overview",
+    "topic": "主动 RFC 4330 SNTP 查询客户端",
+    "text": "SNTP Client 在一次性无特权只读容器中使用 ntplib 0.4.0 发起 RFC 4330 单播时间查询（支持 SNTP v3 / v4，默认 v4，默认 UDP 端口 123），并严格校验模式 4、Originate 时间戳回显及有效 Stratum（1–15）。"
+  },
+  {
+    "id": "sntp_client.configuration",
+    "section": "configuration",
+    "topic": "参数与边界",
+    "text": "可配置目标主机 host、UDP 端口（1–65535，默认 123）、SNTP 版本（3 / 4）、超时（200–15000 ms，单次合并总预算）、发送次数（1–100）与发送间隔（0–5000 ms）。"
+  },
+  {
+    "id": "sntp_client.verification",
+    "section": "verification",
+    "topic": "RFC 4330 字段校验与结果",
+    "text": "逐轮校验单播服务端模式（mode=4）、Originate 时间戳一致性和非 KoD/已同步 Stratum，展示偏移、时延、根时延/根离散及发射时间戳。"
+  }
+]

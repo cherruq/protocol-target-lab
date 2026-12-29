@@ -1,0 +1,51 @@
+{
+  "protocol": "ntp",
+  "images": [
+    {
+      "image_id": "ntp_runtime",
+      "key": "PLAB_NTP_IMAGE",
+      "reference": "protocol-target-lab/ntp:0.1.0",
+      "dockerfile": "common/image/Dockerfile",
+      "build_image": {
+        "reference": "protocol-target-lab/ntp-build:4.9",
+        "dockerfile": "image/build.Dockerfile"
+      },
+      "labels": {
+        "ntp-response-schema": "1",
+        "ntp-client-schema": "1",
+        "chrony-version": "4.9",
+        "ntplib-version": "0.4.0"
+      },
+      "context": [
+        "image/base-image.lock",
+        "image/build.Dockerfile",
+        "image/dependencies.lock.json",
+        "image/requirements.lock",
+        "image/third-party/README.md",
+        "image/third-party/chrony/COPYING",
+        "image/third-party/chrony/chrony-4.9.tar.gz",
+        "image/third-party/ntplib/LICENSE",
+        "image/third-party/ntplib/ntplib-0.4.0-py2.py3-none-any.whl",
+        "image/third-party/ntplib/ntplib-0.4.0.tar.gz",
+        "lib/ntp_client_core.py",
+        "lib/ntp_config.py",
+        "lib/ntp_server_core.py",
+        "lib/ntp_verify.py"
+      ],
+      "shared": [
+        "LICENSE"
+      ]
+    }
+  ],
+  "libraries": [
+    "common/lib/ntp_client_core.py",
+    "common/lib/ntp_config.py",
+    "common/lib/ntp_server_core.py",
+    "common/lib/ntp_verify.py"
+  ],
+  "docs": [
+    "common/docs/ntp_common.md"
+  ],
+  "guidance": "common/descriptions/zh-CN.json",
+  "tests": []
+}

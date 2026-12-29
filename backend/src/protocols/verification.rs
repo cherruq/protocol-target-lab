@@ -17,6 +17,7 @@ use super::{
     mpls::mpls_icmp_echo_responder::verification::MplsVerification,
     mqtt::mqtt_broker::verification::MqttVerification,
     mqtt_sn::mqtt_sn_gateway::verification::MqttSnVerification,
+    ntp::{ntp_server::NtpVerification, sntp_server::SntpVerification},
     profinet::profinet_target::verification::ProfinetVerification,
     rtcp::rtcp_receiver::verification::RtcpVerification,
     rtp::rtp_receiver::verification::RtpVerification,
@@ -144,4 +145,6 @@ managed_verifications! {
     ModbusRtuOverTcp => ModbusRtuOverTcpVerification,
     ModbusRtu => ModbusRtuVerification,
     ModbusAscii => ModbusAsciiVerification,
+    Ntp => NtpVerification,
+    Sntp => SntpVerification,
 }

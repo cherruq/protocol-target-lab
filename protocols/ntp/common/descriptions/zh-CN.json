@@ -1,0 +1,64 @@
+[
+  {
+    "id": "ntp.server.overview",
+    "section": "overview",
+    "topic": "chrony 4.9 无调钟服务端",
+    "text": "NTP Server 与 SNTP Server 共用离线源码编译的 chrony 4.9（chronyd -4 -d -x -U），以本地参考层（local stratum）直接响应时间请求，绝不修改宿主机系统时钟，也无需 CAP_SYS_TIME。",
+    "role_ids": [
+      "ntp_server",
+      "sntp_server"
+    ]
+  },
+  {
+    "id": "ntp.server.configuration",
+    "section": "configuration",
+    "topic": "监听端口、层数与访问控制",
+    "text": "支持配置监听地址 bind_ip、UDP 端口（默认标准端口 123，范围 1–65535）、本地层数 stratum（1–15）、允许网段 allow_cidr、限速开关 ratelimit_enabled（默认关闭以免干扰高频模糊测试）及目标参考标识 reference_id（1–4 位大写字母/数字）。",
+    "role_ids": [
+      "ntp_server",
+      "sntp_server"
+    ]
+  },
+  {
+    "id": "ntp.server.verification",
+    "section": "verification",
+    "topic": "内置 ntplib 验证套件",
+    "text": "内置验证客户端基于 ntplib 0.4.0 提供 TIME_QUERY（时间应答与 Originate 时间戳回显校验）、VERSION_COMPAT（多版本兼容校验）、PROTOCOL_EDGE（截断报文容错与恢复校验）以及 ALL 全量套件。",
+    "role_ids": [
+      "ntp_server",
+      "sntp_server"
+    ]
+  },
+  {
+    "id": "ntp.server.runtime",
+    "section": "runtime",
+    "topic": "安全边界与最小权限",
+    "text": "chronyd 禁用控制端口（cmdport 0 / -CMDMON）且不调整宿主时钟；绑定 1024 以下端口（如 UDP 123）仅授予最小 NET_BIND_SERVICE 能力，非特权端口以 65532:65532 无特权运行。",
+    "role_ids": [
+      "ntp_server",
+      "sntp_server"
+    ]
+  },
+  {
+    "id": "ntp.client.runtime",
+    "section": "runtime",
+    "topic": "临时无特权查询容器",
+    "text": "每次提交启动一个独立只读无特权容器（65532:65532，--read-only，--cap-drop ALL），在单一总超时预算内逐轮使用 ntplib 0.4.0 发起查询，支持中途停止并自动清理容器；最近一次表单参数持久化至各自私有状态文件。",
+    "role_ids": [
+      "ntp_client",
+      "sntp_client"
+    ]
+  },
+  {
+    "id": "ntp.shared.runtime",
+    "section": "connection",
+    "topic": "共享离线镜像交付",
+    "text": "NTP/SNTP 协议下全部 4 个角色共享同一离线镜像 protocol-target-lab/ntp:0.1.0（环境变量 PLAB_NTP_IMAGE），导出与导入仅需单份镜像归档。",
+    "role_ids": [
+      "ntp_server",
+      "sntp_server",
+      "ntp_client",
+      "sntp_client"
+    ]
+  }
+]

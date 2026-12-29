@@ -26,6 +26,10 @@ import ModbusRtuOverTcpServer from "./protocols/modbus/modbus_rtu_over_tcp_serve
 import ModbusRtuServer from "./protocols/modbus/modbus_rtu_server/ModbusRtuPage";
 import ModbusAsciiServer from "./protocols/modbus/modbus_ascii_server/ModbusAsciiPage";
 import ModbusTcpClient from "./protocols/modbus/modbus_tcp_client/ModbusTcpClientPage";
+import NtpServer from "./protocols/ntp/ntp_server/NtpServerPage";
+import SntpServer from "./protocols/ntp/sntp_server/SntpServerPage";
+import NtpClient from "./protocols/ntp/ntp_client/NtpClientPage";
+import SntpClient from "./protocols/ntp/sntp_client/SntpClientPage";
 
 export const pages: Record<string, ComponentType<PageProps>> = {
   "http_server": Server,
@@ -54,6 +58,10 @@ export const pages: Record<string, ComponentType<PageProps>> = {
   "modbus_rtu_server": ModbusRtuServer,
   "modbus_ascii_server": ModbusAsciiServer,
   "modbus_tcp_client": ModbusTcpClient,
+  "ntp_server": NtpServer,
+  "sntp_server": SntpServer,
+  "ntp_client": NtpClient,
+  "sntp_client": SntpClient,
 };
 if (import.meta.env.MODE === "test-role") {
   const { default: Counter } = await import("./protocols/counter/test_counter/CounterPage");

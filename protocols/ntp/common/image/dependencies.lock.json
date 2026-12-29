@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "base_image": "python:3.12-slim-bookworm@sha256:e697c81897302a4c4333bade000d98038fbb21eb064f8ee1fd42d02ebcd9d337",
+  "build_image": "protocol-target-lab/ntp-build:4.9",
+  "image": "protocol-target-lab/ntp:0.1.0",
+  "chrony": {
+    "version": "4.9",
+    "url": "https://chrony-project.org/releases/chrony-4.9.tar.gz",
+    "file": "protocols/ntp/common/image/third-party/chrony/chrony-4.9.tar.gz",
+    "sha256": "4924c6f530105bcd5b9e9e33c48a2ae1bfd889222c8480bc41601110efc864d0",
+    "license": "GPL-2.0-only",
+    "configure_flags": "--prefix=/usr/local --disable-readline --without-editline --disable-sechash --without-nettle --without-gnutls --without-nss --without-tomcrypt --disable-nts --disable-cmdmon --disable-refclock --disable-phc --disable-pps --disable-ipv6 --disable-rtc --disable-privdrop --without-libcap --without-seccomp --disable-timestamping --with-user=root"
+  },
+  "packages": [
+    {
+      "name": "ntplib",
+      "version": "0.4.0",
+      "file": "protocols/ntp/common/image/third-party/ntplib/ntplib-0.4.0-py2.py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/58/8c/41da70f6feaca807357206a376b6de2001b439c7f78f53473a914a6dbd1e/ntplib-0.4.0-py2.py3-none-any.whl",
+      "sha256": "8d27375329ed7ff38755f7b6d4658b28edc147cadf40338a63a0da8133469d60",
+      "license": "MIT",
+      "kind": "bdist_wheel"
+    },
+    {
+      "name": "ntplib",
+      "version": "0.4.0",
+      "file": "protocols/ntp/common/image/third-party/ntplib/ntplib-0.4.0.tar.gz",
+      "url": "https://files.pythonhosted.org/packages/b4/14/6b018fb602602d9f6cc7485cbad7c1be3a85d25cea18c233854f05284aed/ntplib-0.4.0.tar.gz",
+      "sha256": "899d8fb5f8c2555213aea95efca02934c7343df6ace9d7628a5176b176906267",
+      "license": "MIT",
+      "kind": "sdist"
+    }
+  ]
+}
