@@ -8,6 +8,7 @@ use super::{
     iec101::iec101_slave::config::Iec101Config,
     iec104::iec104_server::config::Iec104Config,
     igmp::igmp_member::config::IgmpConfig,
+    lldp::lldp_agent::config::LldpConfig,
     modbus::{
         modbus_ascii_server::ModbusAsciiConfig, modbus_rtu_over_tcp_server::ModbusRtuOverTcpConfig,
         modbus_rtu_server::ModbusRtuConfig, modbus_tcp_server::ModbusTcpConfig,
@@ -228,4 +229,5 @@ managed_configs! {
     ModbusAscii => ModbusAsciiConfig,
     Ntp => NtpConfig,
     Sntp => SntpConfig,
+    Lldp => LldpConfig,
 }

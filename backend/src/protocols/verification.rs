@@ -9,6 +9,7 @@ use super::{
     iec101::iec101_slave::verification::Iec101Verification,
     iec104::iec104_server::verification::Iec104Verification,
     igmp::igmp_member::verification::IgmpVerification,
+    lldp::lldp_agent::verification::LldpVerification,
     modbus::{
         modbus_ascii_server::ModbusAsciiVerification,
         modbus_rtu_over_tcp_server::ModbusRtuOverTcpVerification,
@@ -147,4 +148,5 @@ managed_verifications! {
     ModbusAscii => ModbusAsciiVerification,
     Ntp => NtpVerification,
     Sntp => SntpVerification,
+    Lldp => LldpVerification,
 }

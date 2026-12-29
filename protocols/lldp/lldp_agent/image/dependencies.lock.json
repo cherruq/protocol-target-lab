@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "base_image": "python:3.12-slim-bookworm@sha256:e697c81897302a4c4333bade000d98038fbb21eb064f8ee1fd42d02ebcd9d337",
+  "build_image": "protocol-target-lab/lldp-build:1.0.23",
+  "image": "protocol-target-lab/lldp:0.1.0",
+  "lldpd": {
+    "version": "1.0.23",
+    "url": "https://github.com/lldpd/lldpd/releases/download/1.0.23/lldpd-1.0.23.tar.gz",
+    "file": "protocols/lldp/lldp_agent/image/third-party/lldpd/lldpd-1.0.23.tar.gz",
+    "sha256": "e30284aa015d518345b67e7d1eae3aa22de7bad10550e760010a104fd77675aa",
+    "license": "ISC AND BSD-3-Clause",
+    "configure_flags": "--prefix=/usr/local --sysconfdir=/run/protocol-target-lab/etc --localstatedir=/run/protocol-target-lab --with-lldpd-ctl-socket=/run/protocol-target-lab/lldpd.socket --with-lldpd-pid-file=/run/protocol-target-lab/lldpd.pid --disable-shared --enable-static --disable-privsep --with-embedded-libevent --without-snmp --without-xml --without-seccomp --without-readline --without-libbsd --disable-cdp --disable-fdp --disable-edp --disable-sonmp --disable-oldies --disable-doxygen-doc"
+  }
+}

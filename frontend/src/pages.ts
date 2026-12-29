@@ -30,6 +30,7 @@ import NtpServer from "./protocols/ntp/ntp_server/NtpServerPage";
 import SntpServer from "./protocols/ntp/sntp_server/SntpServerPage";
 import NtpClient from "./protocols/ntp/ntp_client/NtpClientPage";
 import SntpClient from "./protocols/ntp/sntp_client/SntpClientPage";
+import LldpAgent from "./protocols/lldp/lldp_agent/LldpPage";
 
 export const pages: Record<string, ComponentType<PageProps>> = {
   "http_server": Server,
@@ -62,6 +63,7 @@ export const pages: Record<string, ComponentType<PageProps>> = {
   "sntp_server": SntpServer,
   "ntp_client": NtpClient,
   "sntp_client": SntpClient,
+  "lldp_agent": LldpAgent,
 };
 if (import.meta.env.MODE === "test-role") {
   const { default: Counter } = await import("./protocols/counter/test_counter/CounterPage");
