@@ -8,6 +8,7 @@ __all__ = ["arp_client", "client", "server", "MATRICES"]
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from protocols.arp.arp_client.tests import cases as arp_client
 from protocols.bfd.bfd_peer.tests import cases as peer
+from protocols.dicom.dicom_scp.tests import cases as dicom
 from protocols.dlt645.dlt645_meter.tests import cases as dlt645
 from protocols.dns.dns_server.tests import cases as dns
 from protocols.ftp.ftp_server.tests import cases as ftp
@@ -34,7 +35,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def registered_matrices():
     modules = {
         Path(module.__file__).resolve(): module
-        for module in (server, peer, dlt645, rtp, rtcp, telnet, mqtt_sn, dns, mqtt, iec104, iec101, vxlan, igmp, mpls, profinet, soap, smtp, ftp)
+        for module in (server, peer, dlt645, rtp, rtcp, telnet, mqtt_sn, dns, mqtt, iec104, iec101, vxlan, igmp, mpls, profinet, soap, smtp, ftp, dicom)
     }
     result = {}
     for row in json.loads((ROOT / "product.json").read_text())["roles"]:

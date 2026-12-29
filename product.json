@@ -79,6 +79,10 @@
     {
       "protocol": "ftp",
       "role_id": "ftp_server"
+    },
+    {
+      "protocol": "dicom",
+      "role_id": "dicom_scp"
     }
   ],
   "test_roles": [

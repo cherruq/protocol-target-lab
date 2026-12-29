@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "base_image": "python:3.12-slim-bookworm@sha256:e697c81897302a4c4333bade000d98038fbb21eb064f8ee1fd42d02ebcd9d337",
+  "image": "protocol-target-lab/dicom:0.1.0",
+  "packages": [
+    {
+      "name": "pynetdicom",
+      "version": "3.0.4",
+      "file": "protocols/dicom/dicom_scp/image/third-party/pynetdicom-3.0.4-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/63/77/9741d8bb92a44fefd080ee54017707609690cb848fca5fe89f6608e4df99/pynetdicom-3.0.4-py3-none-any.whl",
+      "sha256": "bc3f8869db4c90634336dfb02d7b6c249771e8b167e841254997a315d8e16f72",
+      "kind": "bdist_wheel"
+    },
+    {
+      "name": "pynetdicom",
+      "version": "3.0.4",
+      "file": "protocols/dicom/dicom_scp/image/third-party/pynetdicom-3.0.4.tar.gz",
+      "url": "https://files.pythonhosted.org/packages/7f/f5/5a811322d57788b3e98b363ec99f90125c842c18bf891e8def95096fc4d8/pynetdicom-3.0.4.tar.gz",
+      "sha256": "567ef761d73b34a380a4350e0d10ae549d749c66da4f1bdf8793cab9a6a326e4",
+      "kind": "sdist"
+    },
+    {
+      "name": "pydicom",
+      "version": "3.0.2",
+      "file": "protocols/dicom/dicom_scp/image/third-party/pydicom-3.0.2-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/46/e0/60466c6d712dad2cf807df315e39863e91609ffd1064ecb835994460bbda/pydicom-3.0.2-py3-none-any.whl",
+      "sha256": "abf971a5440f84dbaf42c4b6758e30e62480902584f8b270b9a5d146e278a07b",
+      "kind": "bdist_wheel"
+    },
+    {
+      "name": "pydicom",
+      "version": "3.0.2",
+      "file": "protocols/dicom/dicom_scp/image/third-party/pydicom-3.0.2.tar.gz",
+      "url": "https://files.pythonhosted.org/packages/7a/de/52aaf905f1f0ae7aba85996e2592ea2c1fe49157f3cfbcd1871965bdb51d/pydicom-3.0.2.tar.gz",
+      "sha256": "5942bfc2d72c6fa4b3b5b62c527f54b7f2355f21d6f5d296df6bb30188df6a4f",
+      "kind": "sdist"
+    }
+  ]
+}

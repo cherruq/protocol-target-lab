@@ -1,0 +1,99 @@
+[
+  {
+    "id": "dicom.overview.summary",
+    "section": "overview",
+    "topic": "协议能力与范围",
+    "text": "基于开源 pynetdicom 3.0.4 与 pydicom 3.0.2 的标准 DICOM SCP 目标服务，支持 Verification（C-ECHO）、常见影像存储 SOP Class（C-STORE，含 Secondary Capture / CT / MR / CR / US / DX / PDF / Raw）与 Patient/Study Root Query/Retrieve（C-FIND，返回 2 条确定性合成非 PHI 夹具研究）。支持可选 TLS 1.2+ 加密、Called AE Title 严格校验、最大关联数/PDU/数据集字节上限与三种目标响应模式（normal / store_out_of_resources / echo_error）。服务端为纯内存接收黑洞，绝不落盘存储接收数据集。"
+  },
+  {
+    "id": "dicom.configuration.endpoint",
+    "section": "configuration",
+    "topic": "监听地址、端口与 AE Title",
+    "text": "bind_ip 须为单播 IPv4 或 0.0.0.0，端口范围 1～65535（标准 DICOM 端口默认 104）。当端口小于 1024 时，容器以最小权限（--cap-drop ALL --cap-add NET_BIND_SERVICE）绑定特权端口；端口 >= 1024 时以非特权用户 65532:65532 运行。ae_title（默认 PLAB_SCP）须为 1～16 个可见 ASCII 字符，不含首尾空格、反斜杠或控制字符。"
+  },
+  {
+    "id": "dicom.configuration.security",
+    "section": "configuration",
+    "topic": "Called AE 校验、TLS 与响应模式",
+    "text": "require_called_ae 开启后，服务端将拒绝 Called AE Title 与 ae_title 不匹配的关联请求并返回 DICOM A-ASSOCIATE-RJ（Result 1 / Source 1 / Reason 7）。tls_enabled 开启后，直接在监听端口提供 DICOM over TLS 1.2+（使用仓库共享实验证书 protocol-target-lab.test）。response_mode 支持 normal（正常 0x0000）、store_out_of_resources（C-STORE 返回 0xA700）与 echo_error（C-ECHO 返回 0xC000）。"
+  },
+  {
+    "id": "dicom.configuration.limits",
+    "section": "configuration",
+    "topic": "并发关联、PDU 与数据集大小上限",
+    "text": "maximum_associations 限制并发 DICOM 关联数（1～64，默认 16），超限时返回 A-ASSOCIATE-RJ（local-limit-exceeded）；maximum_pdu_size 限制单帧最大 PDU 字节数（4096～131072，默认 16384）；max_dataset_bytes 限制单次 C-STORE 数据集字节数（4096～4194304，默认 262144），超限请求在解码前即返回 0xA700 Out of Resources 并立即丢弃。"
+  },
+  {
+    "id": "dicom.connection.endpoints",
+    "section": "connection",
+    "topic": "DICOM SCU 客户端接入与验证",
+    "text": "外部 SCU 可使用 DCMTK（echoscu / storescu / findscu）或 pynetdicom 连接 <target-ip>:<port> 并指定目标 Called AE Title（-aec）。启用 TLS 且需校验服务端证书时，可下载仓库共享实验 CA 证书（lab.crt）并将校验主机名指定为 protocol-target-lab.test。绑定 0.0.0.0 时请替换为宿主机实际可达 IP。"
+  },
+  {
+    "id": "dicom.verification.scope",
+    "section": "verification",
+    "topic": "内置客户端测试",
+    "text": "内置独立客户端使用 pynetdicom SCU 按当前生效配置执行校验：C_ECHO 验证关联建立与 C-ECHO 状态码（0x0000 或 echo_error 下的 0xC000）；C_STORE 验证合成 Secondary Capture 数据集传输（0x0000 或 store_out_of_resources 下的 0xA700）及超过 max_dataset_bytes 时的 0xA700 拒绝；C_FIND 验证 Study Root 查询返回 2 条合成夹具研究与过滤查询；AE_REJECT 仅在 require_called_ae=true 时开放并验证错误 Called AE Title 被 A-ASSOCIATE-RJ 拒绝。启用 TLS 时全部用例均通过实验 CA 证书建立 TLS 1.2+ 连接。"
+  },
+  {
+    "id": "dicom.runtime.state",
+    "section": "runtime",
+    "topic": "无落盘内存接收黑洞与非 PHI 夹具",
+    "text": "DICOM SCP 收到 C-STORE 后仅在内存中校验字节长度、计算 SHA-256 摘要并记录不含 PHI 的有界元信息（SOP Class/Instance UID、字节数与状态码），随后立即丢弃原始数据集，绝不写入磁盘。C-FIND 仅返回内置的 2 条合成非 PHI 夹具研究（PLAB-SYN-001 / PLAB-SYN-002）。"
+  },
+  {
+    "id": "dicom.verification.case.c_echo",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "C-ECHO 连通性校验",
+    "choice": {
+      "group": "case_labels",
+      "value": "C_ECHO"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "dicom.verification.case.c_store",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "C-STORE 存储与超限 0xA700 校验",
+    "choice": {
+      "group": "case_labels",
+      "value": "C_STORE"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "dicom.verification.case.c_find",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "C-FIND 研究目录查询",
+    "choice": {
+      "group": "case_labels",
+      "value": "C_FIND"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "dicom.verification.case.ae_reject",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "Called AE 不匹配拒绝",
+    "choice": {
+      "group": "case_labels",
+      "value": "AE_REJECT"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "dicom.verification.case.all",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "全量适用验证",
+    "choice": {
+      "group": "case_labels",
+      "value": "ALL"
+    },
+    "ui_only": true
+  }
+]
