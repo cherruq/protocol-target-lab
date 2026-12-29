@@ -22,7 +22,7 @@
 ## Security and Resource Bounds
 
 - **Privileged port boundary**: Control ports `< 1024` run with `--user 0:0 --cap-drop ALL --cap-add NET_BIND_SERVICE --ipc private` (never `--privileged`). Control ports `>= 1024` run as unprivileged `65532:65532` with `--cap-drop ALL --ipc private`.
-- **Isolated ephemeral storage & quotas**: Every start creates a fresh container-local temporary root directory seeded with deterministic read fixtures (`README.txt`, `sample.bin`, `pub/hello.txt`) and cleans it up on stop. Host directories are never mounted. When `allow_write` is enabled, uploads enforce `max_file_bytes`, total root byte quota, and maximum entry count, returning `552` and immediately removing partial files on violation.
+- **Isolated ephemeral storage & quotas**: Every start creates a fresh container-local temporary root directory seeded with deterministic read fixtures (`README.txt`, `sample.bin`, `pub/hello.txt`) and cleans it up on stop. Host directories are never mounted. When `allow_write` is enabled, uploads enforce `max_file_bytes`, total root byte quota, and maximum entry count: byte-quota violations (`max_file_bytes` or total root byte quota) return RFC 959 `552` and roll back/clean up partial writes (restoring pre-existing files to their prior size or unlinking newly created partials), while entry-count quota violations return `550` (`STOR` new file / `MKD`) or `450` (`STOU`).
 - **Credential redaction**: Configured passwords and `PASS` arguments are redacted from structured JSON logs, health probe invocations, UI summaries, and exported verification reports.
 
 ## Verification Cases

@@ -52,9 +52,30 @@ def connect_ftp(host: str, port: int, deadline: float) -> tuple[ftplib.FTP, str]
     return client, welcome
 
 
+def _drain_peer_fin(client: ftplib.FTP, timeout: float = 0.5) -> None:
+    """Wait briefly for the server's TCP FIN after QUIT so single-slot servers release ip_map."""
+    sock = getattr(client, "sock", None)
+    if sock is None:
+        return
+    try:
+        sock.settimeout(timeout)
+        while sock.recv(256):
+            pass
+    except OSError:
+        pass
+
+
+def quit_cleanly(client: ftplib.FTP) -> str:
+    """Send QUIT, wait for peer FIN before closing the local socket, and return the 221 reply."""
+    resp = client.voidcmd("QUIT")
+    _drain_peer_fin(client)
+    client.close()
+    return resp
+
+
 def close_quietly(client: ftplib.FTP) -> None:
     try:
-        client.quit()
+        quit_cleanly(client)
     except Exception:
         try:
             client.close()
@@ -112,7 +133,7 @@ def check_banner_login(
             syst_resp = client.sendcmd("SYST")
             pwd_resp = client.pwd()
             noop_resp = client.voidcmd("NOOP")
-            quit_resp = client.quit()
+            quit_resp = quit_cleanly(client)
         except Exception:
             close_quietly(client)
             raise
@@ -133,7 +154,7 @@ def check_banner_login(
                 if not anon_login.startswith("230"):
                     raise ValueError(f"anonymous login failed: {anon_login!r}")
                 anon_pwd = anon_client.pwd()
-                anon_quit = anon_client.quit()
+                anon_quit = quit_cleanly(anon_client)
                 summary["anonymous_login"] = anon_login[:120]
                 summary["anonymous_pwd"] = anon_pwd
                 summary["anonymous_quit"] = anon_quit[:120]
@@ -191,7 +212,7 @@ def check_list_retr(
             if sample_buf.getvalue() != FIXTURE_SAMPLE_BYTES:
                 raise ValueError("RETR sample.bin bytes did not match deterministic fixture")
 
-            client.quit()
+            quit_cleanly(client)
             return {
                 "nlst": nlst,
                 "list_count": len(list_lines),
@@ -257,7 +278,7 @@ def check_pasv_data(
             payload = b"".join(chunks)
             if payload != FIXTURE_README_BYTES:
                 raise ValueError("PASV data transfer bytes did not match README.txt fixture")
-            client.quit()
+            quit_cleanly(client)
             return {
                 "pasv_reply": pasv_reply[:160],
                 "advertised_ip": pasv_ip,
@@ -430,30 +451,32 @@ def check_write_roundtrip(
                 raise ValueError(
                     f"oversized upload ({oversized_len} bytes > max_file_bytes={max_file_bytes}) was accepted"
                 )
-
-            # Verify no partial oversized file remains (reconnect in case data error closed pipe).
-            verify_client, _ = connect_ftp(host, port, deadline)
-            try:
-                verify_client.login(username, password)
-                listing = verify_client.nlst()
-                if oversized_name in listing:
-                    raise ValueError(f"partial oversized upload {oversized_name!r} was not cleaned up")
-                verify_client.quit()
-            except Exception:
-                close_quietly(verify_client)
-                raise
-
-            return {
-                "filename": test_name,
-                "stored_bytes": len(payload),
-                "stor_reply": stor_resp[:120],
-                "dele_reply": dele_resp[:120],
-                "oversized_bytes": oversized_len,
-                "oversized_rejected_reply": oversized_reply[:160],
-                "partial_cleaned": True,
-            }
         finally:
+            # Always release the primary control slot before opening verify_client
+            # so max_connections=1 succeeds without hitting 421.
             close_quietly(client)
+
+        # Verify no partial oversized file remains (reconnect cleanly on a fresh slot).
+        verify_client, _ = connect_ftp(host, port, deadline)
+        try:
+            verify_client.login(username, password)
+            listing = verify_client.nlst()
+            if oversized_name in listing:
+                raise ValueError(f"partial oversized upload {oversized_name!r} was not cleaned up")
+            quit_cleanly(verify_client)
+        except Exception:
+            close_quietly(verify_client)
+            raise
+
+        return {
+            "filename": test_name,
+            "stored_bytes": len(payload),
+            "stor_reply": stor_resp[:120],
+            "dele_reply": dele_resp[:120],
+            "oversized_bytes": oversized_len,
+            "oversized_rejected_reply": oversized_reply[:160],
+            "partial_cleaned": True,
+        }
 
     return run_check(
         "WRITE_ROUNDTRIP",
@@ -480,7 +503,7 @@ def run_health(host: str, port: int, config: dict[str, object], deadline: float)
         noop_resp = client.voidcmd("NOOP")
         if not noop_resp.startswith("200"):
             raise ValueError(f"expected 200 NOOP reply, got: {noop_resp!r}")
-        quit_resp = client.quit()
+        quit_resp = quit_cleanly(client)
         return {
             "passed": True,
             "welcome": welcome[:160],

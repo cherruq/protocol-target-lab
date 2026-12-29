@@ -38,6 +38,7 @@ from ftp_config import (
 BOUNDED_TEXT_LEN = 128
 CONTROL_IDLE_TIMEOUT = 60
 DATA_IDLE_TIMEOUT = 30
+MIN_TOTAL_QUOTA_BYTES = 2 * 1024 * 1024
 MAX_TOTAL_QUOTA_CAP = 8 * 1024 * 1024
 POLL_SLICE_SECONDS = 0.25
 
@@ -122,6 +123,7 @@ class BoundedFile:
         *,
         name: str,
         root: str,
+        seeded_files: set[str],
         max_file_bytes: int,
         max_total_bytes: int,
         created_new: bool,
@@ -129,6 +131,7 @@ class BoundedFile:
         self._fd = fd
         self.name = name
         self._root = root
+        self._seeded_files = seeded_files
         self._max_file_bytes = max_file_bytes
         self._max_total_bytes = max_total_bytes
         self.created_new = created_new
@@ -137,6 +140,11 @@ class BoundedFile:
             self._size = os.fstat(fd.fileno()).st_size
         except OSError:
             self._size = 0
+        self._initial_size = self._size
+
+    @property
+    def initial_size(self) -> int:
+        return self._initial_size
 
     @property
     def closed(self) -> bool:
@@ -173,8 +181,39 @@ class BoundedFile:
                 self.quota_exceeded = True
                 raise OSError(errno.ENOSPC, "FTP isolated root quota exceeded")
         written = int(self._fd.write(data))
+        # Flush immediately so os.path.getsize() inside scan_root_usage() reflects exact
+        # bytes written on the next chunk and cannot overshoot max_total_bytes due to buffering.
+        self._fd.flush()
         self._size = max(self._size, pos + written)
         return written
+
+    def rollback(self) -> str:
+        """Undo an aborted/incomplete write without corrupting pre-existing files."""
+        real = os.path.realpath(self.name)
+        if not real.startswith(self._root + os.sep):
+            return "ignored"
+        if self.created_new:
+            if not self._fd.closed:
+                try:
+                    self._fd.close()
+                except OSError:
+                    pass
+            if real not in self._seeded_files:
+                try:
+                    os.unlink(real)
+                except OSError:
+                    pass
+                return "unlinked"
+            return "preserved"
+        # Pre-existing file (e.g. APPE or REST+STOR): restore exact pre-transfer length.
+        if not self._fd.closed:
+            self._fd.flush()
+            self._fd.truncate(self._initial_size)
+            self._fd.flush()
+        else:
+            os.truncate(real, self._initial_size)
+        self._size = self._initial_size
+        return "truncated"
 
     def close(self) -> None:
         self._fd.close()
@@ -205,7 +244,12 @@ class LabDTPHandler(DTPHandler):
         super().handle_error()
 
 
-def make_bounded_fs(max_file_bytes: int, max_total_bytes: int, max_entries: int) -> type[AbstractedFS]:
+def make_bounded_fs(
+    max_file_bytes: int,
+    max_total_bytes: int,
+    max_entries: int,
+    seeded_files: set[str],
+) -> type[AbstractedFS]:
     """Build an AbstractedFS subclass enforcing bounded upload sizes and entry counts."""
 
     class BoundedFS(AbstractedFS):
@@ -214,7 +258,7 @@ def make_bounded_fs(max_file_bytes: int, max_total_bytes: int, max_entries: int)
                 return
             entries, _ = scan_root_usage(self.root)
             if entries >= max_entries:
-                raise FilesystemError("Lab root entry quota exceeded.")
+                raise FilesystemError("Lab root entry quota exceeded")
 
         def open(self, filename: str, mode: str) -> Any:
             writing = any(flag in mode for flag in ("w", "a", "+", "x"))
@@ -223,28 +267,36 @@ def make_bounded_fs(max_file_bytes: int, max_total_bytes: int, max_entries: int)
             existed = os.path.exists(filename)
             self._check_entry_budget(filename)
             raw_fd = super().open(filename, mode)
-            return BoundedFile(
+            wrapped = BoundedFile(
                 raw_fd,
                 name=filename,
                 root=self.root,
+                seeded_files=seeded_files,
                 max_file_bytes=max_file_bytes,
                 max_total_bytes=max_total_bytes,
                 created_new=not existed,
             )
+            if self.cmd_channel is not None:
+                self.cmd_channel._last_write_file = wrapped
+            return wrapped
 
         def mkstemp(self, suffix: str = "", prefix: str = "", dir: str | None = None, mode: str = "wb") -> Any:
             entries, _ = scan_root_usage(self.root)
             if entries >= max_entries:
-                raise FilesystemError("Lab root entry quota exceeded.")
+                raise FilesystemError("Lab root entry quota exceeded")
             raw_fd = super().mkstemp(suffix=suffix, prefix=prefix, dir=dir, mode=mode)
-            return BoundedFile(
+            wrapped = BoundedFile(
                 raw_fd,
                 name=raw_fd.name,
                 root=self.root,
+                seeded_files=seeded_files,
                 max_file_bytes=max_file_bytes,
                 max_total_bytes=max_total_bytes,
                 created_new=True,
             )
+            if self.cmd_channel is not None:
+                self.cmd_channel._last_write_file = wrapped
+            return wrapped
 
         def mkdir(self, path: str) -> None:
             self._check_entry_budget(path)
@@ -260,7 +312,7 @@ def build_handler(
 ) -> type[FTPHandler]:
     """Configure an unmodified pyftpdlib FTPHandler subclass for this instance."""
     max_file_bytes = int(config["max_file_bytes"])  # type: ignore[arg-type]
-    max_total_bytes = min(MAX_TOTAL_QUOTA_CAP, max(max_file_bytes * 8, 2 * 1024 * 1024))
+    max_total_bytes = min(MAX_TOTAL_QUOTA_CAP, max(max_file_bytes * 8, MIN_TOTAL_QUOTA_BYTES))
 
     authorizer = LabAuthorizer()
     user_perm = "elradfmw" if bool(config["allow_write"]) else "elr"
@@ -280,7 +332,7 @@ def build_handler(
             msg_quit="Goodbye.",
         )
 
-    bounded_fs_cls = make_bounded_fs(max_file_bytes, max_total_bytes, MAX_ROOT_ENTRIES)
+    bounded_fs_cls = make_bounded_fs(max_file_bytes, max_total_bytes, MAX_ROOT_ENTRIES, seeded_files)
     passive_start = int(config["passive_port_start"])  # type: ignore[arg-type]
     passive_end = int(config["passive_port_end"])  # type: ignore[arg-type]
     masquerade = str(config["masquerade_address"]) or None
@@ -368,19 +420,34 @@ def build_handler(
         def on_logout(self, username: str) -> None:
             emit("logout", peer=self._peer(), user=bounded(username, 64))
 
+        def on_file_received(self, file: str) -> None:
+            self._last_write_file = None
+
         def on_incomplete_file_received(self, file: str) -> None:
-            # Clean up partial or quota-rejected uploaded files so container disk stays bounded.
+            # Roll back partial or quota-rejected writes: truncate pre-existing files (including
+            # seeded fixtures) back to their pre-transfer size, or unlink newly created partials.
             real = os.path.realpath(file)
-            if real not in seeded_files and real.startswith(root_dir + os.sep):
+            tracked = getattr(self, "_last_write_file", None)
+            self._last_write_file = None
+            action: str | None = None
+            if tracked is not None and os.path.realpath(tracked.name) == real:
+                try:
+                    action = tracked.rollback()
+                except OSError:
+                    action = None
+            elif real not in seeded_files and real.startswith(root_dir + os.sep):
                 try:
                     os.unlink(real)
+                    action = "unlinked"
                 except OSError:
-                    pass
+                    action = None
+            if action:
                 emit(
                     "upload_aborted_cleanup",
                     peer=self._peer(),
                     user=bounded(self.username or "", 64),
                     path=self._rel_path(real),
+                    action=action,
                 )
 
     LabFTPHandler.authorizer = authorizer

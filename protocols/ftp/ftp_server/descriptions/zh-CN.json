@@ -21,7 +21,7 @@
     "id": "ftp.configuration.limits",
     "section": "configuration",
     "topic": "并发会话与上传配额上限",
-    "text": "max_connections 限制同时活跃的 FTP 控制会话数（1～128，默认 32），超限连接将收到 421 拒绝；max_file_bytes 限制单次上传文件大小（1024～1048576 字节，默认 65536），同时施加容器临时根目录总容量与条目数配额，超限上传返回 552 并立即清理残余临时文件。"
+    "text": "max_connections 限制同时活跃的 FTP 控制会话数（1～128，默认 32），超限连接将收到 421 拒绝；max_file_bytes 限制单次上传文件大小（1024～1048576 字节，默认 65536），同时施加容器临时根目录总容量与条目数配额：字节配额超限（单文件或总容量）返回 552 并立即清理新增残余或回滚已有文件，条目数配额超限返回 550（新建 STOR/MKD）或 450（STOU）。"
   },
   {
     "id": "ftp.connection.endpoints",

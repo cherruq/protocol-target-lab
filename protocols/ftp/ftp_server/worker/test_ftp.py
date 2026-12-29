@@ -255,6 +255,149 @@ class FtpLoopbackTests(unittest.TestCase):
             health = ftp_client.execute("127.0.0.1", srv.port, "ALL", "ftp", srv.config, health=True)
             self.assertTrue(health["passed"], health)
 
+    def test_single_connection_limit_runs_all_and_write_roundtrip(self) -> None:
+        p_start, p_end = free_port_range(8)
+        cfg = base_config(
+            passive_port_start=p_start,
+            passive_port_end=p_end,
+            anonymous_enabled=True,
+            allow_write=True,
+            max_file_bytes=2048,
+            max_connections=1,
+        )
+        with RunningLoopbackServer(cfg) as srv:
+            report_all = ftp_client.execute("127.0.0.1", srv.port, "ALL", "ftp", srv.config)
+            self.assertTrue(report_all["passed"], report_all)
+
+            report_write = ftp_client.execute("127.0.0.1", srv.port, "WRITE_ROUNDTRIP", "ftp", srv.config)
+            self.assertTrue(report_write["passed"], report_write)
+
+            # Consecutive single-slot reconnect right after WRITE_ROUNDTRIP must also succeed.
+            health = ftp_client.execute("127.0.0.1", srv.port, "ALL", "ftp", srv.config, health=True)
+            self.assertTrue(health["passed"], health)
+
+    def test_aborted_appe_preserves_seeded_fixture_and_existing_user_file(self) -> None:
+        import ftplib
+        from ftp_config import FIXTURE_README_BYTES, FIXTURE_README_PATH
+
+        p_start, p_end = free_port_range(8)
+        cfg = base_config(
+            passive_port_start=p_start,
+            passive_port_end=p_end,
+            allow_write=True,
+            max_file_bytes=2048,
+        )
+        with RunningLoopbackServer(cfg) as srv:
+            client, _ = ftp_client.connect_ftp("127.0.0.1", srv.port, time.monotonic() + 5.0)
+            try:
+                client.login("labftp", "labpass-secret-value")
+                original_user_bytes = b"pre-existing-user-content\n" * 10
+                client.storbinary("STOR user-existing.txt", io.BytesIO(original_user_bytes))
+
+                # Multi-chunk oversized APPE against a pre-existing user file must fail with 552
+                # and roll back cleanly to original_user_bytes.
+                with self.assertRaises((ftplib.error_perm, OSError)):
+                    client.storbinary(
+                        "APPE user-existing.txt",
+                        io.BytesIO(b"Z" * 3072),
+                        blocksize=512,
+                    )
+            finally:
+                ftp_client.close_quietly(client)
+
+            # Reconnect to verify pre-existing user file is completely intact, then test APPE on README.txt.
+            verify, _ = ftp_client.connect_ftp("127.0.0.1", srv.port, time.monotonic() + 5.0)
+            try:
+                verify.login("labftp", "labpass-secret-value")
+                user_buf = io.BytesIO()
+                verify.retrbinary("RETR user-existing.txt", user_buf.write)
+                self.assertEqual(user_buf.getvalue(), original_user_bytes)
+
+                with self.assertRaises((ftplib.error_perm, OSError)):
+                    verify.storbinary(
+                        f"APPE {FIXTURE_README_PATH}",
+                        io.BytesIO(b"R" * 3072),
+                        blocksize=512,
+                    )
+            finally:
+                ftp_client.close_quietly(verify)
+
+            check_readme, _ = ftp_client.connect_ftp("127.0.0.1", srv.port, time.monotonic() + 5.0)
+            try:
+                check_readme.login("labftp", "labpass-secret-value")
+                readme_buf = io.BytesIO()
+                check_readme.retrbinary(f"RETR {FIXTURE_README_PATH}", readme_buf.write)
+                self.assertEqual(readme_buf.getvalue(), FIXTURE_README_BYTES)
+            finally:
+                ftp_client.close_quietly(check_readme)
+
+    def test_total_byte_quota_and_entry_count_quota_for_stou_and_mkd(self) -> None:
+        import ftplib
+
+        p_start, p_end = free_port_range(8)
+        cfg = base_config(
+            passive_port_start=p_start,
+            passive_port_end=p_end,
+            allow_write=True,
+            max_file_bytes=4096,
+        )
+        # Tight total quota (10 KiB) so small multi-chunk uploads deterministically hit 552
+        # without buffered-write overshoot, and tight entry cap (7 entries: 4 seeded + 3 new).
+        with (
+            patch.object(ftp_server, "MIN_TOTAL_QUOTA_BYTES", 0),
+            patch.object(ftp_server, "MAX_TOTAL_QUOTA_CAP", 10240),
+            patch.object(ftp_server, "MAX_ROOT_ENTRIES", 7),
+            RunningLoopbackServer(cfg) as srv,
+        ):
+            client, _ = ftp_client.connect_ftp("127.0.0.1", srv.port, time.monotonic() + 5.0)
+            try:
+                client.login("labftp", "labpass-secret-value")
+                # Two 4000-byte files fit inside 10240 bytes (plus ~361 bytes of fixtures).
+                client.storbinary("STOR fill-1.bin", io.BytesIO(b"A" * 4000), blocksize=512)
+                client.storbinary("STOR fill-2.bin", io.BytesIO(b"B" * 4000), blocksize=512)
+
+                # A third 3500-byte file stays under max_file_bytes (4096) but exceeds
+                # total root quota (10240); must be rejected with 552 and cleaned up.
+                reply = ""
+                try:
+                    client.storbinary("STOR fill-3.bin", io.BytesIO(b"C" * 3500), blocksize=512)
+                except ftplib.error_perm as exc:
+                    reply = str(exc)
+                except OSError:
+                    try:
+                        reply = client.voidresp()
+                    except ftplib.error_perm as perm_exc:
+                        reply = str(perm_exc)
+                self.assertTrue(reply.startswith("552"), f"expected 552 total quota error, got {reply!r}")
+            finally:
+                ftp_client.close_quietly(client)
+
+            # Verify partial fill-3.bin was cleaned up and exercise MKD + STOU entry-count quota (550).
+            client2, _ = ftp_client.connect_ftp("127.0.0.1", srv.port, time.monotonic() + 5.0)
+            try:
+                client2.login("labftp", "labpass-secret-value")
+                self.assertNotIn("fill-3.bin", client2.nlst())
+                # Current entries: README.txt, sample.bin, pub, pub/hello.txt, fill-1.bin, fill-2.bin = 6.
+                # Creating 1 directory reaches cap = 7.
+                client2.mkd("dir-ok")
+
+                # Next MKD must fail with 550.
+                with self.assertRaises(ftplib.error_perm) as mkd_ctx:
+                    client2.mkd("dir-over-quota")
+                self.assertTrue(str(mkd_ctx.exception).startswith("550"), str(mkd_ctx.exception))
+
+                # Next new-file STOR must fail with 550.
+                with self.assertRaises(ftplib.error_perm) as stor_ctx:
+                    client2.storbinary("STOR over-quota.txt", io.BytesIO(b"tiny"))
+                self.assertTrue(str(stor_ctx.exception).startswith("550"), str(stor_ctx.exception))
+
+                # Next STOU must fail with 450 (pyftpdlib's RFC 959/1123 STOU FilesystemError code).
+                with self.assertRaises(ftplib.error_temp) as stou_ctx:
+                    client2.storbinary("STOU", io.BytesIO(b"tiny"))
+                self.assertTrue(str(stou_ctx.exception).startswith("450"), str(stou_ctx.exception))
+            finally:
+                ftp_client.close_quietly(client2)
+
 
 if __name__ == "__main__":
     unittest.main()
