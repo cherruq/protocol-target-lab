@@ -167,27 +167,29 @@ export default function LldpWorkspace({
           <div className="instance-actions">
             <button
               type="button"
-              className="button primary"
+              className={running ? "button" : "button primary"}
               disabled={locked || running}
               onClick={() => onOperate("start")}
             >
-              {busy === "start" ? "正在提交启动…" : "启动"}
+              {busy === "start" ? "正在启动…" : "启动"}
             </button>
             <button
               type="button"
               className="button"
-              disabled={locked}
+              disabled={locked || instance.status === "stopped"}
               onClick={() => onOperate("stop")}
             >
-              停止
+              {busy === "stop" ? "正在停止…" : "停止"}
             </button>
             <button
               type="button"
-              className="button"
+              className={
+                running && pending && !dirty ? "button primary" : "button"
+              }
               disabled={locked}
               onClick={() => onOperate("restart")}
             >
-              {busy === "restart" ? "正在提交重启…" : "重启并应用"}
+              {busy === "restart" ? "正在重启…" : "重启并应用"}
             </button>
           </div>
           {dirty && <p className="field-help">启动和重启使用上次保存的配置。</p>}
@@ -220,7 +222,11 @@ export default function LldpWorkspace({
           )}
           <div className="form-footer">
             <p>保存后点击“重启并应用”使新 TLV、周期或 rx-only 模式生效于 lldpd。</p>
-            <button type="submit" className="button primary" disabled={locked}>
+            <button
+              type="submit"
+              className={dirty ? "button primary" : "button"}
+              disabled={locked}
+            >
               {busy === "save" ? "正在保存…" : "保存配置"}
             </button>
           </div>

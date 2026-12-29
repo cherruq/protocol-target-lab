@@ -198,13 +198,17 @@ export default function ClientTests({
   }
 
   return (
-    <section className="client-tests" aria-labelledby={`tests-${instance.id}`}>
-      <div className="client-test-heading">
-        <div>
-          <h3 id={`tests-${instance.id}`}>内置客户端测试</h3>
-          <p>{guideText("http.verification.clienttests.005")}</p>
-        </div>
+    <section
+      className="panel client-tests"
+      aria-labelledby={`tests-${instance.id}`}
+    >
+      <div className="panel-heading">
+        <h2 id={`tests-${instance.id}`}>内置客户端测试</h2>
       </div>
+      <div className="client-tests-body">
+        <p className="client-test-intro">
+          {guideText("http.verification.clienttests.005")}
+        </p>
       {hasUnappliedConfig && (
         <div className="test-config-notice">
           {guideText("http.verification.clienttests.006")}
@@ -430,6 +434,7 @@ export default function ClientTests({
           {guideText("http.verification.clienttests.018")}
         </p>
       ) : null}
+      </div>
     </section>
   );
 }

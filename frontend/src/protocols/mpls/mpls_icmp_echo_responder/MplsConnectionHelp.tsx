@@ -1,4 +1,4 @@
-import { useState } from "react";
+import CommandList from "../../../shared/CommandList";
 import { quoteShellCommand } from "./mpls-config.ts";
 
 export type MplsConnectionInfo = {
@@ -29,37 +29,16 @@ export default function MplsConnectionHelp({
   connection: MplsConnectionInfo | null;
   error: string;
 }) {
-  const [copied, setCopied] = useState("");
-
-  async function copyText(text: string, label: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(`已复制：${label}`);
-    } catch {
-      setCopied(`请手动复制：${label}`);
-    }
-  }
-
-  const commandRow = (argv: unknown, label: string) => {
+  const commandBlock = (argv: unknown, label: string) => {
     const text = quoteShellCommand(argv);
-    return (
-      <div className="mpls-command-row" key={label}>
-        {text ? (
-          <>
-            <code>{text}</code>
-            <button
-              type="button"
-              className="button"
-              onClick={() => void copyText(text, label)}
-            >
-              {label}
-            </button>
-          </>
-        ) : (
-          <p className="muted">当前命令模板不可用。</p>
-        )}
-      </div>
-    );
+    if (!text) {
+      return (
+        <p className="muted" key={label}>
+          {label}：当前命令模板不可用。
+        </p>
+      );
+    }
+    return <CommandList key={label} commands={[{ label, command: text }]} />;
   };
 
   const external = connection?.external_peer;
@@ -76,11 +55,6 @@ export default function MplsConnectionHelp({
         {error && (
           <p className="inline-error" role="alert">
             无法读取接入信息：{error}
-          </p>
-        )}
-        {copied && (
-          <p className="field-help" role="status">
-            {copied}
           </p>
         )}
         {!connection && !error && (
@@ -114,18 +88,7 @@ export default function MplsConnectionHelp({
             {connection.commands && connection.commands.length > 0 && (
               <>
                 <h3 className="mpls-section-subtitle">常用 CLI 命令</h3>
-                {connection.commands.map((cmd, idx) => (
-                  <div className="mpls-command-row" key={idx}>
-                    <code>{cmd}</code>
-                    <button
-                      type="button"
-                      className="button"
-                      onClick={() => void copyText(cmd, `CLI 命令 ${idx + 1}`)}
-                    >
-                      复制
-                    </button>
-                  </div>
-                ))}
+                <CommandList commands={connection.commands} />
               </>
             )}
 
@@ -145,8 +108,8 @@ export default function MplsConnectionHelp({
                     ))}
                   </ul>
                 ) : null}
-                {commandRow(external.observer_forward, "复制观察器转发命令")}
-                {commandRow(external.argv, "复制外部客户端命令")}
+                {commandBlock(external.observer_forward, "观察器转发命令")}
+                {commandBlock(external.argv, "外部客户端命令")}
                 {external.notes?.length ? (
                   <ul className="mpls-notes">
                     {external.notes.map((n, i) => (

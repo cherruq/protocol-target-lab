@@ -105,6 +105,10 @@
   margin-top: 8px;
   padding: 12px;
   background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font-size: 12px;
+  line-height: 1.6;
   max-height: 24rem;
   overflow: auto;
   white-space: pre-wrap;

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { invokeRole } from "../../../framework/role-api";
+import CommandList from "../../../shared/CommandList";
 import DnsConfigForm from "./DnsConfigForm";
 import DnsVerificationPanel from "./DnsVerificationPanel";
 import {
@@ -145,27 +146,29 @@ export default function DnsWorkspace({
           <div className="instance-actions">
             <button
               type="button"
-              className="button primary"
+              className={running ? "button" : "button primary"}
               disabled={locked || running}
               onClick={() => onOperate("start")}
             >
-              {busy === "start" ? "正在提交启动…" : "启动"}
+              {busy === "start" ? "正在启动…" : "启动"}
             </button>
             <button
               type="button"
               className="button"
-              disabled={locked}
+              disabled={locked || instance.status === "stopped"}
               onClick={() => onOperate("stop")}
             >
-              停止
+              {busy === "stop" ? "正在停止…" : "停止"}
             </button>
             <button
               type="button"
-              className="button"
+              className={
+                running && pending && !dirty ? "button primary" : "button"
+              }
               disabled={locked}
               onClick={() => onOperate("restart")}
             >
-              {busy === "restart" ? "正在提交重启…" : "重启并应用"}
+              {busy === "restart" ? "正在重启…" : "重启并应用"}
             </button>
           </div>
           {dirty && (
@@ -207,7 +210,11 @@ export default function DnsWorkspace({
           )}
           <div className="form-footer">
             <p>保存只修改草稿配置；显式启动或重启后应用新的监听与记录设置。</p>
-            <button type="submit" className="button primary" disabled={locked}>
+            <button
+              type="submit"
+              className={dirty ? "button primary" : "button"}
+              disabled={locked}
+            >
               {busy === "save" ? "正在保存…" : "保存配置"}
             </button>
           </div>
@@ -252,13 +259,7 @@ export default function DnsWorkspace({
                 </span>
               </p>
               {commands.length > 0 && (
-                <ul className="dns-commands">
-                  {commands.map((command) => (
-                    <li key={command}>
-                      <code>{command}</code>
-                    </li>
-                  ))}
-                </ul>
+                <CommandList commands={commands} />
               )}
               {connection.response_profile !== "legacy-fixtures" &&
                 connection.records.length > 0 && (

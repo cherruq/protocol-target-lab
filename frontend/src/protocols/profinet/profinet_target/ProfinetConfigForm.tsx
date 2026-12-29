@@ -137,7 +137,7 @@ export default function ProfinetConfigForm({
               "两个 PTCP macvlan 节点与 DCP、test_peer_mac 全部互异并始终并发。",
             )}
             <label htmlFor={`profinet-${node}-scenario`}>
-              Delay 响应场景（{node}.scenario.mode）
+              {`Delay 响应场景（${node}.scenario.mode）`}
               <select
                 id={`profinet-${node}-scenario`}
                 value={n.scenario.mode}

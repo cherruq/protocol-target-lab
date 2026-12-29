@@ -1,5 +1,5 @@
-import { useState } from "react";
 import { guideText } from "../../../framework/protocol-description.ts";
+import CommandList from "../../../shared/CommandList";
 import { boundedPreview, quoteShellCommand } from "./profinet-config.ts";
 
 export type ProfinetConnectionInfo = {
@@ -32,43 +32,16 @@ export default function ProfinetConnectionHelp({
   connection: ProfinetConnectionInfo | null;
   error: string;
 }) {
-  const [copiedKey, setCopiedKey] = useState("");
-  const [copyError, setCopyError] = useState("");
-
-  async function copy(text: string, key: string) {
-    setCopyError("");
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedKey(key);
-      window.setTimeout(() => {
-        setCopiedKey((current) => (current === key ? "" : current));
-      }, 1500);
-    } catch {
-      setCopyError("无法访问剪贴板，请手动选中命令复制。");
-    }
-  }
-
-  const commandRow = (argv: unknown, label: string, key: string) => {
+  const commandBlock = (argv: unknown, label: string, key: string) => {
     const quoted = quoteShellCommand(argv);
     if (!quoted) {
       return (
         <p key={key} className="field-help">
-          命令参数暂不可用，请核对管理服务状态。
+          {label}：命令参数暂不可用，请核对管理服务状态。
         </p>
       );
     }
-    return (
-      <div className="profinet-command-row" key={key}>
-        <code>{quoted}</code>
-        <button
-          type="button"
-          className="button"
-          onClick={() => void copy(quoted, key)}
-        >
-          {copiedKey === key ? "已复制" : label}
-        </button>
-      </div>
-    );
+    return <CommandList key={key} commands={[{ label, command: quoted }]} />;
   };
 
   const external = connection?.external_peer ?? null;
@@ -87,11 +60,6 @@ export default function ProfinetConnectionHelp({
         {error && (
           <div className="test-error" role="alert">
             无法读取接入信息：{error}
-          </div>
-        )}
-        {copyError && (
-          <div className="test-error" role="alert">
-            {copyError}
           </div>
         )}
 
@@ -120,7 +88,7 @@ export default function ProfinetConnectionHelp({
                 ))}
               </ul>
             ) : null}
-            {commandRow(external.argv, "复制外部验证命令", "external-peer")}
+            {commandBlock(external.argv, "外部验证命令", "external-peer")}
             {external.notes?.length ? (
               <ul className="profinet-notes">
                 {external.notes.map((item, idx) => (
@@ -135,7 +103,7 @@ export default function ProfinetConnectionHelp({
           <>
             <h3 className="profinet-section-subtitle">接入数据网段的外部协议工具模板</h3>
             {connection.tool_commands.map((item, idx) =>
-              commandRow(item.argv, `复制：${item.label}`, `tool-${idx}`),
+              commandBlock(item.argv, item.label, `tool-${idx}`),
             )}
           </>
         ) : null}
@@ -143,18 +111,7 @@ export default function ProfinetConnectionHelp({
         {connection?.commands?.length ? (
           <>
             <h3 className="profinet-section-subtitle">CLI 快捷命令</h3>
-            {connection.commands.map((cmd, idx) => (
-              <div className="profinet-command-row" key={`cli-${idx}`}>
-                <code>{cmd}</code>
-                <button
-                  type="button"
-                  className="button"
-                  onClick={() => void copy(cmd, `cli-${idx}`)}
-                >
-                  {copiedKey === `cli-${idx}` ? "已复制" : "复制"}
-                </button>
-              </div>
-            ))}
+            <CommandList commands={connection.commands} />
           </>
         ) : null}
 

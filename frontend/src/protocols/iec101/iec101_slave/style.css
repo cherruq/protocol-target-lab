@@ -66,23 +66,38 @@
   color: var(--text-secondary);
 }
 
+.iec101-channel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.iec101-channel-grid > label {
+  margin-bottom: 0;
+}
+
 .iec101-fixed-field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0;
   min-width: 0;
 }
 
 .iec101-fixed-label {
-  font-size: 13px;
+  font-size: 12px;
+  font-weight: 550;
   color: var(--text-secondary);
 }
 
 .iec101-fixed-field p {
-  margin: 0;
-  padding: 8px 10px;
+  margin: 8px 0 0;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  padding: 7px 10px;
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: 4px;
   background: var(--surface);
   font-size: 13px;
 }
@@ -142,28 +157,6 @@
   overflow-wrap: anywhere;
 }
 
-.iec101-commands {
-  list-style: none;
-  padding: 0;
-  margin: 12px 0 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.iec101-commands li {
-  background: var(--surface-subtle);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 8px 10px;
-}
-
-.iec101-commands code {
-  font-size: 12px;
-  color: var(--text-secondary);
-  overflow-wrap: anywhere;
-}
-
 .iec101-notes {
   margin: 12px 0 0;
   padding-left: 18px;
@@ -220,6 +213,7 @@
     padding: 15px 16px;
   }
 
+  .iec101-channel-grid,
   .iec101-workspace .field-row,
   .iec101-workspace .test-wire-grid {
     grid-template-columns: minmax(0, 1fr);

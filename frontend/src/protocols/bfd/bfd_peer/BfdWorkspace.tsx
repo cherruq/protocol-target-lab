@@ -33,7 +33,11 @@ export default function BfdWorkspace({
   const endpoint = bfdEndpointConfig(instance, disconnected);
   const running = instance.status === "running";
   const stopped = instance.status === "stopped";
-  const pending = running && instance.applied_config && !sameBfdConfig(instance.config, instance.applied_config);
+  const pending = Boolean(
+    running &&
+      instance.applied_config &&
+      !sameBfdConfig(instance.config, instance.applied_config),
+  );
   const configLabel = dirty ? "有未保存修改" : disconnected ? "生效状态待确认" : pending ? "已保存，待应用" :
     running && instance.applied_config ? "已生效" : stopped ? "已保存，启动后生效" :
       instance.status === "error" ? "已保存，应用状态异常" : "已保存，等待应用结果";
@@ -55,12 +59,29 @@ export default function BfdWorkspace({
               <div><dt>本地会话</dt><dd>{live ? bfdStateLabels[live.local_state] : stopped && !disconnected ? "未运行" : "待确认"}</dd></div>
             </dl>
             <div className="instance-actions">
-              <button type="button" className="button primary" disabled={locked || running} onClick={() => onOperate("start")}>
-                {busy === "start" ? "正在提交启动…" : dirty ? "按已保存配置启动 A 端" : "启动 A 端"}
+              <button
+                type="button"
+                className={running ? "button" : "button primary"}
+                disabled={locked || running}
+                onClick={() => onOperate("start")}
+              >
+                {busy === "start" ? "正在启动…" : dirty ? "按已保存配置启动 A 端" : "启动 A 端"}
               </button>
-              <button type="button" className="button" disabled={locked} onClick={() => onOperate("stop")}>停止 A 端</button>
-              <button type="button" className="button" disabled={locked} onClick={() => onOperate("restart")}>
-                {dirty ? "重启并应用已保存配置" : "重启并应用配置"}
+              <button
+                type="button"
+                className="button"
+                disabled={locked || stopped}
+                onClick={() => onOperate("stop")}
+              >
+                {busy === "stop" ? "正在停止…" : "停止 A 端"}
+              </button>
+              <button
+                type="button"
+                className={running && pending && !dirty ? "button primary" : "button"}
+                disabled={locked}
+                onClick={() => onOperate("restart")}
+              >
+                {busy === "restart" ? "正在重启…" : dirty ? "重启并应用已保存配置" : "重启并应用配置"}
               </button>
             </div>
             {dirty && <p className="field-help">启动和重启使用上次保存的配置。</p>}
@@ -104,7 +125,13 @@ export default function BfdWorkspace({
           </p>}
           <div className="form-footer">
             <p>启动或重启时应用已保存配置。</p>
-            <button type="submit" className="button primary" disabled={locked}>{busy === "save" ? "正在保存…" : "保存配置"}</button>
+            <button
+              type="submit"
+              className={dirty ? "button primary" : "button"}
+              disabled={locked}
+            >
+              {busy === "save" ? "正在保存…" : "保存配置"}
+            </button>
           </div>
         </form>
         {endpoint && <div className="applied-config"><h3>{endpoint.label}</h3><p>{bfdDescription(endpoint.config)}</p></div>}

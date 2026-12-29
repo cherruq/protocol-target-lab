@@ -341,9 +341,11 @@ export default function ArpClientWorkspace({
   return (
     <div className="arp-client-workspace" ref={fields}>
       <section className="panel arp-request-panel" aria-labelledby="arp-client-request">
+        <div className="panel-heading">
+          <h2 id="arp-client-request">请求参数</h2>
+        </div>
         <form noValidate onSubmit={(event) => event.preventDefault()}>
           <div className="arp-request-fields">
-            <h2 id="arp-client-request">请求参数</h2>
             <fieldset className="arp-form-group">
               <legend>请求选项</legend>
               <div className="arp-form-grid arp-request-options">
@@ -646,16 +648,20 @@ export default function ArpClientWorkspace({
         </form>
       </section>
 
-      <section className="panel arp-details" aria-label="请求结构">
-        <h2>请求结构</h2>
-        {form.request_scenario.mode === "short-arp" && (
-          <p>{guideText("arp_client.configuration.structure.short_arp")}</p>
-        )}
-        <p>{guideText("arp_client.configuration.structure.frame")}</p>
+      <section className="panel arp-details" aria-labelledby="arp-client-structure">
+        <div className="panel-heading">
+          <h2 id="arp-client-structure">请求结构</h2>
+        </div>
+        <div className="arp-details-body">
+          {form.request_scenario.mode === "short-arp" && (
+            <p>{guideText("arp_client.configuration.structure.short_arp")}</p>
+          )}
+          <p>{guideText("arp_client.configuration.structure.frame")}</p>
+        </div>
       </section>
 
       <section className="panel arp-details" aria-labelledby="arp-client-result">
-        <div className="arp-result-heading">
+        <div className="panel-heading">
           <h2 id="arp-client-result">请求结果</h2>
           {run && run.attempts.length > 0 && (
             <div className="arp-result-tools">
@@ -673,6 +679,7 @@ export default function ArpClientWorkspace({
             </div>
           )}
         </div>
+        <div className="arp-details-body">
         {run ? (
           <>
             <p role="status">
@@ -734,6 +741,7 @@ export default function ArpClientWorkspace({
             {state ? "发送请求后查看结果。" : "正在读取请求状态…"}
           </p>
         )}
+        </div>
       </section>
     </div>
   );
