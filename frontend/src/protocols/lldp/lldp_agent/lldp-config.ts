@@ -29,7 +29,7 @@ export const lldpCaseLabels: Record<string, string> = {
 
 const SYSTEM_NAME_RE = /^[A-Za-z0-9._-]{1,64}$/;
 const MAC_RE = /^[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}$/;
-const FORBIDDEN_TEXT_CHARS = /["'\\;$|&<>(){}`]/;
+const FORBIDDEN_TEXT_CHARS = /["'\\;$|&<>(){}`?]/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -84,7 +84,7 @@ function validateSafeAscii(value: string, label: string, maxLen: number): void {
     }
   }
   if (FORBIDDEN_TEXT_CHARS.test(value)) {
-    throw new Error(`${label}不能包含引号、反斜杠或 Shell 元字符。`);
+    throw new Error(`${label}不能包含引号、问号（?）、反斜杠或 Shell 元字符。`);
   }
 }
 

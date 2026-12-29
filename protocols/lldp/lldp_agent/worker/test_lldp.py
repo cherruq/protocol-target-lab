@@ -156,6 +156,14 @@ class TestLldpConfig(unittest.TestCase):
         self.assertEqual(validated["agent_mac"], "02:42:ac:11:88:cc")
         self.assertEqual(config_sha256(validated), config_sha256(validate_config(default_config())))
 
+        # Leading dash and spaces are permitted and forwarded safely via `--` in lldpcli.
+        dash_cfg = default_config()
+        dash_cfg["system_description"] = "-v leading dash with spaces"
+        dash_cfg["port_description"] = "--port-dash 0"
+        validated_dash = validate_config(dash_cfg)
+        self.assertEqual(validated_dash["system_description"], "-v leading dash with spaces")
+        self.assertEqual(validated_dash["port_description"], "--port-dash 0")
+
     def test_rejects_invalid_fields(self) -> None:
         base = default_config()
         invalid_cases = [
@@ -167,7 +175,10 @@ class TestLldpConfig(unittest.TestCase):
             {**base, "system_description": 'bad"quote'},
             {**base, "system_description": " leading"},
             {**base, "system_description": "semi;colon"},
+            {**base, "system_description": "?"},
+            {**base, "system_description": "help?token"},
             {**base, "port_description": "pipe|char"},
+            {**base, "port_description": "?"},
             {**base, "port_description": "a" * 65},
             {**base, "tx_interval": 0},
             {**base, "tx_interval": 301},
@@ -264,6 +275,36 @@ class TestLldpCliParsers(unittest.TestCase):
 
         # Empty neighbors
         self.assertEqual(parse_lldpcli_neighbors({"lldp": {}}), [])
+
+    def test_parse_unnamed_neighbor_omitting_system_name_tlv(self) -> None:
+        unnamed_json = {
+            "lldp": {
+                "interface": {
+                    "eth1": {
+                        "via": "LLDP",
+                        "age": "0 day, 00:00:03",
+                        "chassis": {
+                            "id": {"type": "mac", "value": "02:42:ac:11:88:ef"},
+                            "descr": "Unnamed Switch",
+                        },
+                        "port": {
+                            "id": {"type": "ifname", "value": "ge-0/0/1"},
+                            "descr": "Uplink 1",
+                            "ttl": "90",
+                        },
+                    }
+                }
+            }
+        }
+        neighbors = parse_lldpcli_neighbors(unnamed_json)
+        self.assertEqual(len(neighbors), 1)
+        self.assertIsNone(neighbors[0]["system_name"])
+        self.assertEqual(neighbors[0]["chassis_id_type"], "mac")
+        self.assertEqual(neighbors[0]["chassis_id"], "02:42:ac:11:88:ef")
+        self.assertEqual(neighbors[0]["system_description"], "Unnamed Switch")
+        self.assertEqual(neighbors[0]["port_id"], "ge-0/0/1")
+        self.assertEqual(neighbors[0]["port_description"], "Uplink 1")
+        self.assertEqual(neighbors[0]["ttl"], 90)
 
 
 if __name__ == "__main__":

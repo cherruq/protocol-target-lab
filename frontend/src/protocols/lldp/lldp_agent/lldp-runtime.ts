@@ -1,3 +1,5 @@
+import type { RuntimeEnvelope } from "../../../shared/runtime-status.ts";
+
 export type LldpInterface = {
   name: string;
   ifindex: number;
@@ -89,9 +91,19 @@ function asInterface(value: unknown): LldpInterface | null {
 }
 
 export function currentLldpRuntime(
-  value: unknown,
-  _containerId?: string | null,
+  envelope: RuntimeEnvelope<LldpRuntime> | null,
+  containerId: string | null,
 ): LldpRuntime | null {
+  if (
+    !(
+      envelope?.available === true &&
+      containerId !== null &&
+      envelope.source_container_id === containerId
+    )
+  ) {
+    return null;
+  }
+  const value = envelope.runtime;
   if (!isRecord(value)) return null;
   if (value.protocol !== "lldp" || value.schema_version !== 1) return null;
   if (

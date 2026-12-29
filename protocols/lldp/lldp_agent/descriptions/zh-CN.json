@@ -9,7 +9,7 @@
     "id": "lldp.configuration.schema",
     "section": "configuration",
     "topic": "必填参数与真实生效边界",
-    "text": "全部 8 个配置项均直接作用于 lldpd 运行实例并体现在真实线缆 TLV 与行为中，拒绝未知字段、null 与非法类型：system_name（1～64 字节字母/数字/._-）写入 System Name TLV=5；system_description（1～128 可打印 ASCII，禁止引号与 Shell 元字符）写入 System Description TLV=6；port_description（1～64 可打印 ASCII）写入 Port Description TLV=4；tx_interval（1～300 秒）与 tx_hold（2～10 倍）决定发包周期与 TTL（tx_interval × tx_hold，写入 TTL TLV=3）；receive_only 为 true 时切换 lldpd 至 rx-only 模式，仅学习邻居而不发送 LLDPDU；agent_mac 与 test_peer_mac 须为互异非零单播 MAC。"
+    "text": "全部 8 个配置项均直接作用于 lldpd 运行实例并体现在真实线缆 TLV 与行为中，拒绝未知字段、null 与非法类型：system_name（1～64 字节字母/数字/._-）写入 System Name TLV=5；system_description（1～128 可打印 ASCII，禁止引号、问号 ? 与 Shell 元字符）写入 System Description TLV=6；port_description（1～64 可打印 ASCII，禁止引号、问号 ? 与 Shell 元字符）写入 Port Description TLV=4；tx_interval（1～300 秒）与 tx_hold（2～10 倍）决定发包周期与 TTL（tx_interval × tx_hold，写入 TTL TLV=3）；receive_only 为 true 时切换 lldpd 至 rx-only 模式，仅学习邻居而不发送 LLDPDU；agent_mac 与 test_peer_mac 须为互异非零单播 MAC。"
   },
   {
     "id": "lldp.connection.access",

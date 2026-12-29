@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { guideText } from "../../../framework/protocol-description.ts";
 import type { LldpConfig } from "./lldp-config.ts";
 
@@ -11,25 +11,42 @@ export default function LldpConfigForm({
   onChange: (next: LldpConfig) => void;
   disabled: boolean;
 }) {
-  const [txIntervalText, setTxIntervalText] = useState(String(config.tx_interval));
-  const [txHoldText, setTxHoldText] = useState(String(config.tx_hold));
+  const [numericDrafts, setNumericDrafts] = useState<Record<string, string>>(
+    {},
+  );
 
-  useEffect(() => {
-    setTxIntervalText(String(config.tx_interval));
-  }, [config.tx_interval]);
+  function numericValue(key: "tx_interval" | "tx_hold"): string {
+    if (Object.hasOwn(numericDrafts, key)) return numericDrafts[key];
+    return Number.isInteger(config[key]) ? String(config[key]) : "";
+  }
 
-  useEffect(() => {
-    setTxHoldText(String(config.tx_hold));
-  }, [config.tx_hold]);
+  function onNumericChange(key: "tx_interval" | "tx_hold", raw: string) {
+    setNumericDrafts((prev) => ({ ...prev, [key]: raw }));
+    const trimmed = raw.trim();
+    if (/^-?\d+$/.test(trimmed)) {
+      onChange({ ...config, [key]: Number(trimmed) });
+    } else {
+      onChange({ ...config, [key]: Number.NaN });
+    }
+  }
 
-  const parsedInterval = Number.parseInt(txIntervalText, 10);
-  const parsedHold = Number.parseInt(txHoldText, 10);
+  function onNumericBlur(key: "tx_interval" | "tx_hold") {
+    setNumericDrafts((prev) => {
+      if (!Object.hasOwn(prev, key)) return prev;
+      const trimmed = prev[key].trim();
+      if (!/^-?\d+$/.test(trimmed)) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  }
+
   const previewTtl =
-    Number.isInteger(parsedInterval) &&
-    Number.isInteger(parsedHold) &&
-    parsedInterval > 0 &&
-    parsedHold > 0
-      ? parsedInterval * parsedHold
+    Number.isInteger(config.tx_interval) &&
+    config.tx_interval >= 1 &&
+    Number.isInteger(config.tx_hold) &&
+    config.tx_hold >= 2
+      ? config.tx_interval * config.tx_hold
       : null;
 
   return (
@@ -62,7 +79,7 @@ export default function LldpConfigForm({
                 onChange({ ...config, port_description: event.target.value })
               }
             />
-            <span className="field-help">1～64 字节可打印 ASCII，禁止引号与 Shell 元字符</span>
+            <span className="field-help">1～64 字节可打印 ASCII，禁止引号、? 与 Shell 元字符</span>
           </div>
         </div>
 
@@ -76,7 +93,7 @@ export default function LldpConfigForm({
               onChange({ ...config, system_description: event.target.value })
             }
           />
-          <span className="field-help">1～128 字节可打印 ASCII，禁止引号与 Shell 元字符</span>
+          <span className="field-help">1～128 字节可打印 ASCII，禁止引号、? 与 Shell 元字符</span>
         </div>
       </fieldset>
 
@@ -89,15 +106,11 @@ export default function LldpConfigForm({
               id="lldp-tx-interval"
               type="text"
               inputMode="numeric"
-              value={txIntervalText}
-              onChange={(event) => {
-                const raw = event.target.value;
-                setTxIntervalText(raw);
-                const parsed = /^-?\d+$/.test(raw.trim())
-                  ? Number.parseInt(raw.trim(), 10)
-                  : Number.NaN;
-                onChange({ ...config, tx_interval: parsed });
-              }}
+              value={numericValue("tx_interval")}
+              onChange={(event) =>
+                onNumericChange("tx_interval", event.target.value)
+              }
+              onBlur={() => onNumericBlur("tx_interval")}
             />
             <span className="field-help">整数范围 1～300 秒（默认 5 秒）</span>
           </div>
@@ -108,15 +121,11 @@ export default function LldpConfigForm({
               id="lldp-tx-hold"
               type="text"
               inputMode="numeric"
-              value={txHoldText}
-              onChange={(event) => {
-                const raw = event.target.value;
-                setTxHoldText(raw);
-                const parsed = /^-?\d+$/.test(raw.trim())
-                  ? Number.parseInt(raw.trim(), 10)
-                  : Number.NaN;
-                onChange({ ...config, tx_hold: parsed });
-              }}
+              value={numericValue("tx_hold")}
+              onChange={(event) =>
+                onNumericChange("tx_hold", event.target.value)
+              }
+              onBlur={() => onNumericBlur("tx_hold")}
             />
             <span className="field-help">
               整数范围 2～10 倍（当前通告 TTL：

@@ -20,7 +20,7 @@ pub const IMAGE_SCHEMAS: [&str; 3] = ["response", "client", "observer"];
 pub const EXECUTION_BUDGET_SECS: u64 = 60;
 pub const CLEANUP_BUDGET_SECS: u64 = 10;
 
-const FORBIDDEN_TEXT_CHARS: &[u8] = b"\"'\\;$|&<>(){}`";
+const FORBIDDEN_TEXT_CHARS: &[u8] = b"\"'\\;$|&<>(){}`?";
 
 pub fn image_schemas_match(labels: &Value) -> bool {
     IMAGE_SCHEMAS
@@ -241,6 +241,8 @@ mod tests {
         let updated = c
             .patch(json!({
                 "system_name": "edge-sw-01",
+                "system_description": "-v leading dash with spaces",
+                "port_description": "--port-dash 0",
                 "tx_interval": 10,
                 "tx_hold": 5,
                 "receive_only": true,
@@ -248,6 +250,8 @@ mod tests {
             }))
             .unwrap();
         assert_eq!(updated.agent_mac, "02:42:ac:11:88:aa");
+        assert_eq!(updated.system_description, "-v leading dash with spaces");
+        assert_eq!(updated.port_description, "--port-dash 0");
         assert_eq!(updated.expected_ttl(), 50);
 
         for bad in [
@@ -257,7 +261,10 @@ mod tests {
             json!({"system_name": "bad name"}),
             json!({"system_description": "bad\"quote"}),
             json!({"system_description": " leading"}),
+            json!({"system_description": "?"}),
+            json!({"system_description": "help?token"}),
             json!({"port_description": "semi;colon"}),
+            json!({"port_description": "?"}),
             json!({"tx_interval": 0}),
             json!({"tx_interval": 301}),
             json!({"tx_hold": 1}),

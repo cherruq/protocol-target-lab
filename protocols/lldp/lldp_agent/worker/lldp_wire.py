@@ -32,7 +32,7 @@ PORT_SUBTYPE_LOCAL = 7
 
 SYSTEM_NAME_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 MAC_RE = re.compile(r"^[0-9a-fA-F]{2}(:[0-9a-fA-F]{2}){5}$")
-FORBIDDEN_TEXT_CHARS = set("\"'\\;$|&<>(){}`")
+FORBIDDEN_TEXT_CHARS = set("\"'\\;$|&<>(){}`?")
 
 REQUIRED_CONFIG_KEYS = frozenset(
     {
@@ -426,12 +426,18 @@ def parse_lldpcli_neighbors(raw: Any) -> list[dict[str, Any]]:
             chassis_id = None
             sys_descr = None
             if isinstance(chassis_dict, dict):
-                for cname, cbody in chassis_dict.items():
-                    sys_name = cname
-                    if isinstance(cbody, dict):
-                        chassis_id_type, chassis_id = _extract_id(cbody.get("id"))
-                        sys_descr = cbody.get("descr")
-                    break
+                if "id" in chassis_dict and isinstance(chassis_dict["id"], dict):
+                    # IEEE 802.1AB allows neighbors to omit optional System Name (TLV 5);
+                    # lldpcli then emits the chassis object directly without a name wrapper.
+                    chassis_id_type, chassis_id = _extract_id(chassis_dict.get("id"))
+                    sys_descr = chassis_dict.get("descr")
+                else:
+                    for cname, cbody in chassis_dict.items():
+                        sys_name = cname
+                        if isinstance(cbody, dict):
+                            chassis_id_type, chassis_id = _extract_id(cbody.get("id"))
+                            sys_descr = cbody.get("descr")
+                        break
             port_dict = iface_body.get("port", {})
             port_id_type = None
             port_id = None

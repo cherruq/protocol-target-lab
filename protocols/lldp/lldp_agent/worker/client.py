@@ -121,10 +121,15 @@ def _find_neighbor(
 def _check_rx_advertisement(
     sock: socket.socket,
     config: dict[str, Any],
+    *,
+    peer_mac: str,
+    observer_host: str,
+    observer_port: int,
 ) -> tuple[dict[str, Any], int, int]:
     started = time.monotonic()
     agent_mac = config["agent_mac"]
     expected_ttl = config["tx_interval"] * config["tx_hold"]
+    tx_count = 0
     rx_count = 0
 
     if config["receive_only"]:
@@ -183,71 +188,129 @@ def _check_rx_advertisement(
             0,
         )
 
-    wait_budget = min(max(float(config["tx_interval"]) * 2.0 + 4.0, 8.0), 35.0)
-    deadline = started + wait_budget
+    use_fast_tx_trigger = config["tx_interval"] > 10
+    trigger_sys_name = f"plab-fasttx-{uuid.uuid4().hex[:6]}"
+    trigger_port_id = "peer-fasttx"
+    wait_budget = 10.0 if use_fast_tx_trigger else max(float(config["tx_interval"]) * 2.0 + 4.0, 8.0)
     matched_frame: dict[str, Any] | None = None
     last_mismatch: str | None = None
 
-    while time.monotonic() < deadline:
-        try:
-            frame, addr = sock.recvfrom(2048)
-        except socket.timeout:
-            continue
-        if len(addr) >= 3 and addr[2] == socket.PACKET_OUTGOING:
-            continue
-        try:
-            decoded = decode_ethernet_frame(frame)
-        except LldpWireError:
-            continue
-        if decoded["src_mac"] != agent_mac:
-            continue
-        rx_count += 1
-        matched_frame = decoded
-        mismatches: list[str] = []
-        if decoded["dst_mac"] != LLDP_NEAREST_BRIDGE_MAC:
-            mismatches.append(f"dst_mac={decoded['dst_mac']} != {LLDP_NEAREST_BRIDGE_MAC}")
-        if not decoded.get("chassis_id"):
-            mismatches.append("missing chassis_id")
-        if not decoded.get("port_id"):
-            mismatches.append("missing port_id")
-        if decoded["ttl"] != expected_ttl:
-            mismatches.append(f"ttl={decoded['ttl']} != {expected_ttl}")
-        if decoded["system_name"] != config["system_name"]:
-            mismatches.append(
-                f"system_name={decoded['system_name']!r} != {config['system_name']!r}"
+    try:
+        if use_fast_tx_trigger:
+            # For long tx_interval (> 10s, up to 300s), IEEE 802.1AB fast-TX (txFastInit)
+            # causes lldpd to transmit its configured LLDPDU immediately upon learning a
+            # new neighbor. Always send TTL=0 shutdown in finally so no temporary peer lingers.
+            trigger_frame = encode_ethernet_frame(
+                src_mac=peer_mac,
+                payload=encode_lldpdu(
+                    chassis_id=peer_mac,
+                    port_id=trigger_port_id,
+                    ttl=30,
+                    chassis_subtype=CHASSIS_SUBTYPE_MAC,
+                    port_subtype=PORT_SUBTYPE_IFNAME,
+                    system_name=trigger_sys_name,
+                    port_description="Fast-TX trigger port",
+                    system_description="IEEE 802.1AB fast-TX trigger",
+                ),
             )
-        if decoded["system_description"] != config["system_description"]:
-            mismatches.append(
-                f"system_description={decoded['system_description']!r} != {config['system_description']!r}"
+            sock.send(trigger_frame)
+            tx_count += 1
+
+        deadline = time.monotonic() + wait_budget
+        while time.monotonic() < deadline:
+            try:
+                frame, addr = sock.recvfrom(2048)
+            except socket.timeout:
+                continue
+            if len(addr) >= 3 and addr[2] == socket.PACKET_OUTGOING:
+                continue
+            try:
+                decoded = decode_ethernet_frame(frame)
+            except LldpWireError:
+                continue
+            if decoded["src_mac"] != agent_mac:
+                continue
+            rx_count += 1
+            matched_frame = decoded
+            mismatches: list[str] = []
+            if decoded["dst_mac"] != LLDP_NEAREST_BRIDGE_MAC:
+                mismatches.append(f"dst_mac={decoded['dst_mac']} != {LLDP_NEAREST_BRIDGE_MAC}")
+            if not decoded.get("chassis_id"):
+                mismatches.append("missing chassis_id")
+            if not decoded.get("port_id"):
+                mismatches.append("missing port_id")
+            if decoded["ttl"] != expected_ttl:
+                mismatches.append(f"ttl={decoded['ttl']} != {expected_ttl}")
+            if decoded["system_name"] != config["system_name"]:
+                mismatches.append(
+                    f"system_name={decoded['system_name']!r} != {config['system_name']!r}"
+                )
+            if decoded["system_description"] != config["system_description"]:
+                mismatches.append(
+                    f"system_description={decoded['system_description']!r} != {config['system_description']!r}"
+                )
+            if decoded["port_description"] != config["port_description"]:
+                mismatches.append(
+                    f"port_description={decoded['port_description']!r} != {config['port_description']!r}"
+                )
+            if not mismatches:
+                last_mismatch = None
+                break
+            last_mismatch = "; ".join(mismatches)
+    finally:
+        if use_fast_tx_trigger:
+            shutdown = build_shutdown_frame(
+                src_mac=peer_mac,
+                chassis_id=peer_mac,
+                port_id=trigger_port_id,
+                chassis_subtype=CHASSIS_SUBTYPE_MAC,
+                port_subtype=PORT_SUBTYPE_IFNAME,
             )
-        if decoded["port_description"] != config["port_description"]:
-            mismatches.append(
-                f"port_description={decoded['port_description']!r} != {config['port_description']!r}"
-            )
-        if not mismatches:
-            elapsed = round(time.monotonic() - started, 3)
-            return (
-                {
-                    "name": "RX_ADVERTISEMENT",
-                    "passed": True,
-                    "seconds": elapsed,
-                    "request": {
-                        "mode": "listen_agent_lldpdu",
-                        "expected_src_mac": agent_mac,
-                        "expected_dst_mac": LLDP_NEAREST_BRIDGE_MAC,
-                        "expected_ttl": expected_ttl,
-                        "expected_system_name": config["system_name"],
-                        "expected_system_description": config["system_description"],
-                        "expected_port_description": config["port_description"],
-                    },
-                    "response": decoded,
-                },
-                0,
-                rx_count,
-            )
-        last_mismatch = "; ".join(mismatches)
+            try:
+                sock.send(shutdown)
+                tx_count += 1
+            except OSError:
+                pass
+            clean_deadline = time.monotonic() + 4.0
+            while time.monotonic() < clean_deadline:
+                try:
+                    snap = _fetch_observer(observer_host, observer_port)
+                    if (
+                        _find_neighbor(
+                            snap.get("lldpd", {}).get("neighbors", []),
+                            system_name=trigger_sys_name,
+                            chassis_id=peer_mac,
+                            port_id=trigger_port_id,
+                        )
+                        is None
+                    ):
+                        break
+                except Exception:
+                    break
+                time.sleep(0.15)
 
     elapsed = round(time.monotonic() - started, 3)
+    if matched_frame is not None and last_mismatch is None:
+        return (
+            {
+                "name": "RX_ADVERTISEMENT",
+                "passed": True,
+                "seconds": elapsed,
+                "request": {
+                    "mode": "fast_tx_trigger_lldpdu" if use_fast_tx_trigger else "listen_agent_lldpdu",
+                    "expected_src_mac": agent_mac,
+                    "expected_dst_mac": LLDP_NEAREST_BRIDGE_MAC,
+                    "expected_ttl": expected_ttl,
+                    "expected_system_name": config["system_name"],
+                    "expected_system_description": config["system_description"],
+                    "expected_port_description": config["port_description"],
+                },
+                "response": matched_frame,
+            },
+            tx_count,
+            rx_count,
+        )
+
     error_msg = (
         f"received LLDPDU from {agent_mac} with mismatched TLVs: {last_mismatch}"
         if matched_frame is not None
@@ -260,13 +323,13 @@ def _check_rx_advertisement(
             "seconds": elapsed,
             "error": error_msg,
             "request": {
-                "mode": "listen_agent_lldpdu",
+                "mode": "fast_tx_trigger_lldpdu" if use_fast_tx_trigger else "listen_agent_lldpdu",
                 "expected_src_mac": agent_mac,
                 "expected_ttl": expected_ttl,
             },
             "response": matched_frame or {"received": False},
         },
-        0,
+        tx_count,
         rx_count,
     )
 
@@ -600,7 +663,13 @@ def main() -> int:
             )
             for case_name in selected:
                 if case_name == "RX_ADVERTISEMENT":
-                    chk, tx_n, rx_n = _check_rx_advertisement(sock, config)
+                    chk, tx_n, rx_n = _check_rx_advertisement(
+                        sock,
+                        config,
+                        peer_mac=actual_mac,
+                        observer_host=args.observer_host,
+                        observer_port=args.observer_port,
+                    )
                 elif case_name == "TX_NEIGHBOR_DISCOVERY":
                     chk, tx_n, rx_n = _check_tx_neighbor_discovery(
                         sock,

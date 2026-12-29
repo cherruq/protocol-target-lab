@@ -18,11 +18,15 @@
 }
 
 .lldp-panel-body,
-.lldp-form-body,
 .lldp-connection-body,
 .lldp-runtime-body,
 .lldp-tests-body {
   padding: 18px 20px 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lldp-form-body {
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -60,6 +64,10 @@
   color: var(--text-secondary);
 }
 
+.lldp-fieldset .field {
+  min-width: 0;
+}
+
 .lldp-checkbox {
   display: flex;
   align-items: flex-start;
@@ -71,8 +79,15 @@
 }
 
 .lldp-checkbox input {
-  margin-top: 3px;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  margin: 3px 0 0;
   flex: 0 0 auto;
+}
+
+.lldp-checkbox span {
+  min-width: 0;
 }
 
 .lldp-binding-note {
@@ -266,7 +281,6 @@
 
 @media (max-width: 650px) {
   .lldp-panel-body,
-  .lldp-form-body,
   .lldp-connection-body,
   .lldp-runtime-body,
   .lldp-tests-body {

@@ -44,11 +44,14 @@ MAX_EVENTS = 64
 MAX_RESPONSE_BYTES = 65536
 MAX_OBSERVER_CONCURRENCY = 8
 SIOCGIFADDR = 0x8915
+LOG_LOCK = threading.Lock()
 
 
 def log(event: str, **fields: Any) -> None:
     payload = {"ts": round(time.time(), 3), "event": event, **fields}
-    print(json.dumps(payload, ensure_ascii=False), flush=True)
+    line = json.dumps(payload, ensure_ascii=False)
+    with LOG_LOCK:
+        print(line, flush=True)
 
 
 def _read_sysfs_str(path: Path) -> str:
@@ -114,8 +117,14 @@ def discover_interfaces(agent_mac: str) -> tuple[dict[str, Any], dict[str, Any]]
     return mgmt_candidates[0], data_iface
 
 
-def run_lldpcli(*args: str, timeout: float = 3.0) -> str:
-    cmd = [LLDPCLI_BIN, "-u", CTL_SOCKET, *args]
+def run_lldpcli(*args: str, fmt: str | None = None, timeout: float = 3.0) -> str:
+    cmd = [LLDPCLI_BIN, "-u", CTL_SOCKET]
+    if fmt is not None:
+        cmd.extend(["-f", fmt])
+    # Terminate getopt parsing before subcommand tokens so description values
+    # starting with '-' (e.g. "-v ...") are never misinterpreted as lldpcli flags.
+    cmd.append("--")
+    cmd.extend(args)
     completed = subprocess.run(
         cmd,
         capture_output=True,
@@ -146,8 +155,6 @@ def configure_lldpd(config: dict[str, Any], data_iface_name: str) -> None:
     ]
     for args in commands:
         run_lldpcli(*args, timeout=4.0)
-    if not config["receive_only"]:
-        run_lldpcli("update", timeout=4.0)
 
 
 class TelemetryState:
@@ -255,10 +262,10 @@ class TelemetryState:
                 return True, self._cached_chassis, self._cached_neighbors
             try:
                 chassis_raw = json.loads(
-                    run_lldpcli("-f", "json", "show", "chassis", "details", timeout=2.0)
+                    run_lldpcli("show", "chassis", "details", fmt="json", timeout=2.0)
                 )
                 neighbors_raw = json.loads(
-                    run_lldpcli("-f", "json", "show", "neighbors", "details", timeout=2.0)
+                    run_lldpcli("show", "neighbors", "details", fmt="json", timeout=2.0)
                 )
             except (RuntimeError, subprocess.TimeoutExpired, json.JSONDecodeError):
                 return False, {}, []
@@ -310,15 +317,21 @@ class TelemetryState:
             }
 
 
+ETH_P_ALL = 0x0003
+LLDP_ETHERTYPE_BYTES = struct.pack("!H", LLDP_ETHERTYPE)
+
+
 def packet_sniffer_loop(
     data_iface_name: str,
     state: TelemetryState,
     stop_event: threading.Event,
     ready_event: threading.Event,
 ) -> None:
-    sock = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(LLDP_ETHERTYPE))
+    # Bind ETH_P_ALL (not ETH_P_LLDP) because Linux AF_PACKET only delivers
+    # PACKET_OUTGOING TX frames to ptype_all sockets; filter 0x88CC immediately.
+    sock = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(ETH_P_ALL))
     try:
-        sock.bind((data_iface_name, LLDP_ETHERTYPE))
+        sock.bind((data_iface_name, ETH_P_ALL))
         sock.settimeout(0.25)
         ready_event.set()
         while not stop_event.is_set():
@@ -330,6 +343,8 @@ def packet_sniffer_loop(
                 if stop_event.is_set():
                     break
                 raise
+            if len(frame) < 14 or frame[12:14] != LLDP_ETHERTYPE_BYTES:
+                continue
             pkttype = addr[2] if len(addr) >= 3 else 0
             direction = "tx" if pkttype == socket.PACKET_OUTGOING else "rx"
             try:
@@ -358,19 +373,71 @@ class BoundedObserverServer(ThreadingHTTPServer):
         self.semaphore = threading.BoundedSemaphore(MAX_OBSERVER_CONCURRENCY)
         super().__init__(server_address, ObserverHandler)
 
+    def process_request(self, request: Any, client_address: Any) -> None:
+        if not self.semaphore.acquire(blocking=False):
+            try:
+                request.settimeout(0.5)
+                payload = b'{"error":"observer busy"}'
+                request.sendall(
+                    b"HTTP/1.1 503 Service Unavailable\r\n"
+                    b"Content-Type: application/json; charset=utf-8\r\n"
+                    + f"Content-Length: {len(payload)}\r\n".encode("ascii")
+                    + b"Connection: close\r\n\r\n"
+                    + payload
+                )
+            except OSError:
+                pass
+            finally:
+                self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self.semaphore.release()
+            raise
+
+    def process_request_thread(self, request: Any, client_address: Any) -> None:
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.semaphore.release()
+
 
 class ObserverHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    timeout = 2.0
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
         return
 
-    def _send_json(self, status_code: int, body: dict[str, Any]) -> None:
+    def _encode_bounded_json(self, body: dict[str, Any]) -> bytes:
         raw = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        if len(raw) <= MAX_RESPONSE_BYTES:
+            return raw
+
+        trimmed = dict(body)
+        trimmed["recent_events"] = []
+        raw = json.dumps(trimmed, ensure_ascii=False).encode("utf-8")
+        if len(raw) <= MAX_RESPONSE_BYTES:
+            return raw
+
+        if isinstance(trimmed.get("lldpd"), dict):
+            lldpd_copy = dict(trimmed["lldpd"])
+            neighbors = list(lldpd_copy.get("neighbors", []))
+            lldpd_copy["neighbors_truncated"] = True
+            while len(raw) > MAX_RESPONSE_BYTES and neighbors:
+                neighbors = neighbors[: len(neighbors) // 2]
+                lldpd_copy["neighbors"] = neighbors
+                trimmed["lldpd"] = lldpd_copy
+                raw = json.dumps(trimmed, ensure_ascii=False).encode("utf-8")
         if len(raw) > MAX_RESPONSE_BYTES:
-            body = dict(body)
-            body["recent_events"] = []
-            raw = json.dumps(body, ensure_ascii=False).encode("utf-8")
+            trimmed["last_tx"] = None
+            trimmed["last_rx"] = None
+            raw = json.dumps(trimmed, ensure_ascii=False).encode("utf-8")
+        return raw
+
+    def _send_json(self, status_code: int, body: dict[str, Any]) -> None:
+        raw = self._encode_bounded_json(body)
         self.send_response(status_code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(raw)))
@@ -382,16 +449,10 @@ class ObserverHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         server = self.server
         assert isinstance(server, BoundedObserverServer)
-        if not server.semaphore.acquire(blocking=False):
-            self._send_json(503, {"error": "observer busy"})
+        if self.path != "/v1/status":
+            self._send_json(404, {"error": "not found"})
             return
-        try:
-            if self.path != "/v1/status":
-                self._send_json(404, {"error": "not found"})
-                return
-            self._send_json(200, server.state.snapshot(server.lldpd_proc))
-        finally:
-            server.semaphore.release()
+        self._send_json(200, server.state.snapshot(server.lldpd_proc))
 
     def do_POST(self) -> None:  # noqa: N802
         self._send_json(405, {"error": "read-only observer"})
@@ -469,18 +530,6 @@ def main() -> int:
     signal.signal(signal.SIGTERM, handle_signal)
     signal.signal(signal.SIGINT, handle_signal)
 
-    sniffer_ready = threading.Event()
-    sniffer_thread = threading.Thread(
-        target=packet_sniffer_loop,
-        args=(data_iface["name"], state, stop_event, sniffer_ready),
-        name="lldp-sniffer",
-        daemon=True,
-    )
-    sniffer_thread.start()
-    if not sniffer_ready.wait(timeout=3.0):
-        print("failed to bind AF_PACKET sniffer on data interface", file=sys.stderr, flush=True)
-        return 1
-
     lldpd_cmd = [
         LLDPD_BIN,
         "-d",
@@ -528,6 +577,7 @@ def main() -> int:
     stderr_thread.start()
 
     observer: BoundedObserverServer | None = None
+    sniffer_thread: threading.Thread | None = None
     try:
         # Wait for lldpd control socket to accept commands.
         deadline = time.monotonic() + 10.0
@@ -556,6 +606,23 @@ def main() -> int:
 
         configure_lldpd(config, data_iface["name"])
         state.lldpd_ready = True
+
+        # Start passive AF_PACKET sniffer only after lldpd configuration is applied so
+        # pre-configuration default frames never pollute TX counters or event history.
+        sniffer_ready = threading.Event()
+        sniffer_thread = threading.Thread(
+            target=packet_sniffer_loop,
+            args=(data_iface["name"], state, stop_event, sniffer_ready),
+            name="lldp-sniffer",
+            daemon=True,
+        )
+        sniffer_thread.start()
+        if not sniffer_ready.wait(timeout=3.0):
+            print("failed to bind AF_PACKET sniffer on data interface", file=sys.stderr, flush=True)
+            return 1
+
+        if not config["receive_only"]:
+            run_lldpcli("update", timeout=4.0)
 
         observer = BoundedObserverServer((mgmt_iface["ipv4"], OBSERVER_PORT), state, lldpd_proc)
         observer_thread = threading.Thread(
@@ -588,6 +655,12 @@ def main() -> int:
                     flush=True,
                 )
                 return 1
+            if not sniffer_thread.is_alive():
+                print("lldp passive AF_PACKET sniffer thread exited unexpectedly", file=sys.stderr, flush=True)
+                return 1
+            if not observer_thread.is_alive():
+                print("lldp management observer thread exited unexpectedly", file=sys.stderr, flush=True)
+                return 1
             stop_event.wait(0.15)
 
         log("lldp_stopping", lldpd_pid=lldpd_proc.pid)
@@ -604,7 +677,8 @@ def main() -> int:
             except subprocess.TimeoutExpired:
                 lldpd_proc.kill()
                 lldpd_proc.wait(timeout=2.0)
-        sniffer_thread.join(timeout=2.0)
+        if sniffer_thread is not None:
+            sniffer_thread.join(timeout=2.0)
         log("lldp_stopped")
 
 

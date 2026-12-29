@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import type { RuntimeEnvelope } from "../../../../shared/runtime-status.ts";
 import {
   isLldpConfig,
   lldpDefaults,
@@ -7,11 +8,22 @@ import {
   sameLldpConfig,
   validateLldpConfig,
 } from "../lldp-config.ts";
-import { currentLldpRuntime, lldpLocalReady } from "../lldp-runtime.ts";
+import {
+  currentLldpRuntime,
+  lldpLocalReady,
+  type LldpRuntime,
+} from "../lldp-runtime.ts";
 
-test("LLDP defaults pass strict validation and reject invalid fields", () => {
+test("LLDP defaults pass strict validation, accept leading dashes, and reject invalid fields", () => {
   assert.equal(isLldpConfig(lldpDefaults), true);
   assert.doesNotThrow(() => validateLldpConfig(lldpDefaults));
+  assert.doesNotThrow(() =>
+    validateLldpConfig({
+      ...lldpDefaults,
+      system_description: "-v leading dash with spaces",
+      port_description: "--port-dash 0",
+    }),
+  );
   assert.equal(
     sameLldpConfig(lldpDefaults, {
       ...lldpDefaults,
@@ -28,7 +40,13 @@ test("LLDP defaults pass strict validation and reject invalid fields", () => {
     validateLldpConfig({ ...lldpDefaults, system_description: 'bad"quote' }),
   );
   assert.throws(() =>
+    validateLldpConfig({ ...lldpDefaults, system_description: "?" }),
+  );
+  assert.throws(() =>
     validateLldpConfig({ ...lldpDefaults, port_description: "semi;colon" }),
+  );
+  assert.throws(() =>
+    validateLldpConfig({ ...lldpDefaults, port_description: "port?0" }),
   );
   assert.throws(() =>
     validateLldpConfig({ ...lldpDefaults, tx_interval: 0 }),
@@ -50,11 +68,9 @@ test("LLDP defaults pass strict validation and reject invalid fields", () => {
   );
 });
 
-test("LLDP runtime parser validates schema and readiness bounds", () => {
-  assert.equal(currentLldpRuntime(null), null);
-  assert.equal(currentLldpRuntime({ protocol: "profinet", schema_version: 1 }), null);
-
-  const sample = currentLldpRuntime({
+test("LLDP runtime parser unwraps RuntimeEnvelope, enforces container identity, and checks readiness", () => {
+  const cid = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  const runtimePayload: LldpRuntime = {
     schema_version: 1,
     protocol: "lldp",
     boot_id: "11111111-2222-3333-4444-555555555555",
@@ -102,9 +118,42 @@ test("LLDP runtime parser validates schema and readiness bounds", () => {
     last_tx: null,
     last_rx: null,
     recent_events: [],
-  });
+  };
 
+  const validEnvelope: RuntimeEnvelope<LldpRuntime> = {
+    available: true,
+    source_container_id: cid,
+    runtime: runtimePayload,
+    sample_age_ms: 15,
+  };
+
+  assert.equal(currentLldpRuntime(null, cid), null);
+  assert.equal(currentLldpRuntime(validEnvelope, null), null);
+  assert.equal(
+    currentLldpRuntime({ ...validEnvelope, available: false }, cid),
+    null,
+  );
+  assert.equal(
+    currentLldpRuntime(
+      { ...validEnvelope, source_container_id: "other-container" },
+      cid,
+    ),
+    null,
+  );
+  assert.equal(
+    currentLldpRuntime(
+      {
+        ...validEnvelope,
+        runtime: { ...runtimePayload, protocol: "profinet" } as unknown as LldpRuntime,
+      },
+      cid,
+    ),
+    null,
+  );
+
+  const sample = currentLldpRuntime(validEnvelope, cid);
   assert.ok(sample);
+  assert.equal(sample.lldpd.pid, 8);
   assert.equal(lldpLocalReady(sample, 150), true);
   assert.equal(lldpLocalReady(sample, 2500), false);
 });

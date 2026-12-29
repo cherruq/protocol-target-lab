@@ -36,7 +36,7 @@ All fields are required, validated strictly (`deny_unknown_fields`), and applied
 
 Runs inside a disposable same-image peer container attached to `management` and `data` (`test_peer_mac`):
 
-- `RX_ADVERTISEMENT`: Sniffs real `0x88CC` frames from `agent_mac` to `01:80:c2:00:00:0e` and verifies Chassis ID, Port ID, TTL (`tx_interval * tx_hold`), System Name, System Description, and Port Description; when `receive_only=true`, verifies zero transmitted frames during a bounded quiet window.
+- `RX_ADVERTISEMENT`: Sniffs real `0x88CC` frames from `agent_mac` to `01:80:c2:00:00:0e` and verifies Chassis ID, Port ID, TTL (`tx_interval * tx_hold`), System Name, System Description, and Port Description (for `tx_interval > 10s`, sends a short-lived IEEE 802.1AB fast-TX neighbor trigger and cleans it up with `TTL=0` in `finally` so long intervals up to `300s` verify promptly); when `receive_only=true`, verifies zero transmitted frames during a bounded quiet window.
 - `TX_NEIGHBOR_DISCOVERY`: Transmits a synthetic IEEE 802.1AB LLDPDU from `test_peer_mac`, verifies `lldpd` learns the neighbor via the management observer, and sends a `TTL=0` shutdown LLDPDU to flush the temporary neighbor cleanly.
 - `MALFORMED_RESILIENCE`: Sends a truncated/invalid `0x88CC` frame, verifies `lldpd` remains alive with the same PID and continues parsing subsequent valid LLDPDUs.
 - `ALL`: Runs all three checks sequentially.
