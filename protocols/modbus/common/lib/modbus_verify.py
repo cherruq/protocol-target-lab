@@ -135,22 +135,24 @@ async def check_health(
     host: str, port: int, framer_name: str, config: dict[str, object], deadline: float
 ) -> dict[str, object]:
     unit_id = int(config["unit_id"])  # type: ignore[arg-type]
-    seed = [int(v) for v in config["holding_register_seed"]]  # type: ignore[union-attr]
+    expected_ir0 = DEFAULT_INPUT_REGISTERS[0]
     response_mode = str(config["response_mode"])
     mode_exc = expected_mode_exception(response_mode)
 
+    # Probe read-only Input Register 0 (FC04) rather than writable Holding Register 0 (FC03)
+    # so health remains invariant after legitimate writes when allow_write=true.
     async def _run() -> dict[str, object]:
         async def _op(client: AsyncModbusTcpClient) -> dict[str, object]:
-            resp = await client.read_holding_registers(0, count=1, device_id=unit_id)
+            resp = await client.read_input_registers(0, count=1, device_id=unit_id)
             if mode_exc is not None:
                 if not resp.isError():
                     raise ValueError(
-                        f"health FC03 expected exception 0x{mode_exc:02X} under {response_mode}, got normal response"
+                        f"health FC04 expected exception 0x{mode_exc:02X} under {response_mode}, got normal response"
                     )
                 code = int(getattr(resp, "exception_code", -1))
                 if code != mode_exc:
                     raise ValueError(
-                        f"health FC03 expected exception 0x{mode_exc:02X}, got 0x{code:02X}"
+                        f"health FC04 expected exception 0x{mode_exc:02X}, got 0x{code:02X}"
                     )
                 return {
                     "framer": framer_name,
@@ -160,16 +162,16 @@ async def check_health(
                 }
             if resp.isError():
                 raise ValueError(
-                    f"health FC03 returned Modbus exception 0x{int(getattr(resp, 'exception_code', -1)):02X}"
+                    f"health FC04 returned Modbus exception 0x{int(getattr(resp, 'exception_code', -1)):02X}"
                 )
             regs = list(resp.registers)
-            if regs != [seed[0]]:
-                raise ValueError(f"health FC03 expected [{seed[0]}], got {regs}")
+            if regs != [expected_ir0]:
+                raise ValueError(f"health FC04 expected [{expected_ir0}], got {regs}")
             return {
                 "framer": framer_name,
                 "unit_id": unit_id,
                 "response_mode": response_mode,
-                "holding_register_0": regs[0],
+                "input_register_0": regs[0],
             }
 
         return await with_client(host, port, framer_name, deadline, _op)
@@ -177,7 +179,7 @@ async def check_health(
     return await run_check(
         f"HEALTH/{framer_name}",
         {
-            "function": "FC03",
+            "function": "FC04",
             "host": host,
             "port": port,
             "framer": framer_name,
@@ -378,41 +380,53 @@ async def check_write_roundtrip(
     seed = [int(v) for v in config["holding_register_seed"]]  # type: ignore[union-attr]
     checks: list[dict[str, object]] = []
 
+    # Read original ONCE before any mutation so retries never capture a mutated value,
+    # and run each PDU with its own timeout budget so slow RTU/ASCII frames cannot exhaust
+    # a single shared sub-second timeout. Always restore original in `finally` via a fresh
+    # connection if needed.
     async def _run_coil() -> dict[str, object]:
-        async def _op(client: AsyncModbusTcpClient) -> dict[str, object]:
-            before_resp = await client.read_coils(0, count=1, device_id=unit_id)
-            if before_resp.isError():
+        async def _read_coil(client: AsyncModbusTcpClient) -> bool:
+            resp = await client.read_coils(0, count=1, device_id=unit_id)
+            if resp.isError():
                 raise ValueError(
-                    f"pre-write FC01 failed: 0x{int(getattr(before_resp, 'exception_code', -1)):02X}"
+                    f"pre-write FC01 failed: 0x{int(getattr(resp, 'exception_code', -1)):02X}"
                 )
-            original = bool(before_resp.bits[0])
-            toggled = not original
-            try:
+            return bool(resp.bits[0])
+
+        original = await with_client(host, port, framer_name, deadline, _read_coil)
+        toggled = not original
+        mutated = False
+        try:
+            async def _write_coil(client: AsyncModbusTcpClient) -> None:
                 w = await client.write_coil(0, toggled, device_id=unit_id)
                 if w.isError():
                     raise ValueError(
                         f"FC05 write_coil failed: 0x{int(getattr(w, 'exception_code', -1)):02X}"
                     )
-                after = await client.read_coils(0, count=1, device_id=unit_id)
-                if after.isError() or bool(after.bits[0]) != toggled:
-                    raise ValueError(
-                        f"FC01 readback expected {toggled}, got {getattr(after, 'bits', None)}"
-                    )
-            finally:
-                restore = await client.write_coil(0, original, device_id=unit_id)
-                if restore.isError():
-                    raise ValueError("failed to restore original coil value")
-            verify_restored = await client.read_coils(0, count=1, device_id=unit_id)
-            if verify_restored.isError() or bool(verify_restored.bits[0]) != original:
-                raise ValueError("coil value was not restored to original state")
-            return {
-                "address": 0,
-                "original": original,
-                "written": toggled,
-                "restored": original,
-            }
 
-        return await with_client(host, port, framer_name, deadline, _op)
+            mutated = True
+            await with_client(host, port, framer_name, deadline, _write_coil)
+            after = await with_client(host, port, framer_name, deadline, _read_coil)
+            if after != toggled:
+                raise ValueError(f"FC01 readback expected {toggled}, got {after!r}")
+        finally:
+            if mutated:
+                async def _restore_coil(client: AsyncModbusTcpClient) -> None:
+                    restore = await client.write_coil(0, original, device_id=unit_id)
+                    if restore.isError():
+                        raise ValueError("failed to restore original coil value")
+
+                await with_client(host, port, framer_name, deadline, _restore_coil)
+
+        verify_restored = await with_client(host, port, framer_name, deadline, _read_coil)
+        if verify_restored != original:
+            raise ValueError("coil value was not restored to original state")
+        return {
+            "address": 0,
+            "original": original,
+            "written": toggled,
+            "restored": original,
+        }
 
     checks.append(
         await run_check(
@@ -423,43 +437,51 @@ async def check_write_roundtrip(
     )
 
     async def _run_register() -> dict[str, object]:
-        async def _op(client: AsyncModbusTcpClient) -> dict[str, object]:
-            before_resp = await client.read_holding_registers(0, count=1, device_id=unit_id)
-            if before_resp.isError():
+        async def _read_reg(client: AsyncModbusTcpClient) -> int:
+            resp = await client.read_holding_registers(0, count=1, device_id=unit_id)
+            if resp.isError():
                 raise ValueError(
-                    f"pre-write FC03 failed: 0x{int(getattr(before_resp, 'exception_code', -1)):02X}"
+                    f"pre-write FC03 failed: 0x{int(getattr(resp, 'exception_code', -1)):02X}"
                 )
-            original = int(before_resp.registers[0])
-            new_val = (original + 777) % 65536
-            if new_val == original:
-                new_val = (original + 1) % 65536
-            try:
+            return int(resp.registers[0])
+
+        original = await with_client(host, port, framer_name, deadline, _read_reg)
+        new_val = (original + 777) % 65536
+        if new_val == original:
+            new_val = (original + 1) % 65536
+        mutated = False
+        try:
+            async def _write_reg(client: AsyncModbusTcpClient) -> None:
                 w = await client.write_register(0, new_val, device_id=unit_id)
                 if w.isError():
                     raise ValueError(
                         f"FC06 write_register failed: 0x{int(getattr(w, 'exception_code', -1)):02X}"
                     )
-                after = await client.read_holding_registers(0, count=1, device_id=unit_id)
-                if after.isError() or int(after.registers[0]) != new_val:
-                    raise ValueError(
-                        f"FC03 readback expected {new_val}, got {getattr(after, 'registers', None)}"
-                    )
-            finally:
-                restore = await client.write_register(0, original, device_id=unit_id)
-                if restore.isError():
-                    raise ValueError("failed to restore original holding register value")
-            verify_restored = await client.read_holding_registers(0, count=1, device_id=unit_id)
-            if verify_restored.isError() or int(verify_restored.registers[0]) != original:
-                raise ValueError("holding register value was not restored to original state")
-            return {
-                "address": 0,
-                "seed_value": seed[0],
-                "original": original,
-                "written": new_val,
-                "restored": original,
-            }
 
-        return await with_client(host, port, framer_name, deadline, _op)
+            mutated = True
+            await with_client(host, port, framer_name, deadline, _write_reg)
+            after = await with_client(host, port, framer_name, deadline, _read_reg)
+            if after != new_val:
+                raise ValueError(f"FC03 readback expected {new_val}, got {after!r}")
+        finally:
+            if mutated:
+                async def _restore_reg(client: AsyncModbusTcpClient) -> None:
+                    restore = await client.write_register(0, original, device_id=unit_id)
+                    if restore.isError():
+                        raise ValueError("failed to restore original holding register value")
+
+                await with_client(host, port, framer_name, deadline, _restore_reg)
+
+        verify_restored = await with_client(host, port, framer_name, deadline, _read_reg)
+        if verify_restored != original:
+            raise ValueError("holding register value was not restored to original state")
+        return {
+            "address": 0,
+            "seed_value": seed[0],
+            "original": original,
+            "written": new_val,
+            "restored": original,
+        }
 
     checks.append(
         await run_check(

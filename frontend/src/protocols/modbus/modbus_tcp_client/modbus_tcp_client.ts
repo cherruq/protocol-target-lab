@@ -140,6 +140,23 @@ export function normalizeWriteValueForFunction(
       : 0;
 }
 
+export function prepareOutgoingForm(
+  form: RequestForm,
+  repeat: boolean,
+): RequestForm {
+  const readMode = isReadFunction(form.function_code);
+  return {
+    ...form,
+    count: repeat ? form.count : 1,
+    quantity: readMode ? form.quantity : 1,
+    // Only normalize unused write_value on read functions; active write functions
+    // must pass form.write_value unmodified so blank/NaN FC06 fails fast.
+    write_value: readMode
+      ? normalizeWriteValueForFunction(form.function_code, form.write_value)
+      : form.write_value,
+  };
+}
+
 export function validateForm(
   form: RequestForm,
   limits?: Limits,

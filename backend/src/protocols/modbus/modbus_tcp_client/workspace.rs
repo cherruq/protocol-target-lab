@@ -121,6 +121,12 @@ pub struct Workspace {
     image: String,
     #[cfg(test)]
     local_executor: bool,
+    #[cfg(test)]
+    local_closed: Arc<std::sync::atomic::AtomicUsize>,
+    #[cfg(test)]
+    local_force_removed: Arc<std::sync::atomic::AtomicUsize>,
+    #[cfg(test)]
+    local_fail_attempt: std::sync::atomic::AtomicBool,
     admission: Mutex<()>,
     state: Mutex<State>,
 }
@@ -128,24 +134,40 @@ pub struct Workspace {
 enum Executor {
     Container(Box<ContainerExecutor>),
     #[cfg(test)]
-    Local,
+    Local {
+        closed: Arc<std::sync::atomic::AtomicUsize>,
+        force_removed: Arc<std::sync::atomic::AtomicUsize>,
+        fail_attempt: bool,
+    },
 }
 
 impl Executor {
+    async fn close(self) {
+        match self {
+            Self::Container(container) => container.close().await,
+            #[cfg(test)]
+            Self::Local { closed, .. } => {
+                closed.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            }
+        }
+    }
+
     async fn force_remove(self) {
         match self {
             Self::Container(container) => container.force_remove().await,
             #[cfg(test)]
-            Self::Local => {}
+            Self::Local { force_removed, .. } => {
+                force_removed.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            }
         }
     }
 }
 
 struct ContainerExecutor {
     container_name: String,
-    _process: tokio::process::Child,
     input: tokio::process::ChildStdin,
     output: tokio::io::BufReader<tokio::process::ChildStdout>,
+    _process: tokio::process::Child,
 }
 
 const REQUEST_PURPOSE: &str = "io.protocol-target-lab.purpose=modbus-tcp-client-request";
@@ -247,9 +269,9 @@ impl ContainerExecutor {
         match startup {
             Ok(Ok(())) => Ok(Self {
                 container_name,
-                _process: process,
                 input,
                 output,
+                _process: process,
             }),
             Ok(Err(error)) => {
                 drop(input);
@@ -266,11 +288,30 @@ impl ContainerExecutor {
         }
     }
 
-    async fn force_remove(self) {
+    async fn close(mut self) {
+        use tokio::io::AsyncWriteExt;
+
+        let _ =
+            tokio::time::timeout(Duration::from_millis(500), self.input.write_all(b"quit\n")).await;
+        let _ = tokio::time::timeout(Duration::from_millis(500), self.input.shutdown()).await;
+        drop(self.input);
+        drop(self.output);
+        let exited_cleanly = tokio::time::timeout(Duration::from_secs(2), self._process.wait())
+            .await
+            .is_ok_and(|res| res.is_ok_and(|status| status.success()));
+        if !exited_cleanly {
+            let _ = self._process.kill().await;
+            let _ = self._process.wait().await;
+            let _ = crate::docker::cmd(&["rm", "-f", &self.container_name]).await;
+        }
+    }
+
+    async fn force_remove(mut self) {
         let name = self.container_name;
         drop(self.input);
         drop(self.output);
-        drop(self._process);
+        let _ = self._process.kill().await;
+        let _ = self._process.wait().await;
         let _ = crate::docker::cmd(&["rm", "-f", &name]).await;
     }
 
@@ -316,6 +357,12 @@ impl Workspace {
             image,
             #[cfg(test)]
             local_executor: false,
+            #[cfg(test)]
+            local_closed: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
+            #[cfg(test)]
+            local_force_removed: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
+            #[cfg(test)]
+            local_fail_attempt: std::sync::atomic::AtomicBool::new(false),
             admission: Mutex::new(()),
             state: Mutex::new(State {
                 last_form: loaded.ok().flatten(),
@@ -345,7 +392,13 @@ impl Workspace {
         };
         #[cfg(test)]
         if self.local_executor {
-            return Ok(Executor::Local);
+            return Ok(Executor::Local {
+                closed: self.local_closed.clone(),
+                force_removed: self.local_force_removed.clone(),
+                fail_attempt: self
+                    .local_fail_attempt
+                    .load(std::sync::atomic::Ordering::SeqCst),
+            });
         }
         clear_workers(&self.deployment)
             .await
@@ -445,10 +498,14 @@ impl Workspace {
             let dispatched = {
                 let mut state = self.state.lock().await;
                 let Some(run) = state.current.as_mut().filter(|r| r.generation == id) else {
+                    drop(state);
+                    executor.close().await;
                     return;
                 };
                 if run.status == Status::Stopping {
                     run.status = Status::Stopped;
+                    drop(state);
+                    executor.close().await;
                     return;
                 }
                 run.started += 1;
@@ -456,7 +513,7 @@ impl Workspace {
                 match &mut executor {
                     Executor::Container(container) => container.begin_attempt().await,
                     #[cfg(test)]
-                    Executor::Local => Ok(()),
+                    Executor::Local { .. } => Ok(()),
                 }
             };
             let attempt = match &mut executor {
@@ -465,18 +522,26 @@ impl Workspace {
                     Err(error) => Err(error),
                 },
                 #[cfg(test)]
-                Executor::Local => Ok(Attempt {
-                    responded: true,
-                    exception_code: None,
-                    exception_name: None,
-                    elapsed_ms: 2,
-                    values: vec![json!(100), json!(200)],
-                    error: None,
-                }),
+                Executor::Local { fail_attempt, .. } => {
+                    if *fail_attempt {
+                        Err(anyhow::anyhow!("simulated worker interruption"))
+                    } else {
+                        Ok(Attempt {
+                            responded: true,
+                            exception_code: None,
+                            exception_name: None,
+                            elapsed_ms: 2,
+                            values: vec![json!(100), json!(200)],
+                            error: None,
+                        })
+                    }
+                }
             };
             let changed = {
                 let mut state = self.state.lock().await;
                 let Some(run) = state.current.as_mut().filter(|r| r.generation == id) else {
+                    drop(state);
+                    executor.close().await;
                     return;
                 };
                 match attempt {
@@ -494,7 +559,11 @@ impl Workspace {
                                     .into(),
                             }),
                         });
-                        run.status = Status::Completed;
+                        run.status = if run.status == Status::Stopping {
+                            Status::Stopped
+                        } else {
+                            Status::Completed
+                        };
                         drop(state);
                         executor.force_remove().await;
                         return;
@@ -502,10 +571,14 @@ impl Workspace {
                 }
                 if run.status == Status::Stopping {
                     run.status = Status::Stopped;
+                    drop(state);
+                    executor.close().await;
                     return;
                 }
                 if run.started == run.count {
                     run.status = Status::Completed;
+                    drop(state);
+                    executor.close().await;
                     return;
                 }
                 run.changed.clone()
@@ -587,6 +660,34 @@ mod tests {
         })
         .await
         .unwrap();
+        // Both normal completion and explicit stop must close their executor cleanly.
+        assert_eq!(ws.local_closed.load(std::sync::atomic::Ordering::SeqCst), 2);
+        assert_eq!(
+            ws.local_force_removed
+                .load(std::sync::atomic::Ordering::SeqCst),
+            0
+        );
+
+        // Executor interruption must force_remove the container.
+        ws.local_fail_attempt
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        ws.submit(Form::default()).await.unwrap();
+        tokio::time::timeout(Duration::from_secs(2), async {
+            loop {
+                let s = ws.snapshot("s1").await;
+                if s["current"]["status"] == "completed" && s["current"]["failed"] == 1 {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .unwrap();
+        assert_eq!(
+            ws.local_force_removed
+                .load(std::sync::atomic::Ordering::SeqCst),
+            1
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

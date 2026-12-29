@@ -49,6 +49,7 @@ async def execute_once(form: dict[str, object]) -> dict[str, object]:
     timeout_s = max(0.2, int(form["timeout_ms"]) / 1000.0)  # type: ignore[arg-type]
 
     started = time.monotonic()
+    deadline = started + timeout_s
     client = AsyncModbusTcpClient(
         host,
         port=port,
@@ -73,6 +74,10 @@ async def execute_once(form: dict[str, object]) -> dict[str, object]:
                 },
             }
 
+        remaining_s = deadline - time.monotonic()
+        if remaining_s <= 0:
+            raise asyncio.TimeoutError()
+
         async def _call() -> Any:
             if fc == "fc01_read_coils":
                 return await client.read_coils(address, count=quantity, device_id=unit_id)
@@ -86,7 +91,7 @@ async def execute_once(form: dict[str, object]) -> dict[str, object]:
                 return await client.write_coil(address, bool(write_value), device_id=unit_id)
             return await client.write_register(address, int(write_value), device_id=unit_id)  # type: ignore[arg-type]
 
-        resp = await asyncio.wait_for(_call(), timeout=timeout_s)
+        resp = await asyncio.wait_for(_call(), timeout=remaining_s)
         elapsed_ms = int(round((time.monotonic() - started) * 1000))
 
         if resp.isError():

@@ -8,6 +8,7 @@ import {
   MODBUS_FUNCTIONS,
   modbusFunctionLabels,
   normalizeWriteValueForFunction,
+  prepareOutgoingForm,
   validateForm,
   type ModbusFunctionCode,
   type RequestForm,
@@ -137,15 +138,7 @@ export default function ModbusTcpClientWorkspace({
 
   async function send(repeat: boolean) {
     if (submitting.current || unavailable || busy || active || !state) return;
-    const outgoing: RequestForm = {
-      ...form,
-      count: repeat ? form.count : 1,
-      quantity: isReadFunction(form.function_code) ? form.quantity : 1,
-      write_value: normalizeWriteValueForFunction(
-        form.function_code,
-        form.write_value,
-      ),
-    };
+    const outgoing = prepareOutgoingForm(form, repeat);
     const inputError = validateForm(outgoing, state.limits);
     if (inputError) {
       setError(inputError);

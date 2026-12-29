@@ -26,7 +26,10 @@ if _WHEELS:
     if _EXTRACT_DIR not in sys.path:
         sys.path.insert(0, _EXTRACT_DIR)
 
-from modbus_config import validate_server_config
+from pymodbus import FramerType
+from pymodbus.client import AsyncModbusTcpClient
+
+from modbus_config import DEFAULT_COILS, validate_server_config
 from modbus_server_core import serve_async
 from modbus_verify import run_verification
 
@@ -142,6 +145,151 @@ class ModbusTcpLoopbackTests(unittest.TestCase):
                 self.assertTrue(all(c["passed"] for c in health), health)
                 checks = self._run_suite(cfg, "ALL")
                 self.assertTrue(all(c["passed"] for c in checks), checks)
+
+    def test_wrong_unit_id_isolated_and_all_write_fcs_blocked_when_readonly(self) -> None:
+        cfg = validate_server_config(
+            base_config(unit_id=5, allow_write=False, holding_register_seed=[100, 200, 300, 400])
+        )
+
+        async def _inner() -> None:
+            stop = asyncio.Event()
+            ready_port: asyncio.Future[int] = asyncio.get_running_loop().create_future()
+
+            def on_ready(port: int) -> None:
+                if not ready_port.done():
+                    ready_port.set_result(port)
+
+            server_task = asyncio.create_task(
+                serve_async(
+                    cfg,
+                    framer_name="socket",
+                    transport_label="Modbus TCP (MBAP)",
+                    bind_port=0,
+                    ready_callback=on_ready,
+                    stop_event=stop,
+                    install_signals=False,
+                )
+            )
+            try:
+                port = await asyncio.wait_for(ready_port, timeout=5.0)
+                client = AsyncModbusTcpClient(
+                    "127.0.0.1",
+                    port=port,
+                    framer=FramerType.SOCKET,
+                    timeout=2.0,
+                    retries=0,
+                    reconnect_delay=0,
+                )
+                self.assertTrue(await client.connect())
+                try:
+                    # 1. Wrong unit_id must NOT succeed against the configured device.
+                    wrong_unit = await client.read_holding_registers(0, count=2, device_id=6)
+                    self.assertTrue(wrong_unit.isError())
+                    self.assertEqual(getattr(wrong_unit, "exception_code", None), 11)
+
+                    # 2. All write function codes (FC05/06/15/16/22/23) must return 0x01.
+                    write_calls = [
+                        ("FC05", client.write_coil(0, False, device_id=5)),
+                        ("FC06", client.write_register(0, 999, device_id=5)),
+                        ("FC15", client.write_coils(0, [False, True], device_id=5)),
+                        ("FC16", client.write_registers(0, [999, 888], device_id=5)),
+                        (
+                            "FC22",
+                            client.mask_write_register(
+                                address=0, and_mask=0xFFFF, or_mask=0x0001, device_id=5
+                            ),
+                        ),
+                        (
+                            "FC23",
+                            client.readwrite_registers(
+                                read_address=0,
+                                read_count=2,
+                                write_address=0,
+                                values=[999, 888],
+                                device_id=5,
+                            ),
+                        ),
+                    ]
+                    for label, coro in write_calls:
+                        resp = await coro
+                        self.assertTrue(resp.isError(), f"{label} succeeded unexpectedly")
+                        self.assertEqual(
+                            getattr(resp, "exception_code", None),
+                            1,
+                            f"{label} returned unexpected exception",
+                        )
+
+                    # Confirm registers and coils were NOT modified.
+                    regs = await client.read_holding_registers(0, count=4, device_id=5)
+                    self.assertFalse(regs.isError())
+                    self.assertEqual(list(regs.registers), [100, 200, 300, 400])
+                    coils = await client.read_coils(0, count=8, device_id=5)
+                    self.assertFalse(coils.isError())
+                    self.assertEqual(list(coils.bits[:8]), list(DEFAULT_COILS[:8]))
+                finally:
+                    client.close()
+            finally:
+                stop.set()
+                await asyncio.wait_for(server_task, timeout=5.0)
+
+        asyncio.run(_inner())
+
+    def test_health_remains_valid_after_holding_register_write(self) -> None:
+        cfg = validate_server_config(
+            base_config(unit_id=3, allow_write=True, holding_register_seed=[100, 200])
+        )
+
+        async def _inner() -> None:
+            stop = asyncio.Event()
+            ready_port: asyncio.Future[int] = asyncio.get_running_loop().create_future()
+
+            def on_ready(port: int) -> None:
+                if not ready_port.done():
+                    ready_port.set_result(port)
+
+            server_task = asyncio.create_task(
+                serve_async(
+                    cfg,
+                    framer_name="socket",
+                    transport_label="Modbus TCP (MBAP)",
+                    bind_port=0,
+                    ready_callback=on_ready,
+                    stop_event=stop,
+                    install_signals=False,
+                )
+            )
+            try:
+                port = await asyncio.wait_for(ready_port, timeout=5.0)
+                client = AsyncModbusTcpClient(
+                    "127.0.0.1",
+                    port=port,
+                    framer=FramerType.SOCKET,
+                    timeout=2.0,
+                    retries=0,
+                    reconnect_delay=0,
+                )
+                self.assertTrue(await client.connect())
+                try:
+                    w = await client.write_register(0, 54321, device_id=3)
+                    self.assertFalse(w.isError())
+                finally:
+                    client.close()
+                health = await run_verification(
+                    host="127.0.0.1",
+                    port=port,
+                    framer_name="socket",
+                    method="ALL",
+                    config=cfg,
+                    health=True,
+                    deadline=time.monotonic() + 10.0,
+                )
+                self.assertTrue(all(c["passed"] for c in health), health)
+                self.assertEqual(health[0]["request"]["function"], "FC04")
+            finally:
+                stop.set()
+                await asyncio.wait_for(server_task, timeout=5.0)
+
+        asyncio.run(_inner())
 
 
 if __name__ == "__main__":

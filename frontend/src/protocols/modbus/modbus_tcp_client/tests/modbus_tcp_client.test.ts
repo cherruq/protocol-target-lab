@@ -4,6 +4,7 @@ import {
   formatValues,
   initialForm,
   normalizeWriteValueForFunction,
+  prepareOutgoingForm,
   validateForm,
 } from "../modbus_tcp_client.ts";
 
@@ -61,7 +62,36 @@ test("modbus_tcp_client rejects out-of-range and mismatched inputs", () => {
       function_code: "fc06_write_single_register" as const,
       write_value: true,
     },
+    {
+      ...initialForm,
+      function_code: "fc06_write_single_register" as const,
+      write_value: Number.NaN,
+    },
   ]) {
     assert.notEqual(validateForm(bad), null);
   }
+});
+
+test("prepareOutgoingForm preserves blank/NaN write_value on FC06 so validation fails fast", () => {
+  const blankFc06 = {
+    ...initialForm,
+    function_code: "fc06_write_single_register" as const,
+    write_value: Number.NaN,
+  };
+  const outgoing = prepareOutgoingForm(blankFc06, false);
+  assert.ok(Number.isNaN(outgoing.write_value));
+  assert.equal(
+    validateForm(outgoing),
+    "FC06 写单个寄存器的写入值必须是 0 到 65535 之间的整数。",
+  );
+
+  // Unused NaN write_value on a read function is still normalized safely.
+  const readWithStaleNan = {
+    ...initialForm,
+    function_code: "fc03_read_holding_registers" as const,
+    write_value: Number.NaN,
+  };
+  const readOutgoing = prepareOutgoingForm(readWithStaleNan, false);
+  assert.equal(readOutgoing.write_value, 0);
+  assert.equal(validateForm(readOutgoing), null);
 });
