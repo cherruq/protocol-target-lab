@@ -190,6 +190,61 @@ class PopServerTests(unittest.TestCase):
             self.assertFalse(report["passed"])
             self.assertNotIn("labpass-secret", buf.getvalue())
 
+    def test_write_roundtrip_aborts_without_quit_if_failure_between_dele_and_rset(self) -> None:
+        class _FakePop3:
+            def __init__(self, _host: str, _port: int, timeout: float = 5.0) -> None:
+                self.sock = object()
+                self.stat_calls = 0
+                self.quit_called = False
+                self.close_called = False
+
+            def user(self, _u: str) -> bytes:
+                return b"+OK"
+
+            def pass_(self, _p: str) -> bytes:
+                return b"+OK"
+
+            def stat(self) -> tuple[int, int]:
+                self.stat_calls += 1
+                if self.stat_calls == 1:
+                    return (2, 744)
+                raise RuntimeError("simulated mid-transaction failure after DELE")
+
+            def dele(self, _which: int) -> bytes:
+                return b"+OK Marked to be deleted."
+
+            def rset(self) -> bytes:
+                return b"+OK"
+
+            def quit(self) -> bytes:
+                self.quit_called = True
+                return b"+OK Logging out."
+
+            def close(self) -> None:
+                self.close_called = True
+
+        instances: list[_FakePop3] = []
+
+        def _factory(host: str, port: int, timeout: float = 5.0) -> _FakePop3:
+            inst = _FakePop3(host, port, timeout=timeout)
+            instances.append(inst)
+            return inst
+
+        import time
+
+        with mock.patch.object(mail_verify.poplib, "POP3", side_effect=_factory):
+            result = mail_verify.pop3_check_write_roundtrip(
+                "127.0.0.1",
+                11110,
+                base_pop3_config(allow_mailbox_write=True),
+                time.monotonic() + 10.0,
+            )
+
+        self.assertFalse(result["passed"])
+        self.assertEqual(len(instances), 1)
+        self.assertTrue(instances[0].close_called)
+        self.assertFalse(instances[0].quit_called)
+
 
 if __name__ == "__main__":
     unittest.main()

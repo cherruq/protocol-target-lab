@@ -543,6 +543,8 @@ def pop3_check_write_roundtrip(
     def _run() -> dict[str, object]:
         def _once() -> dict[str, object]:
             conn = poplib.POP3(host, port, timeout=remaining(deadline))
+            deleted = False
+            reset = False
             try:
                 conn.user(username)
                 conn.pass_(password)
@@ -550,6 +552,7 @@ def pop3_check_write_roundtrip(
                 if before_count != 2:
                     raise ValueError(f"expected 2 messages before DELE, got {before_count}")
                 dele_reply = _decode(conn.dele(1))
+                deleted = True
                 if not dele_reply.startswith("+OK"):
                     raise ValueError(f"DELE 1 did not return +OK: {dele_reply!r}")
                 mid_count, _ = conn.stat()
@@ -558,6 +561,7 @@ def pop3_check_write_roundtrip(
                 rset_reply = _decode(conn.rset())
                 if not rset_reply.startswith("+OK"):
                     raise ValueError(f"RSET did not return +OK: {rset_reply!r}")
+                reset = True
                 restored_count, _ = conn.stat()
                 if restored_count != 2:
                     raise ValueError(f"expected STAT=2 after RSET, got {restored_count}")
@@ -570,7 +574,17 @@ def pop3_check_write_roundtrip(
                     "rset_reply": rset_reply[:128],
                 }
             finally:
-                _pop3_close(conn)
+                # RFC 1939: disconnecting WITHOUT sending QUIT aborts the transaction and rolls
+                # back any marked DELE; sending QUIT after DELE without a successful RSET would
+                # enter UPDATE state and permanently delete seeded fixture message 1. Do NOT
+                # replace this guard with an unconditional `_pop3_close(conn)`.
+                if deleted and not reset:
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
+                else:
+                    _pop3_close(conn)
 
         return _with_single_conn_retry(config, deadline, _once)
 
