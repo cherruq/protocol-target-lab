@@ -11,7 +11,7 @@ DOVECOT_VERSION = "2.3.21.1"
 MAX_CONNECTIONS = 128
 MAX_CREDENTIAL_LEN = 64
 DEFAULT_WORKDIR = "/tmp/plab-mail"
-USERNAME_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+USERNAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 CONFIG_KEYS = frozenset(
     {
@@ -83,7 +83,7 @@ def validate_config(raw: Any, profile: str) -> dict[str, Any]:
     username = raw["username"]
     if not valid_username(username):
         raise ValueError(
-            "config.username: must be 1..64 characters matching ^[A-Za-z0-9._-]{1,64}$"
+            "config.username: must be 1..64 characters matching ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
         )
     password = raw["password"]
     if not valid_password(password):

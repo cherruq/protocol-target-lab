@@ -37,6 +37,13 @@ pub fn prepare(
 ) -> Result<()> {
     let parsed = MethodPathRequest::parse(&run.request)?;
     args.extend([
+        "--cap-drop".into(),
+        "ALL".into(),
+        "--ipc".into(),
+        "private".into(),
+        "--read-only".into(),
+        "--user".into(),
+        "65532:65532".into(),
         "--entrypoint".into(),
         "python3".into(),
         image.into(),

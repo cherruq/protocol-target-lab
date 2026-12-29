@@ -8,6 +8,7 @@ import pwd
 import signal
 import subprocess
 import sys
+import threading
 from typing import Any
 
 from mail_config import (
@@ -19,6 +20,7 @@ from mail_config import (
 
 DEFAULT_DOVECOT = "/usr/local/sbin/dovecot"
 MAX_LOG_LINE_LEN = 512
+LOG_LOCK = threading.Lock()
 
 
 def scrub_secret(text: str, secret: str) -> str:
@@ -34,8 +36,10 @@ def emit(event: str, *, secret: str = "", **fields: Any) -> None:
             payload[key] = scrub_secret(value, secret)
         else:
             payload[key] = value
-    sys.stdout.write(json.dumps(payload, ensure_ascii=False) + "\n")
-    sys.stdout.flush()
+    line = json.dumps(payload, ensure_ascii=False) + "\n"
+    with LOG_LOCK:
+        sys.stdout.write(line)
+        sys.stdout.flush()
 
 
 def build_dovecot_argv(dovecot_path: str, conf_path: str) -> list[str]:
@@ -64,7 +68,9 @@ def run_daemon(
     def _handle_signal(_signum: int, _frame: Any) -> None:
         nonlocal stop_requested
         stop_requested = True
-        if proc is not None and proc.poll() is None:
+        # Check `returncode is None` instead of calling `proc.poll()` so the signal handler
+        # stays lock-free and never contends on `Popen._waitpid_lock`.
+        if proc is not None and proc.returncode is None:
             try:
                 proc.terminate()
             except ProcessLookupError:
@@ -85,6 +91,10 @@ def run_daemon(
             dovecot_uid=dovecot_uid,
             dovecot_gid=dovecot_gid,
         )
+        if stop_requested:
+            emit("dovecot_stopped", secret=secret, profile=profile, reason="signal", returncode=0)
+            return 0
+
         argv = build_dovecot_argv(dovecot_path, str(conf_path))
         emit(
             "dovecot_starting",
@@ -110,7 +120,7 @@ def run_daemon(
             bufsize=1,
         )
 
-        if stop_requested and proc.poll() is None:
+        if stop_requested and proc.returncode is None:
             try:
                 proc.terminate()
             except ProcessLookupError:

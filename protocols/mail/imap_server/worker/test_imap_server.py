@@ -57,6 +57,10 @@ class ImapServerTests(unittest.TestCase):
         self.assertIn("mail_plugins = $mail_plugins acl\n", conf)
         self.assertNotIn("imap-secret-pw", conf)
 
+        for bad_user in (".", "..", "-user", ".hidden", "bad:user"):
+            with self.assertRaises(ValueError, msg=bad_user):
+                validate_config(base_imap_config(username=bad_user), "imap")
+
     def test_prepare_runtime_dir_seeds_inbox_and_archive(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp) / "imap-work"

@@ -87,6 +87,11 @@ class PopServerTests(unittest.TestCase):
             base_pop3_config(tls_enabled=True, port=11110, tls_port=11110),
             base_pop3_config(tls_port=0),
             base_pop3_config(username=""),
+            base_pop3_config(username="."),
+            base_pop3_config(username=".."),
+            base_pop3_config(username="-user"),
+            base_pop3_config(username="_user"),
+            base_pop3_config(username=".dot"),
             base_pop3_config(username="bad:user"),
             base_pop3_config(username="bad user"),
             base_pop3_config(password=""),
@@ -104,6 +109,12 @@ class PopServerTests(unittest.TestCase):
         # When tls_enabled is False, equal port and tls_port is allowed.
         ok = validate_config(base_pop3_config(tls_enabled=False, port=11110, tls_port=11110), "pop3")
         self.assertEqual(ok["port"], 11110)
+
+        # Invalid-auth sentinel never embeds the configured password
+        for pw in ("labpass", "plab-invalid-auth-probe-1"):
+            wrong = mail_verify._wrong_password(pw)
+            self.assertNotEqual(wrong, pw)
+            self.assertNotIn(pw, wrong)
 
     def test_prepare_runtime_dir_seeds_maildir_and_passwd(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

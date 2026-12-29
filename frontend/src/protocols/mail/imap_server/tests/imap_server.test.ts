@@ -50,6 +50,12 @@ test("imap_server validates ports, credentials, and TLS separation", () => {
       }),
     Error,
   );
+  for (const badUser of [".", "..", "-user", ".hidden"]) {
+    assert.throws(
+      () => validateMailConfig({ ...baseImapConfig, username: badUser }),
+      Error,
+    );
+  }
   assert.doesNotThrow(() =>
     validateMailConfig({
       ...baseImapConfig,

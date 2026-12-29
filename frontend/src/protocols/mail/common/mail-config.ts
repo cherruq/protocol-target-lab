@@ -47,7 +47,7 @@ export function validIpv4(value: string): boolean {
 }
 
 export function validUsername(value: string): boolean {
-  return /^[A-Za-z0-9._-]{1,64}$/.test(value);
+  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(value);
 }
 
 export function validPassword(value: string): boolean {
@@ -102,7 +102,9 @@ export function validateMailConfig(config: MailConfig): void {
     throw new Error("启用 TLS 时，隐式 TLS 端口不能与明文监听端口相同。");
   }
   if (!validUsername(config.username)) {
-    throw new Error("测试用户名须为 1～64 个字母、数字或 . _ - 字符。");
+    throw new Error(
+      "测试用户名须以字母或数字开头，长度 1～64 字符（其余字符仅限字母、数字或 . _ -）。",
+    );
   }
   if (!validPassword(config.password)) {
     throw new Error("测试口令须为 1～64 个可见 ASCII 字符，不能包含冒号 ':' 或空白字符。");

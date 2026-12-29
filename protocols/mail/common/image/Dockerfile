@@ -70,6 +70,7 @@ RUN ldconfig \
 COPY protocols/mail/common/lib/*.py ./
 COPY protocols/mail/*/worker/*.py ./
 COPY shared/tls/lab.crt shared/tls/lab.key ./tls/
+RUN chmod 0644 ./tls/lab.crt && chmod 0600 ./tls/lab.key
 COPY protocols/mail/common/image/third-party/dovecot/ /usr/share/doc/protocol-target-lab-mail/dovecot/
 COPY protocols/mail/common/image/Dockerfile \
      protocols/mail/common/image/build.Dockerfile \

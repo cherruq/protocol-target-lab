@@ -82,10 +82,12 @@ struct MailConfigPatch {
 }
 
 pub fn valid_username(value: &str) -> bool {
-    !value.is_empty()
-        && value.len() <= MAX_CREDENTIAL_LEN
-        && value
-            .bytes()
+    let bytes = value.as_bytes();
+    !bytes.is_empty()
+        && bytes.len() <= MAX_CREDENTIAL_LEN
+        && bytes[0].is_ascii_alphanumeric()
+        && bytes[1..]
+            .iter()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
 }
 
@@ -152,7 +154,7 @@ impl MailConfig {
         }
         if !valid_username(&self.username) {
             return Err(Failure::invalid_input(
-                "config.username: must be 1..64 ASCII characters matching [A-Za-z0-9._-]",
+                "config.username: must be 1..64 ASCII characters starting with a letter or digit (matching [A-Za-z0-9][A-Za-z0-9._-]{0,63})",
             ));
         }
         if !valid_password(&self.password) {
@@ -279,7 +281,7 @@ pub fn schema(spec: &MailSpec) -> Value {
                 "type": "string",
                 "minLength": 1,
                 "maxLength": MAX_CREDENTIAL_LEN,
-                "pattern": "^[A-Za-z0-9._-]{1,64}$",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
                 "default": "labmail"
             },
             "password": {
@@ -405,6 +407,7 @@ pub fn connection(spec: &MailSpec, config: &MailConfig) -> Value {
 
 const STRUCTURAL_REPORT_KEYS: &[&str] = &[
     "name",
+    "scope",
     "command",
     "protocol",
     "mode",
@@ -417,6 +420,13 @@ const STRUCTURAL_REPORT_KEYS: &[&str] = &[
     "cipher",
     "capabilities",
     "mailboxes",
+    "banner",
+    "user_reply",
+    "quit_reply",
+    "stls_reply",
+    "dele_reply",
+    "rset_reply",
+    "retrieved_subjects",
     "noop_status",
     "logout_status",
     "fetched_marker",
@@ -543,6 +553,11 @@ mod tests {
             json!({"tls_port": 0}),
             json!({"tls_enabled": true, "port": 11110, "tls_port": 11110}),
             json!({"username": ""}),
+            json!({"username": "."}),
+            json!({"username": ".."}),
+            json!({"username": "-user"}),
+            json!({"username": "_user"}),
+            json!({"username": ".hidden"}),
             json!({"username": "bad:user"}),
             json!({"username": "bad user"}),
             json!({"password": ""}),
@@ -568,24 +583,86 @@ mod tests {
                 .contains("SuperSecretMail99")
         );
 
-        let clean = json!({
+        let realistic_pop_and_imap = json!({
             "passed": true,
-            "checks": [{
-                "name": "BANNER_LOGIN/pop3-auth-and-stat",
-                "request": {"command": "USER/PASS", "username": "labmail"},
-                "response": {"banner": "+OK Dovecot ready."}
-            }]
+            "scope": "mail",
+            "checks": [
+                {
+                    "name": "BANNER_LOGIN/pop3-auth-and-stat",
+                    "request": {"command": "CAPA/USER/PASS/STAT/QUIT", "host": "127.0.0.1", "port": 110, "username": "labmail"},
+                    "response": {
+                        "banner": "+OK Dovecot Protocol Target Lab ready.",
+                        "capabilities": ["CAPA", "STLS", "TOP", "UIDL", "USER"],
+                        "user_reply": "+OK",
+                        "authenticated": true,
+                        "stat_messages": 2,
+                        "quit_reply": "+OK Logging out."
+                    }
+                },
+                {
+                    "name": "LIST_RETR/pop3-list-uidl-top-retr",
+                    "request": {"command": "LIST/UIDL/TOP/RETR", "host": "127.0.0.1", "port": 110, "username": "labmail"},
+                    "response": {
+                        "list_count": 2,
+                        "retrieved_subjects": [
+                            "Subject: Protocol Target Lab Welcome (Message 1)",
+                            "Subject: Protocol Target Lab Status (Message 2)"
+                        ]
+                    }
+                },
+                {
+                    "name": "TLS/pop3-explicit-stls",
+                    "request": {"mode": "STLS", "host": "127.0.0.1", "port": 110, "server_name": "protocol-target-lab.test"},
+                    "response": {
+                        "mode": "STLS",
+                        "stls_reply": "+OK Begin TLS negotiation now.",
+                        "tls_version": "TLSv1.3",
+                        "verified_server_name": "protocol-target-lab.test"
+                    }
+                },
+                {
+                    "name": "WRITE_ROUNDTRIP/pop3-dele-rset",
+                    "request": {"command": "DELE 1 / STAT / RSET / QUIT", "host": "127.0.0.1", "port": 11110},
+                    "response": {
+                        "dele_reply": "+OK Marked to be deleted.",
+                        "rset_reply": "+OK"
+                    }
+                },
+                {
+                    "name": "BANNER_LOGIN/imap-capability-login-noop",
+                    "request": {"command": "CAPABILITY/LOGIN/NOOP/LOGOUT", "host": "127.0.0.1", "port": 143, "username": "labmail"},
+                    "response": {
+                        "banner": "* OK [CAPABILITY IMAP4rev1 STARTTLS AUTH=PLAIN] Dovecot Protocol Target Lab ready.",
+                        "capabilities": ["AUTH=PLAIN", "IMAP4REV1", "STARTTLS"],
+                        "authenticated": true,
+                        "noop_status": "OK",
+                        "logout_status": "BYE"
+                    }
+                },
+                {
+                    "name": "AUTH_REJECT/pop3-invalid-password",
+                    "request": {"command": "USER/PASS(invalid)", "username": "labmail", "expect": "-ERR"},
+                    "response": {"rejected": true, "reply": "-ERR [AUTH] Authentication failed."}
+                }
+            ]
         });
-        assert!(require_no_secret_leak(&cfg, &clean).is_ok());
+        assert!(require_no_secret_leak(&cfg, &realistic_pop_and_imap).is_ok());
 
-        // Valid password matching structural tokens (e.g. "STLS" or username) must not false-positive
-        let structural_pw = MailConfig {
-            password: "labmail".into(),
-            ..cfg.clone()
-        };
-        assert!(require_no_secret_leak(&structural_pw, &clean).is_ok());
+        // Valid passwords matching protocol/structural tokens must not trigger false positives
+        for valid_pw in [
+            "imap", "pop3", "ok", "OK", "1", "true", "host", "Dovecot", "labmail",
+        ] {
+            let structural_pw = MailConfig {
+                password: valid_pw.into(),
+                ..cfg.clone()
+            };
+            assert!(
+                require_no_secret_leak(&structural_pw, &realistic_pop_and_imap).is_ok(),
+                "false positive on valid password '{valid_pw}'"
+            );
+        }
 
-        // Real leak in response text or password key MUST fail
+        // Real leak in response text, error field, or password key MUST fail
         let leaked_val = json!({
             "passed": true,
             "checks": [{
@@ -594,6 +671,12 @@ mod tests {
             }]
         });
         assert!(require_no_secret_leak(&cfg, &leaked_val).is_err());
+
+        let leaked_err = json!({
+            "passed": false,
+            "error": "login failed using SuperSecretMail99"
+        });
+        assert!(require_no_secret_leak(&cfg, &leaked_err).is_err());
 
         let leaked_key = json!({
             "passed": true,

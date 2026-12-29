@@ -68,6 +68,7 @@
   min-height: 16px;
   height: 16px;
   margin: 0;
+  padding: 0;
   flex-shrink: 0;
 }
 
@@ -142,5 +143,10 @@
   .mail-workspace .field-row,
   .mail-workspace .test-wire-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mail-case-buttons .button {
+    white-space: normal;
+    text-align: center;
   }
 }

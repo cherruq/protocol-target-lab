@@ -221,4 +221,32 @@ mod tests {
         assert!(config.0.allow_mailbox_write);
         assert_eq!(config.0.max_connections, 64);
     }
+
+    #[test]
+    fn verification_prepare_hardens_disposable_client_container() {
+        let cfg = MailConfig::default_for(&SPEC);
+        let run = TestRun {
+            id: "run-1".into(),
+            instance_id: SPEC.instance_id.into(),
+            request: json!({"method": "ALL", "path": SPEC.path}),
+            status: "running".into(),
+            started_at: 0,
+            finished_at: None,
+            source_container_id: "src".into(),
+            container_name: "plab-test".into(),
+            applied_config: ProtocolConfig::from(PopConfig(cfg.clone())),
+            progress: None,
+            report: None,
+            error: None,
+            cleanup_complete: false,
+        };
+        let mut args = Vec::new();
+        verification::prepare(&SPEC, &cfg, &run, "img-id", &mut args).unwrap();
+        let img_pos = args.iter().position(|a| a == "img-id").unwrap();
+        let pre_image = &args[..img_pos];
+        assert!(pre_image.windows(2).any(|w| w == ["--cap-drop", "ALL"]));
+        assert!(pre_image.windows(2).any(|w| w == ["--ipc", "private"]));
+        assert!(pre_image.iter().any(|a| a == "--read-only"));
+        assert!(pre_image.windows(2).any(|w| w == ["--user", "65532:65532"]));
+    }
 }

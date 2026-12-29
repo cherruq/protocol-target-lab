@@ -190,7 +190,7 @@ export default function MailConfigForm({
             spellCheck={false}
           />
           <span className="field-help">
-            1～64 字符（字母、数字、.、_、-），对应容器内隔离 passwd-file 账号。
+            以字母或数字开头，长度 1～64 字符（其余可含 .、_、-），对应容器内隔离 passwd-file 账号。
           </span>
         </label>
 
