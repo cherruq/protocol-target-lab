@@ -5,6 +5,7 @@ pub mod config;
 pub mod counter;
 pub mod dlt645;
 pub mod dns;
+pub mod ftp;
 pub mod http;
 pub mod iec101;
 pub mod iec104;
@@ -44,6 +45,7 @@ pub const MODULES: &[ProtocolRoleModule] = &[
     profinet::profinet_target::MODULE,
     soap::soap_server::MODULE,
     smtp::smtp_server::MODULE,
+    ftp::ftp_server::MODULE,
     #[cfg(feature = "test-role")]
     counter::test_counter::MODULE,
     #[cfg(feature = "test-pair")]

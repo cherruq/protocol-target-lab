@@ -1,9 +1,10 @@
 use super::{
     bfd::bfd_peer::config::BfdConfig, dlt645::dlt645_meter::config::Dlt645Config,
-    dns::dns_server::config::DnsConfig, http::http_server::config::HttpConfig,
-    iec101::iec101_slave::config::Iec101Config, iec104::iec104_server::config::Iec104Config,
-    igmp::igmp_member::config::IgmpConfig, mpls::mpls_icmp_echo_responder::config::MplsConfig,
-    mqtt::mqtt_broker::config::MqttConfig, mqtt_sn::mqtt_sn_gateway::config::MqttSnConfig,
+    dns::dns_server::config::DnsConfig, ftp::ftp_server::config::FtpConfig,
+    http::http_server::config::HttpConfig, iec101::iec101_slave::config::Iec101Config,
+    iec104::iec104_server::config::Iec104Config, igmp::igmp_member::config::IgmpConfig,
+    mpls::mpls_icmp_echo_responder::config::MplsConfig, mqtt::mqtt_broker::config::MqttConfig,
+    mqtt_sn::mqtt_sn_gateway::config::MqttSnConfig,
     profinet::profinet_target::config::ProfinetConfig, rtcp::rtcp_receiver::config::RtcpConfig,
     rtp::rtp_receiver::config::RtpConfig, smtp::smtp_server::config::SmtpConfig,
     soap::soap_server::config::SoapConfig, telnet::telnet_server::config::TelnetConfig,
@@ -205,4 +206,5 @@ managed_configs! {
     Profinet => ProfinetConfig,
     Soap => SoapConfig,
     Smtp => SmtpConfig,
+    Ftp => FtpConfig,
 }

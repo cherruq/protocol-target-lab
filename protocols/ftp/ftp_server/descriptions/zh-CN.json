@@ -1,0 +1,110 @@
+[
+  {
+    "id": "ftp.overview.summary",
+    "section": "overview",
+    "topic": "协议能力与范围",
+    "text": "基于开源 pyftpdlib 2.2.0 的 RFC 959 FTP 目标服务，内置容器隔离临时根目录及确定性只读测试夹具（README.txt、sample.bin、pub/hello.txt），支持自定义 220 欢迎横幅、有界被动数据端口范围（PASV）、可选 NAT 伪装地址（masquerade_address）、只读匿名登录开关及受控写入模式（含单文件大小与总配额上限）。"
+  },
+  {
+    "id": "ftp.configuration.endpoint",
+    "section": "configuration",
+    "topic": "控制端口、被动端口范围与 NAT 伪装地址",
+    "text": "bind_ip 须为单播 IPv4 或 0.0.0.0；控制端口范围 1～65535（RFC 959 默认 21）。端口小于 1024 时，容器仅附加最小特权（--cap-drop ALL --cap-add NET_BIND_SERVICE）；端口 >= 1024 时以非特权用户 65532:65532 运行。passive_port_start～passive_port_end 限制 PASV 数据端口范围（1024～65535，跨度 1～64 且不得与控制端口重叠）；masquerade_address 留空表示自动，填写单播 IPv4 时用于跨 NAT 场景的 PASV 227 响应通告。"
+  },
+  {
+    "id": "ftp.configuration.access",
+    "section": "configuration",
+    "topic": "认证凭据、匿名登录与写入隔离",
+    "text": "username/password 为 1～64 个可见 ASCII 字符（用户名不可为保留名 anonymous），口令在结构化日志、健康探针及测试报告导出中严格脱敏。anonymous_enabled（默认启用）允许只读匿名登录；allow_write（默认关闭）启用后仅赋予认证用户在容器临时隔离目录内的读写删权限，绝不触碰宿主机路径并在停机时自动清理。"
+  },
+  {
+    "id": "ftp.configuration.limits",
+    "section": "configuration",
+    "topic": "并发会话与上传配额上限",
+    "text": "max_connections 限制同时活跃的 FTP 控制会话数（1～128，默认 32），超限连接将收到 421 拒绝；max_file_bytes 限制单次上传文件大小（1024～1048576 字节，默认 65536），同时施加容器临时根目录总容量与条目数配额：字节配额超限（单文件或总容量）返回 552 并立即清理新增残余或回滚已有文件，条目数配额超限返回 550（新建 STOR/MKD）或 450（STOU）。"
+  },
+  {
+    "id": "ftp.connection.endpoints",
+    "section": "connection",
+    "topic": "FTP 客户端接入与验证",
+    "text": "外部客户端可通过 curl、lftp、ftp 或 Python ftplib 连接 ftp://<target-ip>:<port>（被动模式 PASV 使用已配置的被动端口区间）。绑定 0.0.0.0 时请替换为宿主机实际可达 IP；若客户端经 NAT 访问，可配置 masquerade_address 为对端可达的单播 IPv4。"
+  },
+  {
+    "id": "ftp.verification.scope",
+    "section": "verification",
+    "topic": "内置客户端测试",
+    "text": "内置独立客户端使用 Python 标准库 ftplib 按当前生效配置执行校验：BANNER_LOGIN 验证 220 横幅、认证登录及 SYST/PWD/NOOP（启用匿名时同时校验匿名登录）；LIST_RETR 校验目录列举与固定夹具下载字节；PASV_DATA 校验 PASV 227 端口落入配置区间（含 masquerade_address 通告校验）与数据通道传输；AUTH_REJECT 校验错误口令 530 拒绝（关闭匿名时校验匿名 530、关闭写入时校验 STOR 550）。ALL 执行上述全部只读验证；启用 allow_write 后可显式执行 WRITE_ROUNDTRIP（上传、回读、删除及超限 552 拒绝验证）。"
+  },
+  {
+    "id": "ftp.runtime.state",
+    "section": "runtime",
+    "topic": "隔离临时目录与日志脱敏",
+    "text": "FTP 服务端每次启动在容器内部创建独立临时根目录并初始化固定只读夹具，绝不挂载宿主机业务目录，容器停止后自动回收。结构化 JSON 日志严格屏蔽 PASS 参数与测试口令明文。"
+  },
+  {
+    "id": "ftp.verification.case.banner_login",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "横幅与登录会话",
+    "choice": {
+      "group": "case_labels",
+      "value": "BANNER_LOGIN"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "ftp.verification.case.list_retr",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "列目录与夹具下载",
+    "choice": {
+      "group": "case_labels",
+      "value": "LIST_RETR"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "ftp.verification.case.pasv_data",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "PASV 端口范围与数据传输",
+    "choice": {
+      "group": "case_labels",
+      "value": "PASV_DATA"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "ftp.verification.case.auth_reject",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "拒绝策略（530 / 只读 550）",
+    "choice": {
+      "group": "case_labels",
+      "value": "AUTH_REJECT"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "ftp.verification.case.write_roundtrip",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "写入回读删除与超限 552",
+    "choice": {
+      "group": "case_labels",
+      "value": "WRITE_ROUNDTRIP"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "ftp.verification.case.all",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "全量只读验证",
+    "choice": {
+      "group": "case_labels",
+      "value": "ALL"
+    },
+    "ui_only": true
+  }
+]

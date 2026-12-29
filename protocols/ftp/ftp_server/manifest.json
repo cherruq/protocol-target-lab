@@ -1,0 +1,50 @@
+{
+  "role_id": "ftp_server",
+  "implementation": "pyftpdlib 2.2.0",
+  "docs": [
+    "docs/ftp.md"
+  ],
+  "tests": [
+    "tests/cases.py"
+  ],
+  "unit_tests": [
+    "worker/test_ftp.py"
+  ],
+  "worker": [
+    "worker/client.py",
+    "worker/ftp_config.py",
+    "worker/server.py"
+  ],
+  "image": {
+    "key": "PLAB_FTP_IMAGE",
+    "reference": "protocol-target-lab/ftp:0.1.0",
+    "labels": {
+      "ftp-response-schema": "1",
+      "ftp-client-schema": "1",
+      "pyftpdlib-version": "2.2.0"
+    },
+    "context": [
+      "image/base-image.lock",
+      "image/build-requirements.lock",
+      "image/dependencies.lock.json",
+      "image/requirements.lock",
+      "image/third-party/README.md",
+      "image/third-party/pyasynchat-1.0.5-py3-none-any.whl",
+      "image/third-party/pyasynchat-1.0.5.tar.gz",
+      "image/third-party/pyasynchat/licenses/LICENSE",
+      "image/third-party/pyasyncore-1.0.5-py3-none-any.whl",
+      "image/third-party/pyasyncore-1.0.5.tar.gz",
+      "image/third-party/pyasyncore/licenses/LICENSE",
+      "image/third-party/pyftpdlib-2.2.0.tar.gz",
+      "image/third-party/pyftpdlib/licenses/LICENSE",
+      "image/third-party/setuptools-84.2.1-py3-none-any.whl",
+      "image/third-party/setuptools-84.2.1.tar.gz",
+      "image/third-party/setuptools/licenses/LICENSE"
+    ],
+    "shared": [
+      "LICENSE"
+    ],
+    "image_id": "ftp_server_runtime"
+  },
+  "matrix": "tests/cases.py"
+}
