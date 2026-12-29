@@ -1,0 +1,110 @@
+[
+  {
+    "id": "smtp.overview.summary",
+    "section": "overview",
+    "topic": "协议能力与范围",
+    "text": "基于开源 aiosmtpd 1.4.6 的 RFC 5321 ESMTP 目标服务，支持自定义主机名 Banner、可选 STARTTLS（使用仓库共享实验证书）、AUTH PLAIN / AUTH LOGIN 认证模式（none / optional / required）、单封邮件大小上限（SIZE 扩展）与三种目标响应模式（accept / reject_rcpt / tempfail_data）。服务端仅作为有界内存接收黑洞，不落盘、不对外中继邮件。"
+  },
+  {
+    "id": "smtp.configuration.endpoint",
+    "section": "configuration",
+    "topic": "监听地址、端口与主机名",
+    "text": "bind_ip 须为单播 IPv4 或 0.0.0.0，端口范围 1～65535（RFC 5321 默认 25）。当端口小于 1024 时，容器以最小权限（--cap-drop ALL --cap-add NET_BIND_SERVICE）绑定特权端口；端口 >= 1024 时以非特权用户 65532:65532 运行。hostname（默认 mail.protocol-target-lab.test）用于 220 欢迎横幅与 EHLO 响应。"
+  },
+  {
+    "id": "smtp.configuration.security",
+    "section": "configuration",
+    "topic": "STARTTLS、AUTH 认证与响应模式",
+    "text": "starttls_enabled（默认启用）开启 ESMTP STARTTLS 升级，使用仓库共享实验证书（CN/SAN 为 protocol-target-lab.test）。auth_mode 可切换为 none（关闭 AUTH）、optional（允许匿名或认证）或 required（要求 AUTH PLAIN/LOGIN 后方可发送 MAIL FROM）；测试口令永不以明文输出到日志。response_mode 支持 accept（250 OK）、reject_rcpt（RCPT TO 返回 550）和 tempfail_data（DATA 返回 451）。"
+  },
+  {
+    "id": "smtp.configuration.limits",
+    "section": "configuration",
+    "topic": "并发连接与单封邮件上限",
+    "text": "max_connections 限制同时活跃的 SMTP TCP 会话数（1～128，默认 32），超限连接立即收到 421 拒绝并关闭；max_message_bytes 限制单封邮件正文大小（1024～1048576 字节，默认 65536），同时通过 EHLO SIZE 扩展通告并在超限时返回 552。"
+  },
+  {
+    "id": "smtp.connection.endpoints",
+    "section": "connection",
+    "topic": "SMTP 客户端接入与验证",
+    "text": "外部客户端可通过 telnet、openssl s_client -starttls smtp 或 Python smtplib / swaks 连接 <target-ip>:<port>。启用 STARTTLS 且需校验实验证书时，可下载仓库共享实验 CA 证书（lab.crt）并将校验主机名指定为 protocol-target-lab.test。绑定 0.0.0.0 时请替换为宿主机实际可达 IP。"
+  },
+  {
+    "id": "smtp.verification.scope",
+    "section": "verification",
+    "topic": "内置客户端测试",
+    "text": "内置独立客户端使用 Python 标准库 smtplib 按当前生效配置执行校验：EHLO 验证 220 横幅与 ESMTP 能力通告，STARTTLS 在启用时校验 TLS 1.2+ 握手与实验 CA 证书，AUTH 在非 none 模式下校验错误口令 535 拒绝及 PLAIN/LOGIN 成功认证（required 模式同时校验未认证 530 拒绝），MAIL_FLOW 校验当前 response_mode 下的完整收信流程，LIMITS 校验 SIZE 参数与超长 DATA 的 552 拒绝。ALL 自动执行当前配置适用的全部用例。"
+  },
+  {
+    "id": "smtp.runtime.state",
+    "section": "runtime",
+    "topic": "有界内存黑洞与日志脱敏",
+    "text": "SMTP 服务端为无持久化目标黑洞：收到 DATA 后仅统计字节数与 SHA-256 摘要并立即丢弃正文，不写入磁盘也不对外中继。结构化 JSON 日志严格脱敏，绝不记录认证密码或原始 AUTH 载荷。"
+  },
+  {
+    "id": "smtp.verification.case.ehlo",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "EHLO 与能力协商",
+    "choice": {
+      "group": "case_labels",
+      "value": "EHLO"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "smtp.verification.case.mail_flow",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "MAIL/RCPT/DATA 收信流程",
+    "choice": {
+      "group": "case_labels",
+      "value": "MAIL_FLOW"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "smtp.verification.case.starttls",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "STARTTLS 加密升级",
+    "choice": {
+      "group": "case_labels",
+      "value": "STARTTLS"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "smtp.verification.case.auth",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "AUTH PLAIN/LOGIN 认证",
+    "choice": {
+      "group": "case_labels",
+      "value": "AUTH"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "smtp.verification.case.limits",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "SIZE 与超长报文 552 限制",
+    "choice": {
+      "group": "case_labels",
+      "value": "LIMITS"
+    },
+    "ui_only": true
+  },
+  {
+    "id": "smtp.verification.case.all",
+    "section": "verification",
+    "topic": "测试用例标签",
+    "text": "全量适用验证",
+    "choice": {
+      "group": "case_labels",
+      "value": "ALL"
+    },
+    "ui_only": true
+  }
+]

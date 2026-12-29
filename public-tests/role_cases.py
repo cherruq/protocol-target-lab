@@ -21,6 +21,7 @@ from protocols.mqtt_sn.mqtt_sn_gateway.tests import cases as mqtt_sn
 from protocols.profinet.profinet_target.tests import cases as profinet
 from protocols.rtcp.rtcp_receiver.tests import cases as rtcp
 from protocols.rtp.rtp_receiver.tests import cases as rtp
+from protocols.smtp.smtp_server.tests import cases as smtp
 from protocols.soap.soap_server.tests import cases as soap
 from protocols.telnet.telnet_server.tests import cases as telnet
 from protocols.vxlan.vxlan_arp_responder.tests import cases as vxlan
@@ -32,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def registered_matrices():
     modules = {
         Path(module.__file__).resolve(): module
-        for module in (server, peer, dlt645, rtp, rtcp, telnet, mqtt_sn, dns, mqtt, iec104, iec101, vxlan, igmp, mpls, profinet, soap)
+        for module in (server, peer, dlt645, rtp, rtcp, telnet, mqtt_sn, dns, mqtt, iec104, iec101, vxlan, igmp, mpls, profinet, soap, smtp)
     }
     result = {}
     for row in json.loads((ROOT / "product.json").read_text())["roles"]:

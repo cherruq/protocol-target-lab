@@ -15,6 +15,7 @@ pub mod mqtt_sn;
 pub mod profinet;
 pub mod rtcp;
 pub mod rtp;
+pub mod smtp;
 pub mod soap;
 pub mod telnet;
 #[cfg(feature = "test-pair")]
@@ -42,6 +43,7 @@ pub const MODULES: &[ProtocolRoleModule] = &[
     mpls::mpls_icmp_echo_responder::MODULE,
     profinet::profinet_target::MODULE,
     soap::soap_server::MODULE,
+    smtp::smtp_server::MODULE,
     #[cfg(feature = "test-role")]
     counter::test_counter::MODULE,
     #[cfg(feature = "test-pair")]

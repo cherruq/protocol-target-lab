@@ -5,8 +5,9 @@ use super::{
     igmp::igmp_member::config::IgmpConfig, mpls::mpls_icmp_echo_responder::config::MplsConfig,
     mqtt::mqtt_broker::config::MqttConfig, mqtt_sn::mqtt_sn_gateway::config::MqttSnConfig,
     profinet::profinet_target::config::ProfinetConfig, rtcp::rtcp_receiver::config::RtcpConfig,
-    rtp::rtp_receiver::config::RtpConfig, soap::soap_server::config::SoapConfig,
-    telnet::telnet_server::config::TelnetConfig, vxlan::vxlan_arp_responder::config::VxlanConfig,
+    rtp::rtp_receiver::config::RtpConfig, smtp::smtp_server::config::SmtpConfig,
+    soap::soap_server::config::SoapConfig, telnet::telnet_server::config::TelnetConfig,
+    vxlan::vxlan_arp_responder::config::VxlanConfig,
 };
 use crate::{
     framework::Failure,
@@ -203,4 +204,5 @@ managed_configs! {
     Mpls => MplsConfig,
     Profinet => ProfinetConfig,
     Soap => SoapConfig,
+    Smtp => SmtpConfig,
 }

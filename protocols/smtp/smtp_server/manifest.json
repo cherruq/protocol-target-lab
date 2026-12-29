@@ -1,0 +1,51 @@
+{
+  "role_id": "smtp_server",
+  "implementation": "aiosmtpd 1.4.6",
+  "docs": [
+    "docs/smtp.md"
+  ],
+  "tests": [
+    "tests/cases.py"
+  ],
+  "unit_tests": [
+    "worker/test_smtp.py"
+  ],
+  "worker": [
+    "worker/client.py",
+    "worker/server.py",
+    "worker/smtp_config.py"
+  ],
+  "image": {
+    "key": "PLAB_SMTP_IMAGE",
+    "reference": "protocol-target-lab/smtp:0.1.0",
+    "labels": {
+      "smtp-response-schema": "1",
+      "smtp-client-schema": "1",
+      "aiosmtpd-version": "1.4.6",
+      "tls-scenarios": "1"
+    },
+    "context": [
+      "image/base-image.lock",
+      "image/dependencies.lock.json",
+      "image/requirements.lock",
+      "image/third-party/README.md",
+      "image/third-party/aiosmtpd-1.4.6-py3-none-any.whl",
+      "image/third-party/aiosmtpd-1.4.6.tar.gz",
+      "image/third-party/aiosmtpd/licenses/LICENSE",
+      "image/third-party/aiosmtpd/licenses/NOTICE",
+      "image/third-party/atpublic-9.0.0-py3-none-any.whl",
+      "image/third-party/atpublic-9.0.0.tar.gz",
+      "image/third-party/atpublic/licenses/LICENSE",
+      "image/third-party/attrs-26.1.0-py3-none-any.whl",
+      "image/third-party/attrs-26.1.0.tar.gz",
+      "image/third-party/attrs/licenses/LICENSE"
+    ],
+    "shared": [
+      "LICENSE",
+      "shared/tls/lab.crt",
+      "shared/tls/lab.key"
+    ],
+    "image_id": "smtp_server_runtime"
+  },
+  "matrix": "tests/cases.py"
+}

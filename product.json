@@ -71,6 +71,10 @@
     {
       "protocol": "soap",
       "role_id": "soap_server"
+    },
+    {
+      "protocol": "smtp",
+      "role_id": "smtp_server"
     }
   ],
   "test_roles": [
