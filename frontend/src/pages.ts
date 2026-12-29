@@ -34,6 +34,8 @@ import LldpAgent from "./protocols/lldp/lldp_agent/LldpPage";
 import DhcpServer from "./protocols/dhcp/dhcp_server/DhcpPage";
 import RipV1Router from "./protocols/rip/rip_v1_router/RipV1Page";
 import RipV2Router from "./protocols/rip/rip_v2_router/RipV2Page";
+import PopServer from "./protocols/mail/pop_server/PopPage";
+import ImapServer from "./protocols/mail/imap_server/ImapPage";
 
 export const pages: Record<string, ComponentType<PageProps>> = {
   "http_server": Server,
@@ -70,6 +72,8 @@ export const pages: Record<string, ComponentType<PageProps>> = {
   "dhcp_server": DhcpServer,
   "rip_v1_router": RipV1Router,
   "rip_v2_router": RipV2Router,
+  "pop_server": PopServer,
+  "imap_server": ImapServer,
 };
 if (import.meta.env.MODE === "test-role") {
   const { default: Counter } = await import("./protocols/counter/test_counter/CounterPage");

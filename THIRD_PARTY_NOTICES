@@ -1,6 +1,6 @@
 Protocol Target Lab third-party source notes — protocol workers
 
-The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, DNS, MQTT, IEC 104, VXLAN, ARP Client, IGMP Member, MPLS ICMP Echo Responder, PROFINET DCP/PTCP Target, SOAP Server, SMTP Server, FTP Server, DICOM SCP, Modbus, NTP/SNTP, LLDP Agent, DHCP Server, and RIPv1/RIPv2 Router Python workers,
+The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, DNS, MQTT, IEC 104, VXLAN, ARP Client, IGMP Member, MPLS ICMP Echo Responder, PROFINET DCP/PTCP Target, SOAP Server, SMTP Server, FTP Server, DICOM SCP, Modbus, NTP/SNTP, LLDP Agent, DHCP Server, RIPv1/RIPv2 Router, and Mail (POP3/IMAP) Python workers,
 and integration scripts are distributed under the accompanying MIT LICENSE.
 The IEC 101 native C wrapper (`protocols/iec101/iec101_slave/worker/native_slave.c`) is GPL-3.0-or-later as identified in its source; its Python supervisor, verification client, and optional local serial helper use MIT.
 The PROFINET native C thin application (`protocols/profinet/profinet_target/image/native/main.c`) is GPL-3.0-only as identified in its source; its Python supervisor, software PTCP implementation, verification client, and kernel identity probe use MIT.
@@ -367,6 +367,25 @@ NTP/SNTP shared runtime image:
   relicense chrony or base-image Debian/CPython packages. These components run
   in the separately imported worker image, not in the native manager binary;
   the Rust/Web license bundle index describes its own closure.
+
+Mail shared runtime image:
+  Dovecot 2.3.21.1, copyright Timo Sirainen and Dovecot contributors, is
+  distributed under GNU LGPL version 2.1 (`COPYING.LGPL`) and the MIT license
+  (`COPYING.MIT`) with component-level notices documented in `COPYING`.
+  Complete unmodified upstream source (`dovecot-2.3.21.1.tar.gz`), all three
+  upstream license/notice texts (`COPYING`, `COPYING.LGPL`, `COPYING.MIT`),
+  exact offline configure and build flags, and source SHA-256 are preserved
+  under protocols/mail/common/image/third-party/dovecot/ and inside the shared
+  runtime image under /usr/share/doc/protocol-target-lab-mail/. No Dovecot
+  source patches are applied; Dovecot is compiled offline via the declared
+  build_image (`protocol-target-lab/mail-build:2.3.21.1`) and shared by
+  `pop_server` and `imap_server`. Optional `STLS`/`POP3S` and
+  `STARTTLS`/`IMAPS` reuse the repository's shared laboratory TLS certificate
+  and key under shared/tls/. The original Python supervisor and stdlib
+  `poplib`/`imaplib` verification client use MIT; base CPython and Debian OS
+  packages retain their own notices. These components run in the separately
+  imported worker image, not in the native manager binary; the Rust/Web
+  license bundle index describes its own closure.
 
 LLDP runtime image:
   lldpd 1.0.23, copyright Vincent Bernat and lldpd contributors, is distributed

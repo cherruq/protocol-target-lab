@@ -135,6 +135,14 @@
     {
       "protocol": "rip",
       "role_id": "rip_v2_router"
+    },
+    {
+      "protocol": "mail",
+      "role_id": "pop_server"
+    },
+    {
+      "protocol": "mail",
+      "role_id": "imap_server"
     }
   ],
   "test_roles": [

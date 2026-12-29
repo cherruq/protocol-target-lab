@@ -13,6 +13,7 @@ pub mod iec101;
 pub mod iec104;
 pub mod igmp;
 pub mod lldp;
+pub mod mail;
 pub mod modbus;
 pub mod mpls;
 pub mod mqtt;
@@ -66,6 +67,8 @@ pub const MODULES: &[ProtocolRoleModule] = &[
     dhcp::dhcp_server::MODULE,
     rip::rip_v1_router::MODULE,
     rip::rip_v2_router::MODULE,
+    mail::pop_server::MODULE,
+    mail::imap_server::MODULE,
     #[cfg(feature = "test-role")]
     counter::test_counter::MODULE,
     #[cfg(feature = "test-pair")]
