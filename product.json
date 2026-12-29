@@ -67,6 +67,10 @@
     {
       "protocol": "profinet",
       "role_id": "profinet_target"
+    },
+    {
+      "protocol": "soap",
+      "role_id": "soap_server"
     }
   ],
   "test_roles": [

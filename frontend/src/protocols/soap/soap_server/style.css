@@ -1,0 +1,146 @@
+.soap-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 16px;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+
+.soap-workspace > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+
+.soap-panel-body,
+.soap-connection,
+.soap-tests-body {
+  padding: 18px 20px 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.soap-endpoint {
+  margin-bottom: 10px;
+}
+
+.soap-endpoint > code {
+  display: block;
+  font-size: 14px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  margin-bottom: 4px;
+}
+
+.soap-endpoint > span {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.soap-binding-note,
+.soap-summary-note {
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 11px 12px;
+  margin-bottom: 16px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.soap-binding-note strong {
+  display: block;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.soap-boolean {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  line-height: 1.6;
+}
+
+.soap-boolean input[type="checkbox"] {
+  width: 16px;
+  min-height: 16px;
+  height: 16px;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.soap-commands {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.soap-commands li {
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 8px 10px;
+  min-width: 0;
+}
+
+.soap-commands code {
+  font-size: 12px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.soap-notes {
+  margin: 12px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--text-muted);
+}
+
+.soap-case-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 10px;
+}
+
+.soap-case-buttons .button {
+  min-height: 32px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+.soap-test-counts {
+  margin: 14px 0 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.soap-wire {
+  margin: 0;
+}
+
+@media (max-width: 1050px) {
+  .soap-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 650px) {
+  .soap-panel-body,
+  .soap-connection,
+  .soap-tests-body {
+    padding: 15px 16px;
+  }
+
+  .soap-workspace .field-row,
+  .soap-workspace .test-wire-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

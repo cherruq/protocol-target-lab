@@ -1,6 +1,6 @@
 Protocol Target Lab third-party source notes — protocol workers
 
-The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, DNS, MQTT, IEC 104, VXLAN, ARP Client, IGMP Member, MPLS ICMP Echo Responder, and PROFINET DCP/PTCP Target Python workers,
+The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, DNS, MQTT, IEC 104, VXLAN, ARP Client, IGMP Member, MPLS ICMP Echo Responder, PROFINET DCP/PTCP Target, and SOAP Server Python workers,
 and integration scripts are distributed under the accompanying MIT LICENSE.
 The IEC 101 native C wrapper (`protocols/iec101/iec101_slave/worker/native_slave.c`) is GPL-3.0-or-later as identified in its source; its Python supervisor, verification client, and optional local serial helper use MIT.
 The PROFINET native C thin application (`protocols/profinet/profinet_target/image/native/main.c`) is GPL-3.0-only as identified in its source; its Python supervisor, software PTCP implementation, verification client, and kernel identity probe use MIT.
@@ -270,3 +270,12 @@ PROFINET runtime image:
   precision, or PI certification is claimed. Base CPython and Debian OS
   components retain their own notices. The manager's Rust/Web dependency index
   is separate from this native worker's dependency closure.
+
+SOAP runtime image:
+  The SOAP 1.1/1.2 + WSDL 1.1 HTTP/HTTPS target server and same-image
+  verification client are original MIT-licensed project code using only the
+  Python standard library; no pip packages are installed.
+  protocols/soap/soap_server/image/base-image.lock identifies the pinned
+  CPython/Debian base digest, which preserves CPython and OS notices in
+  /usr/share/doc. Optional HTTPS reuses the repository's shared laboratory TLS
+  certificate and key under shared/tls/.
