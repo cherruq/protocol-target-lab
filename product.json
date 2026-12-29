@@ -75,6 +75,10 @@
     {
       "protocol": "smtp",
       "role_id": "smtp_server"
+    },
+    {
+      "protocol": "ftp",
+      "role_id": "ftp_server"
     }
   ],
   "test_roles": [

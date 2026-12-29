@@ -1,7 +1,7 @@
 use super::{
     bfd::bfd_peer::verification::BfdVerification, config::ProtocolConfig,
     dlt645::dlt645_meter::verification::Dlt645Verification,
-    dns::dns_server::verification::DnsVerification,
+    dns::dns_server::verification::DnsVerification, ftp::ftp_server::verification::FtpVerification,
     http::http_server::verification::HttpVerification,
     iec101::iec101_slave::verification::Iec101Verification,
     iec104::iec104_server::verification::Iec104Verification,
@@ -130,4 +130,5 @@ managed_verifications! {
     Profinet => ProfinetVerification,
     Soap => SoapVerification,
     Smtp => SmtpVerification,
+    Ftp => FtpVerification,
 }

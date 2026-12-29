@@ -8,7 +8,7 @@ The CLI uses the same management HTTP endpoint as the Web workbench. Set
 ## Protocol role module calls
 
 Use the exact `role_id` from the catalog. The release contains `http_server`,
-`http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway`, `dns_server`, `mqtt_broker`, `iec104_server`, `iec101_slave`, `vxlan_arp_responder`, `arp_client`, `igmp_member`, `mpls_icmp_echo_responder`, `profinet_target`, `soap_server` and `smtp_server`. For example, `plabctl describe http_client`
+`http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway`, `dns_server`, `mqtt_broker`, `iec104_server`, `iec101_slave`, `vxlan_arp_responder`, `arp_client`, `igmp_member`, `mpls_icmp_echo_responder`, `profinet_target`, `soap_server`, `smtp_server` and `ftp_server`. For example, `plabctl describe http_client`
 reads the same information as `GET /api/protocols/http_client/description`.
 The role category `role`, protocol name `protocol` and instance `id` are
 separate fields. Use `POST /api/roles/{role_id}/invoke` for direct JSON calls.
@@ -76,5 +76,6 @@ See [HTTP Server](../protocols/http/http_server/docs/http.md),
 [IGMP Member](../protocols/igmp/igmp_member/docs/igmp.md),
 [MPLS ICMP Echo Responder](../protocols/mpls/mpls_icmp_echo_responder/docs/mpls.md),
 [PROFINET DCP/PTCP Target](../protocols/profinet/profinet_target/docs/profinet.md),
-[SOAP Server](../protocols/soap/soap_server/docs/soap.md) and
-[SMTP Server](../protocols/smtp/smtp_server/docs/smtp.md) for examples.
+[SOAP Server](../protocols/soap/soap_server/docs/soap.md),
+[SMTP Server](../protocols/smtp/smtp_server/docs/smtp.md) and
+[FTP Server](../protocols/ftp/ftp_server/docs/ftp.md) for examples.

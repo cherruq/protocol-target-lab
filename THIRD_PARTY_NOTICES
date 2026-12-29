@@ -1,6 +1,6 @@
 Protocol Target Lab third-party source notes — protocol workers
 
-The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, DNS, MQTT, IEC 104, VXLAN, ARP Client, IGMP Member, MPLS ICMP Echo Responder, PROFINET DCP/PTCP Target, SOAP Server, and SMTP Server Python workers,
+The project's original manager, Web workbench, HTTP, BFD, DL/T645, RTP, RTCP, Telnet, MQTT-SN, DNS, MQTT, IEC 104, VXLAN, ARP Client, IGMP Member, MPLS ICMP Echo Responder, PROFINET DCP/PTCP Target, SOAP Server, SMTP Server, and FTP Server Python workers,
 and integration scripts are distributed under the accompanying MIT LICENSE.
 The IEC 101 native C wrapper (`protocols/iec101/iec101_slave/worker/native_slave.c`) is GPL-3.0-or-later as identified in its source; its Python supervisor, verification client, and optional local serial helper use MIT.
 The PROFINET native C thin application (`protocols/profinet/profinet_target/image/native/main.c`) is GPL-3.0-only as identified in its source; its Python supervisor, software PTCP implementation, verification client, and kernel identity probe use MIT.
@@ -294,3 +294,19 @@ SMTP runtime image:
   own notices. These Python components run in the separate worker image, not in
   the native manager binary; the Rust/Web license bundle index describes its
   own closure.
+
+FTP runtime image:
+  pyftpdlib 2.2.0 is MIT licensed; pyasyncore 1.0.5 and pyasynchat 1.0.5 are
+  Python-2.0 (PSF-2.0) licensed; build-time-only setuptools 84.2.1 (used solely
+  in the multi-stage dependency builder to install pyftpdlib offline and not
+  copied into /opt/deps) is MIT licensed. Complete original upstream source
+  distributions (sdists), hash-locked wheels, license texts, and exact
+  dependency hashes/URLs are preserved under
+  protocols/ftp/ftp_server/image/third-party/ and inside the runtime image under
+  /usr/share/doc/protocol-target-lab-ftp/. protocols/ftp/ftp_server/image/
+  provides the offline multi-stage Dockerfile, base-image.lock,
+  build-requirements.lock, requirements.lock, and dependencies.lock.json. The
+  original Python worker wrapper and stdlib ftplib verification client use MIT;
+  base CPython and Debian OS packages retain their own notices. These Python
+  components run in the separate worker image, not in the native manager binary;
+  the Rust/Web license bundle index describes its own closure.
