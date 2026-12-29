@@ -3,7 +3,7 @@ import json
 import sys
 from pathlib import Path
 
-__all__ = ["arp_client", "client", "server", "MATRICES"]
+__all__ = ["arp_client", "client", "modbus_tcp_client", "server", "MATRICES"]
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from protocols.arp.arp_client.tests import cases as arp_client
@@ -17,6 +17,11 @@ from protocols.http.http_server.tests import cases as server
 from protocols.iec101.iec101_slave.tests import cases as iec101
 from protocols.iec104.iec104_server.tests import cases as iec104
 from protocols.igmp.igmp_member.tests import cases as igmp
+from protocols.modbus.modbus_ascii_server.tests import cases as modbus_ascii
+from protocols.modbus.modbus_rtu_over_tcp_server.tests import cases as modbus_rtu_over_tcp
+from protocols.modbus.modbus_rtu_server.tests import cases as modbus_rtu
+from protocols.modbus.modbus_tcp_client.tests import cases as modbus_tcp_client
+from protocols.modbus.modbus_tcp_server.tests import cases as modbus_tcp
 from protocols.mpls.mpls_icmp_echo_responder.tests import cases as mpls
 from protocols.mqtt.mqtt_broker.tests import cases as mqtt
 from protocols.mqtt_sn.mqtt_sn_gateway.tests import cases as mqtt_sn
@@ -35,7 +40,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def registered_matrices():
     modules = {
         Path(module.__file__).resolve(): module
-        for module in (server, peer, dlt645, rtp, rtcp, telnet, mqtt_sn, dns, mqtt, iec104, iec101, vxlan, igmp, mpls, profinet, soap, smtp, ftp, dicom)
+        for module in (server, peer, dlt645, rtp, rtcp, telnet, mqtt_sn, dns, mqtt, iec104, iec101, vxlan, igmp, mpls, profinet, soap, smtp, ftp, dicom, modbus_tcp, modbus_rtu_over_tcp, modbus_rtu, modbus_ascii)
     }
     result = {}
     for row in json.loads((ROOT / "product.json").read_text())["roles"]:

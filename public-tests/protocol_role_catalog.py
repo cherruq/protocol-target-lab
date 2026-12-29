@@ -6,7 +6,7 @@ import json
 import os
 from pathlib import Path
 import select
-from role_cases import arp_client, client, server as server_cases
+from role_cases import arp_client, client, modbus_tcp_client, server as server_cases
 import subprocess
 import tempfile
 from urllib.error import HTTPError
@@ -189,6 +189,7 @@ def check_catalog(binary: Path, root: Path) -> None:
                 assert json.load(response)["kind"] == "rejected"
             client.check_unavailable(base_url)
             arp_client.check_unavailable(base_url)
+            modbus_tcp_client.check_unavailable(base_url)
             server_cases.check_saved(base_url)
             for path in (
                 "/api/protocols/dns-server/description",

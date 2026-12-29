@@ -21,6 +21,11 @@ import SoapServer from "./protocols/soap/soap_server/SoapPage";
 import SmtpServer from "./protocols/smtp/smtp_server/SmtpPage";
 import FtpServer from "./protocols/ftp/ftp_server/FtpPage";
 import DicomScp from "./protocols/dicom/dicom_scp/DicomPage";
+import ModbusTcpServer from "./protocols/modbus/modbus_tcp_server/ModbusTcpPage";
+import ModbusRtuOverTcpServer from "./protocols/modbus/modbus_rtu_over_tcp_server/ModbusRtuOverTcpPage";
+import ModbusRtuServer from "./protocols/modbus/modbus_rtu_server/ModbusRtuPage";
+import ModbusAsciiServer from "./protocols/modbus/modbus_ascii_server/ModbusAsciiPage";
+import ModbusTcpClient from "./protocols/modbus/modbus_tcp_client/ModbusTcpClientPage";
 
 export const pages: Record<string, ComponentType<PageProps>> = {
   "http_server": Server,
@@ -44,6 +49,11 @@ export const pages: Record<string, ComponentType<PageProps>> = {
   "smtp_server": SmtpServer,
   "ftp_server": FtpServer,
   "dicom_scp": DicomScp,
+  "modbus_tcp_server": ModbusTcpServer,
+  "modbus_rtu_over_tcp_server": ModbusRtuOverTcpServer,
+  "modbus_rtu_server": ModbusRtuServer,
+  "modbus_ascii_server": ModbusAsciiServer,
+  "modbus_tcp_client": ModbusTcpClient,
 };
 if (import.meta.env.MODE === "test-role") {
   const { default: Counter } = await import("./protocols/counter/test_counter/CounterPage");

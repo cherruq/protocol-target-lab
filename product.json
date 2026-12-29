@@ -83,6 +83,26 @@
     {
       "protocol": "dicom",
       "role_id": "dicom_scp"
+    },
+    {
+      "protocol": "modbus",
+      "role_id": "modbus_tcp_server"
+    },
+    {
+      "protocol": "modbus",
+      "role_id": "modbus_rtu_over_tcp_server"
+    },
+    {
+      "protocol": "modbus",
+      "role_id": "modbus_rtu_server"
+    },
+    {
+      "protocol": "modbus",
+      "role_id": "modbus_ascii_server"
+    },
+    {
+      "protocol": "modbus",
+      "role_id": "modbus_tcp_client"
     }
   ],
   "test_roles": [

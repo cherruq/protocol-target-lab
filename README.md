@@ -1,6 +1,6 @@
 # Protocol Target Lab
 
-A local protocol workbench for **HTTP Server**, **HTTP Client**, **BFD Peer**, **DL/T645 Meter**, **RTP Receiver**, **RTCP Receiver**, **Telnet Server**, **MQTT-SN Gateway**, **DNS Server**, **MQTT Broker**, **IEC 104 Server**, **IEC 101 Slave**, **VXLAN ARP Responder**, **ARP Client**, **IGMP Member**, **MPLS ICMP Echo Responder**, **PROFINET DCP/PTCP Target**, **SOAP Server**, **SMTP Server**, **FTP Server**, and **DICOM SCP**.
+A local protocol workbench for **HTTP Server**, **HTTP Client**, **BFD Peer**, **DL/T645 Meter**, **RTP Receiver**, **RTCP Receiver**, **Telnet Server**, **MQTT-SN Gateway**, **DNS Server**, **MQTT Broker**, **IEC 104 Server**, **IEC 101 Slave**, **VXLAN ARP Responder**, **ARP Client**, **IGMP Member**, **MPLS ICMP Echo Responder**, **PROFINET DCP/PTCP Target**, **SOAP Server**, **SMTP Server**, **FTP Server**, **DICOM SCP**, **Modbus TCP Server**, **Modbus RTU over TCP Server**, **Modbus RTU Server**, **Modbus ASCII Server**, and **Modbus TCP Client**.
 The Rust manager serves a Web UI and the same JSON operations through `plabctl`.
 Each published protocol role is compiled in; a deployment cannot load plugins.
 Run the management endpoint on a controlled test network.
@@ -28,8 +28,13 @@ Run the management endpoint on a controlled test network.
 | [SMTP Server](protocols/smtp/smtp_server/docs/smtp.md) | Run unmodified `aiosmtpd 1.4.6` over TCP with optional lab `STARTTLS`, `AUTH PLAIN`/`LOGIN`, configurable response modes, bounded in-memory sink, and independent `smtplib` validation. |
 | [FTP Server](protocols/ftp/ftp_server/docs/ftp.md) | Run unmodified `pyftpdlib 2.2.0` RFC 959 FTP target over TCP with bounded `PASV` port range, optional NAT `masquerade_address`, seeded isolated fixtures, optional quota-bounded writes, and independent `ftplib` validation. |
 | [DICOM SCP](protocols/dicom/dicom_scp/docs/dicom.md) | Run unmodified `pynetdicom 3.0.4` + `pydicom 3.0.2` DICOM SCP supporting `C-ECHO`, bounded in-memory `C-STORE`, synthetic non-PHI `C-FIND`, optional lab TLS 1.2+, strict Called AE validation, and independent SCU verification. |
+| [Modbus TCP Server](protocols/modbus/modbus_tcp_server/docs/modbus_tcp.md) | Run unmodified `pymodbus 3.17.0` Modbus TCP (MBAP) target on port 502 with seeded coils/registers, fault modes, optional writes, and independent verification. |
+| [Modbus RTU over TCP Server](protocols/modbus/modbus_rtu_over_tcp_server/docs/modbus_rtu_over_tcp.md) | Run unmodified `pymodbus 3.17.0` Modbus RTU + CRC-16 over raw TCP target on port 502 with seeded coils/registers, fault modes, and independent verification. |
+| [Modbus RTU Server](protocols/modbus/modbus_rtu_server/docs/modbus_rtu.md) | Run unmodified `pymodbus 3.17.0` Modbus RTU serial-over-TCP/PTY target (default port 5020) with host PTY bridge helper (`modbus_rtu_serial.py`) and independent verification. |
+| [Modbus ASCII Server](protocols/modbus/modbus_ascii_server/docs/modbus_ascii.md) | Run unmodified `pymodbus 3.17.0` Modbus ASCII serial-over-TCP/PTY target (default port 5021) with host PTY bridge helper (`modbus_ascii_serial.py`) and independent verification. |
+| [Modbus TCP Client](protocols/modbus/modbus_tcp_client/docs/modbus_tcp_client.md) | Send single or finite batches (1–100) of Modbus TCP FC01–FC06 requests from a disposable unprivileged `pymodbus 3.17.0` container. |
 
-The published IDs are `http_server`, `http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway`, `dns_server`, `mqtt_broker`, `iec104_server`, `iec101_slave`, `vxlan_arp_responder`, `arp_client`, `igmp_member`, `mpls_icmp_echo_responder`, `profinet_target`, `soap_server`, `smtp_server`, `ftp_server` and `dicom_scp`.
+The published IDs are `http_server`, `http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway`, `dns_server`, `mqtt_broker`, `iec104_server`, `iec101_slave`, `vxlan_arp_responder`, `arp_client`, `igmp_member`, `mpls_icmp_echo_responder`, `profinet_target`, `soap_server`, `smtp_server`, `ftp_server`, `dicom_scp`, `modbus_tcp_server`, `modbus_rtu_over_tcp_server`, `modbus_rtu_server`, `modbus_ascii_server` and `modbus_tcp_client`.
 The Web link `/?role_id=bfd_peer` selects the same role as
 `plabctl describe bfd_peer`. See the [release inventory](product.json)
 and [role development guide](docs/role-development.md). The three source

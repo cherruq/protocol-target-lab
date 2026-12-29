@@ -1,0 +1,63 @@
+[
+  {
+    "id": "modbus.server.overview",
+    "section": "overview",
+    "topic": "Modbus 服务端核心",
+    "text": "四个 Modbus 服务端角色共用未修改的 pymodbus 3.17.0 共享运行时镜像，暴露确定性初始化的线圈、离散量输入、保持寄存器与输入寄存器存储区。",
+    "role_ids": [
+      "modbus_tcp_server",
+      "modbus_rtu_over_tcp_server",
+      "modbus_rtu_server",
+      "modbus_ascii_server"
+    ]
+  },
+  {
+    "id": "modbus.server.configuration",
+    "section": "configuration",
+    "topic": "寄存器与故障模式",
+    "text": "可配置站号 unit_id（1–247）、保持寄存器种子（1–16 个 u16）、最大并发连接数（1–100）、写权限 allow_write 以及响应模式（normal / illegal_function / slave_busy）。",
+    "role_ids": [
+      "modbus_tcp_server",
+      "modbus_rtu_over_tcp_server",
+      "modbus_rtu_server",
+      "modbus_ascii_server"
+    ]
+  },
+  {
+    "id": "modbus.server.verification",
+    "section": "verification",
+    "topic": "独立验证套件",
+    "text": "内置独立 pymodbus 验证客户端默认执行只读 ALL 套件（FC01–FC04 读校验与越界/禁写异常校验）；仅在 allow_write=true 且 response_mode=normal 时开放 WRITE_ROUNDTRIP（写后读回并还原）。",
+    "role_ids": [
+      "modbus_tcp_server",
+      "modbus_rtu_over_tcp_server",
+      "modbus_rtu_server",
+      "modbus_ascii_server"
+    ]
+  },
+  {
+    "id": "modbus.server.runtime",
+    "section": "runtime",
+    "topic": "内存状态与容器权限",
+    "text": "寄存器与线圈仅驻留容器内存，重启服务即恢复初始种子值；绑定 1024 以下标准端口（如 502）时容器仅授予最小 NET_BIND_SERVICE 能力，非特权端口以 65532:65532 运行。",
+    "role_ids": [
+      "modbus_tcp_server",
+      "modbus_rtu_over_tcp_server",
+      "modbus_rtu_server",
+      "modbus_ascii_server"
+    ]
+  },
+  {
+    "id": "modbus.shared.runtime",
+    "section": "connection",
+    "topic": "共享镜像交付",
+    "text": "Modbus 协议下全部 5 个角色共享同一离线镜像 protocol-target-lab/modbus:0.1.0（变量 PLAB_MODBUS_IMAGE），导出与导入仅需单份镜像归档。",
+    "role_ids": [
+      "modbus_tcp_server",
+      "modbus_rtu_over_tcp_server",
+      "modbus_rtu_server",
+      "modbus_ascii_server",
+      "modbus_tcp_client"
+    ]
+  }
+]

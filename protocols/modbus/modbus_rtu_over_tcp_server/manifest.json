@@ -1,0 +1,18 @@
+{
+  "role_id": "modbus_rtu_over_tcp_server",
+  "implementation": "pymodbus 3.17.0",
+  "image_id": "modbus_runtime",
+  "docs": [
+    "docs/modbus_rtu_over_tcp.md"
+  ],
+  "tests": [
+    "tests/cases.py"
+  ],
+  "unit_tests": [
+    "worker/test_modbus_rtu_over_tcp.py"
+  ],
+  "worker": [
+    "worker/rtu_over_tcp_server.py"
+  ],
+  "matrix": "tests/cases.py"
+}

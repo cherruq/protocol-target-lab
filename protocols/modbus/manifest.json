@@ -1,0 +1,43 @@
+{
+  "protocol": "modbus",
+  "images": [
+    {
+      "image_id": "modbus_runtime",
+      "key": "PLAB_MODBUS_IMAGE",
+      "reference": "protocol-target-lab/modbus:0.1.0",
+      "dockerfile": "common/image/Dockerfile",
+      "labels": {
+        "modbus-response-schema": "1",
+        "modbus-client-schema": "1",
+        "pymodbus-version": "3.17.0"
+      },
+      "context": [
+        "image/base-image.lock",
+        "image/dependencies.lock.json",
+        "image/requirements.lock",
+        "image/third-party/README.md",
+        "image/third-party/pymodbus-3.17.0-py3-none-any.whl",
+        "image/third-party/pymodbus-3.17.0.tar.gz",
+        "image/third-party/pymodbus/licenses/LICENSE",
+        "lib/modbus_client_core.py",
+        "lib/modbus_config.py",
+        "lib/modbus_server_core.py",
+        "lib/modbus_verify.py"
+      ],
+      "shared": [
+        "LICENSE"
+      ]
+    }
+  ],
+  "libraries": [
+    "common/lib/modbus_client_core.py",
+    "common/lib/modbus_config.py",
+    "common/lib/modbus_server_core.py",
+    "common/lib/modbus_verify.py"
+  ],
+  "docs": [
+    "common/docs/modbus_common.md"
+  ],
+  "guidance": "common/descriptions/zh-CN.json",
+  "tests": []
+}

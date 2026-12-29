@@ -1,0 +1,14 @@
+[
+  {
+    "id": "modbus_rtu.overview",
+    "section": "overview",
+    "topic": "RTU 串口字节流（TCP/PTY）",
+    "text": "Modbus RTU Server 在 TCP 串口字节流上承载 RTU + CRC-16 帧（默认端口 5020），并附带宿主机本地 PTY 桥接脚本 modbus_rtu_serial.py（暴露 /run/protocol-target-lab/serial/modbus-rtu）。"
+  },
+  {
+    "id": "modbus_rtu.connection",
+    "section": "connection",
+    "topic": "本地 PTY 串口桥接",
+    "text": "除直连 TCP 端口外，可在宿主机以 root 运行 /usr/libexec/protocol-target-lab/modbus_rtu_serial.py start --host <IP> --port <PORT>，供需要本地串口设备路径的 RTU 主站接入。"
+  }
+]

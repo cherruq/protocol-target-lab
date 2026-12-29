@@ -8,7 +8,7 @@ The CLI uses the same management HTTP endpoint as the Web workbench. Set
 ## Protocol role module calls
 
 Use the exact `role_id` from the catalog. The release contains `http_server`,
-`http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway`, `dns_server`, `mqtt_broker`, `iec104_server`, `iec101_slave`, `vxlan_arp_responder`, `arp_client`, `igmp_member`, `mpls_icmp_echo_responder`, `profinet_target`, `soap_server`, `smtp_server`, `ftp_server` and `dicom_scp`. For example, `plabctl describe http_client`
+`http_client`, `bfd_peer`, `dlt645_meter`, `rtp_receiver`, `rtcp_receiver`, `telnet_server`, `mqtt_sn_gateway`, `dns_server`, `mqtt_broker`, `iec104_server`, `iec101_slave`, `vxlan_arp_responder`, `arp_client`, `igmp_member`, `mpls_icmp_echo_responder`, `profinet_target`, `soap_server`, `smtp_server`, `ftp_server`, `dicom_scp`, `modbus_tcp_server`, `modbus_rtu_over_tcp_server`, `modbus_rtu_server`, `modbus_ascii_server` and `modbus_tcp_client`. For example, `plabctl describe http_client`
 reads the same information as `GET /api/protocols/http_client/description`.
 The role category `role`, protocol name `protocol` and instance `id` are
 separate fields. Use `POST /api/roles/{role_id}/invoke` for direct JSON calls.
@@ -78,5 +78,10 @@ See [HTTP Server](../protocols/http/http_server/docs/http.md),
 [PROFINET DCP/PTCP Target](../protocols/profinet/profinet_target/docs/profinet.md),
 [SOAP Server](../protocols/soap/soap_server/docs/soap.md),
 [SMTP Server](../protocols/smtp/smtp_server/docs/smtp.md),
-[FTP Server](../protocols/ftp/ftp_server/docs/ftp.md) and
-[DICOM SCP](../protocols/dicom/dicom_scp/docs/dicom.md) for examples.
+[FTP Server](../protocols/ftp/ftp_server/docs/ftp.md),
+[DICOM SCP](../protocols/dicom/dicom_scp/docs/dicom.md),
+[Modbus TCP Server](../protocols/modbus/modbus_tcp_server/docs/modbus_tcp.md),
+[Modbus RTU over TCP Server](../protocols/modbus/modbus_rtu_over_tcp_server/docs/modbus_rtu_over_tcp.md),
+[Modbus RTU Server](../protocols/modbus/modbus_rtu_server/docs/modbus_rtu.md),
+[Modbus ASCII Server](../protocols/modbus/modbus_ascii_server/docs/modbus_ascii.md) and
+[Modbus TCP Client](../protocols/modbus/modbus_tcp_client/docs/modbus_tcp_client.md) for examples.
