@@ -51,7 +51,7 @@ export default function Iec101ConfigForm({
                   ? "单字节通道 single · 1/1/1/1"
                   : "双字节通道 double · 2/2/2/3"}
               </legend>
-              <div className="field-row">
+              <div className="iec101-channel-grid">
                 {(
                   [
                     ["port", "TCP 端口", 1, 65535],

@@ -198,238 +198,243 @@ export default function ClientTests({
   }
 
   return (
-    <section className="client-tests" aria-labelledby={`tests-${instance.id}`}>
-      <div className="client-test-heading">
-        <div>
-          <h3 id={`tests-${instance.id}`}>内置客户端测试</h3>
-          <p>{guideText("http.verification.clienttests.005")}</p>
-        </div>
+    <section
+      className="panel client-tests"
+      aria-labelledby={`tests-${instance.id}`}
+    >
+      <div className="panel-heading">
+        <h2 id={`tests-${instance.id}`}>内置客户端测试</h2>
       </div>
-      {hasUnappliedConfig && (
-        <div className="test-config-notice">
-          {guideText("http.verification.clienttests.006")}
-        </div>
-      )}
-      <div className="test-controls">
-        <label htmlFor={`test-path-${instance.id}`}>
-          测试路径
-          <select
-            id={`test-path-${instance.id}`}
-            value={path}
-            onChange={(event) => setPath(event.target.value as TestPath)}
-            disabled={submitting || running}
-          >
-            {paths.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="test-method-buttons">
-          {testMethods.map((method) => (
-            <button
-              type="button"
-              className={`button ${method === "ALL" ? "primary" : ""}`}
-              key={method}
-              disabled={
-                disabled ||
-                !httpMethodsForPath(path).includes(method) ||
-                Boolean(snapshot && !snapshot.cases.includes(method))
-              }
-              onClick={() => void start({ method, path })}
-            >
-              {method === "ALL"
-                ? "全部测试"
-                : method === "GET"
-                  ? "GET 测试"
-                  : method}
-            </button>
-          ))}
-        </div>
-      </div>
-      {!["/ok", "/chunked", "/close"].includes(path) && (
-        <p className="test-config-notice">
-          {guideText("http.verification.clienttests.007")}
-          {path === "/head" || path === "/health"
-            ? guideText("http.verification.clienttests.008")
-            : guideText("http.verification.clienttests.009")}
+      <div className="client-tests-body">
+        <p className="client-test-intro">
+          {guideText("http.verification.clienttests.005")}
         </p>
-      )}
-      {!instance.enabled || instance.status !== "running" ? (
-        <p className="test-availability">
-          {guideText("http.verification.clienttests.010")}
-        </p>
-      ) : instance.current_operation ? (
-        <p className="test-availability">
-          {guideText("http.verification.clienttests.011")}
-        </p>
-      ) : null}
-      {fetchError && (
-        <div className="test-error" role="alert">
-          无法读取测试状态：{fetchError}
-          {snapshot?.current && "。以下为最后获取的结果，当前状态待重新核对。"}
-        </div>
-      )}
-      {startError && (
-        <div className="test-error" role="alert">
-          {startError}
-        </div>
-      )}
-      {sessionNotice && (
-        <div className="test-config-notice" role="status">
-          {sessionNotice}
-        </div>
-      )}
-      {submitting && !current && (
-        <div className="test-awaiting" role="status">
-          正在提交客户端测试…
-        </div>
-      )}
-      {current ? (
-        <div className="test-result" aria-live="polite">
-          <div className="test-result-heading">
-            <div>
-              <span className={`test-status test-status-${current.status}`}>
-                {statuses[current.status]}
-              </span>
-              <strong>
-                {current.method === "ALL"
-                  ? ["/ok", "/chunked", "/close"].includes(current.path)
-                    ? "全部方法"
-                    : "场景验证"
-                  : current.method}{" "}
-                {current.path}
-              </strong>
-              <span className="test-elapsed">{testDurationLabel(current)}</span>
-            </div>
-            <button
-              className="button"
-              type="button"
-              disabled={current.status === "running"}
-              onClick={download}
-            >
-              下载 JSON 报告
-            </button>
+        {hasUnappliedConfig && (
+          <div className="test-config-notice">
+            {guideText("http.verification.clienttests.006")}
           </div>
-          <div className="test-snapshot">
-            <span>测试快照：{configDescription(current.applied_config)}</span>
-            <span>
-              被测容器：<code>{current.source_container_id.slice(0, 12)}</code>
-            </span>
-            {current.report?.exit_code !== undefined && (
+        )}
+        <div className="test-controls">
+          <label htmlFor={`test-path-${instance.id}`}>
+            测试路径
+            <select
+              id={`test-path-${instance.id}`}
+              value={path}
+              onChange={(event) => setPath(event.target.value as TestPath)}
+              disabled={submitting || running}
+            >
+              {paths.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="test-method-buttons">
+            {testMethods.map((method) => (
+              <button
+                type="button"
+                className={`button ${method === "ALL" ? "primary" : ""}`}
+                key={method}
+                disabled={
+                  disabled ||
+                  !httpMethodsForPath(path).includes(method) ||
+                  Boolean(snapshot && !snapshot.cases.includes(method))
+                }
+                onClick={() => void start({ method, path })}
+              >
+                {method === "ALL"
+                  ? "全部测试"
+                  : method === "GET"
+                    ? "GET 测试"
+                    : method}
+              </button>
+            ))}
+          </div>
+        </div>
+        {!["/ok", "/chunked", "/close"].includes(path) && (
+          <p className="test-config-notice">
+            {guideText("http.verification.clienttests.007")}
+            {path === "/head" || path === "/health"
+              ? guideText("http.verification.clienttests.008")
+              : guideText("http.verification.clienttests.009")}
+          </p>
+        )}
+        {!instance.enabled || instance.status !== "running" ? (
+          <p className="test-availability">
+            {guideText("http.verification.clienttests.010")}
+          </p>
+        ) : instance.current_operation ? (
+          <p className="test-availability">
+            {guideText("http.verification.clienttests.011")}
+          </p>
+        ) : null}
+        {fetchError && (
+          <div className="test-error" role="alert">
+            无法读取测试状态：{fetchError}
+            {snapshot?.current && "。以下为最后获取的结果，当前状态待重新核对。"}
+          </div>
+        )}
+        {startError && (
+          <div className="test-error" role="alert">
+            {startError}
+          </div>
+        )}
+        {sessionNotice && (
+          <div className="test-config-notice" role="status">
+            {sessionNotice}
+          </div>
+        )}
+        {submitting && !current && (
+          <div className="test-awaiting" role="status">
+            正在提交客户端测试…
+          </div>
+        )}
+        {current ? (
+          <div className="test-result" aria-live="polite">
+            <div className="test-result-heading">
+              <div>
+                <span className={`test-status test-status-${current.status}`}>
+                  {statuses[current.status]}
+                </span>
+                <strong>
+                  {current.method === "ALL"
+                    ? ["/ok", "/chunked", "/close"].includes(current.path)
+                      ? "全部方法"
+                      : "场景验证"
+                    : current.method}{" "}
+                  {current.path}
+                </strong>
+                <span className="test-elapsed">{testDurationLabel(current)}</span>
+              </div>
+              <button
+                className="button"
+                type="button"
+                disabled={current.status === "running"}
+                onClick={download}
+              >
+                下载 JSON 报告
+              </button>
+            </div>
+            <div className="test-snapshot">
+              <span>测试快照：{configDescription(current.applied_config)}</span>
               <span>
-                客户端退出码：
-                {current.report.exit_code === null
-                  ? "未取得"
-                  : current.report.exit_code}
+                被测容器：<code>{current.source_container_id.slice(0, 12)}</code>
               </span>
+              {current.report?.exit_code !== undefined && (
+                <span>
+                  客户端退出码：
+                  {current.report.exit_code === null
+                    ? "未取得"
+                    : current.report.exit_code}
+                </span>
+              )}
+            </div>
+            {sourceChanged && (
+              <p className="test-config-notice">
+                {guideText("http.verification.clienttests.012")}
+              </p>
+            )}
+            <div
+              className={`test-cleanup ${current.cleanup_complete ? "complete" : current.status === "running" ? "pending" : "residue"}`}
+            >
+              {current.cleanup_complete
+                ? "客户端容器已清理"
+                : current.status === "running"
+                  ? "客户端容器运行中，尚未清理"
+                  : `客户端容器未清理，存在残留：${current.container_name}`}
+            </div>
+            {current.error && (
+              <div className="test-error" role="alert">
+                客户端执行错误：{current.error}
+              </div>
+            )}
+            {current.report?.error && current.report.error !== current.error && (
+              <div className="test-error" role="alert">
+                测试报告：{current.report.error}
+              </div>
+            )}
+            {checks.length > 0 && (
+              <>
+                <div className="test-counts">
+                  共 {counts.total} 项 · 通过 {counts.passed} · 失败{" "}
+                  {counts.failed}
+                </div>
+                <div className="test-check-list">
+                  {checks.map((check, index) => (
+                    <details
+                      className={`test-check ${check.passed ? "passed" : "failed"}`}
+                      key={`${current.id}-${index}`}
+                      open={!check.passed}
+                    >
+                      <summary>
+                        <span className="check-mark">
+                          {check.passed ? "✓" : "!"}
+                        </span>
+                        <span className="test-check-name">{check.name}</span>
+                        <span className="test-check-summary">
+                          {check.request?.method} {check.request?.path}
+                          {check.response?.status !== undefined
+                            ? check.response.status === null
+                              ? ` · ${httpResponseStatus(check.response)}`
+                              : ` · HTTP ${check.response.status}`
+                            : ""}
+                        </span>
+                        {check.seconds !== undefined ||
+                        check.duration_ms !== undefined ? (
+                          <span className="test-check-time">
+                            {(
+                              check.seconds ?? (check.duration_ms || 0) / 1000
+                            ).toFixed(3)}{" "}
+                            秒
+                          </span>
+                        ) : null}
+                        <span className="test-check-outcome">
+                          {check.passed ? "通过" : "失败"}
+                        </span>
+                      </summary>
+                      {check.error && (
+                        <p className="test-check-error">{check.error}</p>
+                      )}
+                      {check.expected_behavior && (
+                        <p>
+                          {guideText("http.verification.clienttests.013")}
+                          {check.expected_behavior}
+                        </p>
+                      )}
+                      {check.quiet_window_seconds !== undefined && (
+                        <p>
+                          {guideText("http.verification.clienttests.014")}
+                          {check.quiet_window_seconds}
+                          {guideText("http.verification.clienttests.015")}
+                        </p>
+                      )}
+                      <div className="test-wire-grid">
+                        <WireSummary title="请求" message={check.request} />
+                        <WireSummary title="响应" message={check.response} />
+                      </div>
+                    </details>
+                  ))}
+                </div>
+              </>
+            )}
+            {!checks.length && current.status === "running" && (
+              <p className="test-empty">
+                {guideText("http.verification.clienttests.016")}
+              </p>
+            )}
+            {!checks.length && current.status !== "running" && (
+              <p className="test-empty">
+                {guideText("http.verification.clienttests.017")}
+              </p>
             )}
           </div>
-          {sourceChanged && (
-            <p className="test-config-notice">
-              {guideText("http.verification.clienttests.012")}
-            </p>
-          )}
-          <div
-            className={`test-cleanup ${current.cleanup_complete ? "complete" : current.status === "running" ? "pending" : "residue"}`}
-          >
-            {current.cleanup_complete
-              ? "客户端容器已清理"
-              : current.status === "running"
-                ? "客户端容器运行中，尚未清理"
-                : `客户端容器未清理，存在残留：${current.container_name}`}
-          </div>
-          {current.error && (
-            <div className="test-error" role="alert">
-              客户端执行错误：{current.error}
-            </div>
-          )}
-          {current.report?.error && current.report.error !== current.error && (
-            <div className="test-error" role="alert">
-              测试报告：{current.report.error}
-            </div>
-          )}
-          {checks.length > 0 && (
-            <>
-              <div className="test-counts">
-                共 {counts.total} 项 · 通过 {counts.passed} · 失败{" "}
-                {counts.failed}
-              </div>
-              <div className="test-check-list">
-                {checks.map((check, index) => (
-                  <details
-                    className={`test-check ${check.passed ? "passed" : "failed"}`}
-                    key={`${current.id}-${index}`}
-                    open={!check.passed}
-                  >
-                    <summary>
-                      <span className="check-mark">
-                        {check.passed ? "✓" : "!"}
-                      </span>
-                      <span className="test-check-name">{check.name}</span>
-                      <span className="test-check-summary">
-                        {check.request?.method} {check.request?.path}
-                        {check.response?.status !== undefined
-                          ? check.response.status === null
-                            ? ` · ${httpResponseStatus(check.response)}`
-                            : ` · HTTP ${check.response.status}`
-                          : ""}
-                      </span>
-                      {check.seconds !== undefined ||
-                      check.duration_ms !== undefined ? (
-                        <span className="test-check-time">
-                          {(
-                            check.seconds ?? (check.duration_ms || 0) / 1000
-                          ).toFixed(3)}{" "}
-                          秒
-                        </span>
-                      ) : null}
-                      <span className="test-check-outcome">
-                        {check.passed ? "通过" : "失败"}
-                      </span>
-                    </summary>
-                    {check.error && (
-                      <p className="test-check-error">{check.error}</p>
-                    )}
-                    {check.expected_behavior && (
-                      <p>
-                        {guideText("http.verification.clienttests.013")}
-                        {check.expected_behavior}
-                      </p>
-                    )}
-                    {check.quiet_window_seconds !== undefined && (
-                      <p>
-                        {guideText("http.verification.clienttests.014")}
-                        {check.quiet_window_seconds}
-                        {guideText("http.verification.clienttests.015")}
-                      </p>
-                    )}
-                    <div className="test-wire-grid">
-                      <WireSummary title="请求" message={check.request} />
-                      <WireSummary title="响应" message={check.response} />
-                    </div>
-                  </details>
-                ))}
-              </div>
-            </>
-          )}
-          {!checks.length && current.status === "running" && (
-            <p className="test-empty">
-              {guideText("http.verification.clienttests.016")}
-            </p>
-          )}
-          {!checks.length && current.status !== "running" && (
-            <p className="test-empty">
-              {guideText("http.verification.clienttests.017")}
-            </p>
-          )}
-        </div>
-      ) : !submitting && !fetchError ? (
-        <p className="test-empty">
-          {guideText("http.verification.clienttests.018")}
-        </p>
-      ) : null}
+        ) : !submitting && !fetchError ? (
+          <p className="test-empty">
+            {guideText("http.verification.clienttests.018")}
+          </p>
+        ) : null}
+      </div>
     </section>
   );
 }

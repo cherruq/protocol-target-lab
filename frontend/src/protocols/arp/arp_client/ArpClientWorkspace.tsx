@@ -341,9 +341,11 @@ export default function ArpClientWorkspace({
   return (
     <div className="arp-client-workspace" ref={fields}>
       <section className="panel arp-request-panel" aria-labelledby="arp-client-request">
+        <div className="panel-heading">
+          <h2 id="arp-client-request">请求参数</h2>
+        </div>
         <form noValidate onSubmit={(event) => event.preventDefault()}>
           <div className="arp-request-fields">
-            <h2 id="arp-client-request">请求参数</h2>
             <fieldset className="arp-form-group">
               <legend>请求选项</legend>
               <div className="arp-form-grid arp-request-options">
@@ -646,16 +648,20 @@ export default function ArpClientWorkspace({
         </form>
       </section>
 
-      <section className="panel arp-details" aria-label="请求结构">
-        <h2>请求结构</h2>
-        {form.request_scenario.mode === "short-arp" && (
-          <p>{guideText("arp_client.configuration.structure.short_arp")}</p>
-        )}
-        <p>{guideText("arp_client.configuration.structure.frame")}</p>
+      <section className="panel arp-details" aria-labelledby="arp-client-structure">
+        <div className="panel-heading">
+          <h2 id="arp-client-structure">请求结构</h2>
+        </div>
+        <div className="arp-details-body">
+          {form.request_scenario.mode === "short-arp" && (
+            <p>{guideText("arp_client.configuration.structure.short_arp")}</p>
+          )}
+          <p>{guideText("arp_client.configuration.structure.frame")}</p>
+        </div>
       </section>
 
       <section className="panel arp-details" aria-labelledby="arp-client-result">
-        <div className="arp-result-heading">
+        <div className="panel-heading">
           <h2 id="arp-client-result">请求结果</h2>
           {run && run.attempts.length > 0 && (
             <div className="arp-result-tools">
@@ -673,67 +679,69 @@ export default function ArpClientWorkspace({
             </div>
           )}
         </div>
-        {run ? (
-          <>
-            <p role="status">
-              {statuses[run.status]} · 已开始 {run.started}/{run.count} · 已确认发送{" "}
-              {run.sent}
-              {run.in_flight && " · 当前轮等待应答"}
-            </p>
-            {run.durability_unconfirmed && (
-              <p className="muted">参数保存耐久性未确认。</p>
-            )}
-            {run.error && (
-              <p className="action-feedback error" role="alert">
-                {run.error}
+        <div className="arp-details-body">
+          {run ? (
+            <>
+              <p role="status">
+                {statuses[run.status]} · 已开始 {run.started}/{run.count} · 已确认发送{" "}
+                {run.sent}
+                {run.in_flight && " · 当前轮等待应答"}
               </p>
-            )}
-            {run.attempts.length > 0 && (
-              <ol
-                ref={attemptsRef}
-                className="arp-attempt-list"
-                onScroll={onAttemptsScroll}
-              >
-                {run.attempts.map((attempt) => {
-                  const tone =
-                    attempt.status === "send_error"
-                      ? "arp-attempt-error"
-                      : attempt.status === "timeout"
-                        ? attempt.negative_silent
-                          ? "arp-attempt-ok"
-                          : "arp-attempt-warn"
-                        : "arp-attempt-ok";
-                  return (
-                    <li key={attempt.round} className={tone}>
-                      {attempt.mapping
-                        ? `${attempt.mapping.mapping_ip} → ${attempt.mapping.mapping_mac}`
+              {run.durability_unconfirmed && (
+                <p className="muted">参数保存耐久性未确认。</p>
+              )}
+              {run.error && (
+                <p className="action-feedback error" role="alert">
+                  {run.error}
+                </p>
+              )}
+              {run.attempts.length > 0 && (
+                <ol
+                  ref={attemptsRef}
+                  className="arp-attempt-list"
+                  onScroll={onAttemptsScroll}
+                >
+                  {run.attempts.map((attempt) => {
+                    const tone =
+                      attempt.status === "send_error"
+                        ? "arp-attempt-error"
                         : attempt.status === "timeout"
                           ? attempt.negative_silent
-                            ? "超时（预期静默）"
-                            : "超时"
-                          : attempt.sent === null
-                            ? "发帧结果未知"
-                            : "发送或结果读取失败"}
-                      {attempt.elapsed_ms !== null && ` · ${attempt.elapsed_ms} ms`}
-                      {Boolean(attempt.unexpected_responses) &&
-                        ` · 非预期应答 ${attempt.unexpected_responses}`}
-                      {attempt.error && ` · ${attempt.error}`}
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-            {run.attempts.length > 0 && (
-              <p className="muted">
-                结果归于当前等待窗口。同样的迟到应答可能无法区分。
-              </p>
-            )}
-          </>
-        ) : (
-          <p className="muted">
-            {state ? "发送请求后查看结果。" : "正在读取请求状态…"}
-          </p>
-        )}
+                            ? "arp-attempt-ok"
+                            : "arp-attempt-warn"
+                          : "arp-attempt-ok";
+                    return (
+                      <li key={attempt.round} className={tone}>
+                        {attempt.mapping
+                          ? `${attempt.mapping.mapping_ip} → ${attempt.mapping.mapping_mac}`
+                          : attempt.status === "timeout"
+                            ? attempt.negative_silent
+                              ? "超时（预期静默）"
+                              : "超时"
+                            : attempt.sent === null
+                              ? "发帧结果未知"
+                              : "发送或结果读取失败"}
+                        {attempt.elapsed_ms !== null && ` · ${attempt.elapsed_ms} ms`}
+                        {Boolean(attempt.unexpected_responses) &&
+                          ` · 非预期应答 ${attempt.unexpected_responses}`}
+                        {attempt.error && ` · ${attempt.error}`}
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+              {run.attempts.length > 0 && (
+                <p className="muted">
+                  结果归于当前等待窗口。同样的迟到应答可能无法区分。
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="muted">
+              {state ? "发送请求后查看结果。" : "正在读取请求状态…"}
+            </p>
+          )}
+        </div>
       </section>
     </div>
   );

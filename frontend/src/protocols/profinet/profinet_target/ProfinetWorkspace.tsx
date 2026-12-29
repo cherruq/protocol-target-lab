@@ -178,27 +178,29 @@ export default function ProfinetWorkspace({
           <div className="instance-actions">
             <button
               type="button"
-              className="button primary"
+              className={!running && !dirty ? "button primary" : "button"}
               disabled={locked || running}
               onClick={() => onOperate("start")}
             >
-              {busy === "start" ? "正在提交启动…" : "启动"}
+              {busy === "start" ? "正在启动…" : "启动"}
             </button>
             <button
               type="button"
               className="button"
-              disabled={locked}
+              disabled={locked || instance.status === "stopped"}
               onClick={() => onOperate("stop")}
             >
-              停止
+              {busy === "stop" ? "正在停止…" : "停止"}
             </button>
             <button
               type="button"
-              className="button"
+              className={
+                running && pending && !dirty ? "button primary" : "button"
+              }
               disabled={locked}
               onClick={() => onOperate("restart")}
             >
-              {busy === "restart" ? "正在提交重启…" : "重启并应用"}
+              {busy === "restart" ? "正在重启…" : "重启并应用"}
             </button>
           </div>
           {dirty && (
@@ -242,7 +244,11 @@ export default function ProfinetWorkspace({
             <p>
               保存只更新完整启动配置，不发送 DCP Set；重启后应用新 PTCP/MAC 参数，已有原生存储仍优先于初始 DCP 参数。
             </p>
-            <button type="submit" className="button primary" disabled={locked}>
+            <button
+              type="submit"
+              className={dirty ? "button primary" : "button"}
+              disabled={locked}
+            >
               {busy === "save" ? "正在保存…" : "保存配置"}
             </button>
           </div>

@@ -77,30 +77,6 @@
   flex-shrink: 0;
 }
 
-.ftp-commands {
-  list-style: none;
-  padding: 0;
-  margin: 12px 0 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.ftp-commands li {
-  background: var(--surface-subtle);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 8px 10px;
-  min-width: 0;
-}
-
-.ftp-commands code {
-  font-size: 12px;
-  color: var(--text-secondary);
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-
 .ftp-notes {
   margin: 12px 0 0;
   padding-left: 18px;

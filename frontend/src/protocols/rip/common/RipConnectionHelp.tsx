@@ -1,5 +1,5 @@
-import { useState } from "react";
 import { guideText } from "../../../framework/protocol-description.ts";
+import CommandList from "../../../shared/CommandList";
 import { quoteShellCommand, type RipSpec } from "./rip-config.ts";
 
 export type RipConnectionInfo = {
@@ -47,16 +47,6 @@ export default function RipConnectionHelp({
   connection: RipConnectionInfo | null;
   error: string;
 }) {
-  const [copied, setCopied] = useState("");
-
-  function copy(text: string) {
-    if (!navigator.clipboard) return;
-    void navigator.clipboard.writeText(text).then(() => {
-      setCopied(text);
-      window.setTimeout(() => setCopied(""), 1500);
-    });
-  }
-
   return (
     <section
       className="panel"
@@ -102,39 +92,19 @@ export default function RipConnectionHelp({
         {connection?.tool_commands && connection.tool_commands.length > 0 && (
           <>
             <h3 className="rip-section-subtitle">外部工具接入 data 网桥</h3>
-            {connection.tool_commands.map((item) => {
-              const text = quoteShellCommand(item.argv);
-              return (
-                <div key={item.label} className="rip-command-row">
-                  <code>{text}</code>
-                  <button
-                    type="button"
-                    className="button"
-                    onClick={() => copy(text)}
-                  >
-                    {copied === text ? "已复制" : "复制"}
-                  </button>
-                </div>
-              );
-            })}
+            <CommandList
+              commands={connection.tool_commands.map((item) => ({
+                label: item.label,
+                command: quoteShellCommand(item.argv),
+              }))}
+            />
           </>
         )}
 
         {connection?.commands && connection.commands.length > 0 && (
           <>
             <h3 className="rip-section-subtitle">常用 CLI 命令</h3>
-            {connection.commands.map((cmd) => (
-              <div key={cmd} className="rip-command-row">
-                <code>{cmd}</code>
-                <button
-                  type="button"
-                  className="button"
-                  onClick={() => copy(cmd)}
-                >
-                  {copied === cmd ? "已复制" : "复制"}
-                </button>
-              </div>
-            ))}
+            <CommandList commands={connection.commands} />
           </>
         )}
       </div>

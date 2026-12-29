@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { invokeRole } from "../../../framework/role-api";
+import CommandList from "../../../shared/CommandList";
 import MailConfigForm from "./MailConfigForm";
 import MailVerificationPanel from "./MailVerificationPanel";
 import {
@@ -163,27 +164,29 @@ export default function MailWorkspace({
           <div className="instance-actions">
             <button
               type="button"
-              className="button primary"
+              className={!running && !dirty ? "button primary" : "button"}
               disabled={locked || running}
               onClick={() => onOperate("start")}
             >
-              {busy === "start" ? "正在提交启动…" : "启动"}
+              {busy === "start" ? "正在启动…" : "启动"}
             </button>
             <button
               type="button"
               className="button"
-              disabled={locked}
+              disabled={locked || instance.status === "stopped"}
               onClick={() => onOperate("stop")}
             >
-              停止
+              {busy === "stop" ? "正在停止…" : "停止"}
             </button>
             <button
               type="button"
-              className="button"
+              className={
+                running && pending && !dirty ? "button primary" : "button"
+              }
               disabled={locked}
               onClick={() => onOperate("restart")}
             >
-              {busy === "restart" ? "正在提交重启…" : "重启并应用"}
+              {busy === "restart" ? "正在重启…" : "重启并应用"}
             </button>
           </div>
           {dirty && (
@@ -227,7 +230,11 @@ export default function MailWorkspace({
           )}
           <div className="form-footer">
             <p>保存不会改变运行中的服务；重启后按新配置生效。</p>
-            <button type="submit" className="button primary" disabled={locked}>
+            <button
+              type="submit"
+              className={dirty ? "button primary" : "button"}
+              disabled={locked}
+            >
               {busy === "save" ? "正在保存…" : "保存配置"}
             </button>
           </div>
@@ -264,13 +271,7 @@ export default function MailWorkspace({
                   · {connection.allow_mailbox_write ? "可写临时邮箱" : "只读邮箱"}
                 </span>
               </p>
-              <ul className="mail-commands">
-                {connection.commands.map((command) => (
-                  <li key={command}>
-                    <code>{command}</code>
-                  </li>
-                ))}
-              </ul>
+              <CommandList commands={connection.commands} />
               {connection.notes.length > 0 && (
                 <ul className="mail-notes">
                   {connection.notes.map((note) => (

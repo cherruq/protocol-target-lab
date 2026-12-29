@@ -11,8 +11,8 @@
 
 .arp-request-fields,
 .arp-send-area,
-.arp-details {
-  padding: 12px 20px;
+.arp-details-body {
+  padding: 16px 20px;
 }
 
 .arp-request-panel h2,
@@ -90,13 +90,13 @@
 }
 
 .arp-send-area,
-.arp-details {
+.arp-details-body {
   display: grid;
   gap: 10px;
 }
 
 .arp-send-area p,
-.arp-details p {
+.arp-details-body p {
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -104,14 +104,6 @@
 .arp-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-}
-
-.arp-result-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
   gap: 8px;
 }
 
@@ -174,8 +166,8 @@
 @media (max-width: 560px) {
   .arp-request-fields,
   .arp-send-area,
-  .arp-details {
-    padding-inline: 14px;
+  .arp-details-body {
+    padding-inline: 16px;
   }
 
   .arp-send-area .arp-form-grid {
@@ -184,10 +176,11 @@
 }
 
 @media (max-width: 360px) {
+  .arp-client-workspace .panel-heading,
   .arp-request-fields,
   .arp-send-area,
-  .arp-details {
-    padding-inline: 10px;
+  .arp-details-body {
+    padding-inline: 12px;
   }
 
   .arp-form-group {
